@@ -55,3 +55,9 @@ test('표본이 부족하면 판단을 유보한다', () => {
   const s = C.summarize(days, plan);
   assert.equal(C.verdict(s, C.evaluate(s.daily, 26, args(jeonpo))), 'insufficient');
 });
+test('홈 화면 비용 비교', () => {
+  const c = C.compare(140, 2000);
+  near(c.open.own, 2694); near(c.open.ours, 430);
+  near(c.exit.own, C.ownLease(140, 2000).spend); near(c.exit.ours, 330);
+  near(c.month.own, 150); near(c.month.ours, 330); near(c.exitMin, 894);
+});

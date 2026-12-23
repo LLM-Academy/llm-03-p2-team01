@@ -86,6 +86,58 @@ form input { width:100px; text-align:right; }
 .op tbody th { font-weight:600; }
 .op tbody tr.best > * { font-weight:700; background:var(--mint); }
 .op .neg { color:var(--rust); }
+/* 홈 화면: UI reference/ 이미지의 회색 바탕, 알약 탭, 그라데이션 카드, 점 차트 */
+body[data-step="1"] { --bg:#ebebec; --ink:#151518; --muted:#5d5d64; --dark:#151518; --line:#dededf; }
+[data-step="1"] .top { background:none; border:0; }
+[data-step="1"] .brand { color:var(--ink); }
+[data-step="1"] .steps button[aria-current] { border-color:var(--ink); }
+[data-step="1"] :focus-visible { outline-color:#5b3fa0; }
+#step1 h1 { font-weight:600; letter-spacing:-.02em; }
+#step1 h2 { font-weight:600; }
+#question { outline:none; }
+.seg { display:flex; background:#fff; border-radius:999px; padding:6px; margin-bottom:16px; }
+.seg button { flex:1; border:0; background:none; border-radius:999px; padding:12px 8px; color:var(--muted); white-space:nowrap; }
+.seg button[aria-pressed=true] { background:var(--dark); color:#fff; }
+.glow-grid { display:grid; grid-template-columns:2fr 1fr; gap:16px; }
+.glow { position:relative; border-radius:28px; padding:28px; color:#fff; display:flex; flex-direction:column; justify-content:space-between; }
+.glow p { margin:0; }
+.glow strong { font-weight:600; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.violet { grid-row:span 2; min-height:380px; gap:12px; box-shadow:inset 0 0 28px 4px #b9a2e2;
+  background:radial-gradient(circle at 25% 85%,#3b2e58 0,transparent 55%),radial-gradient(circle at 90% 70%,#8f62b4 0,transparent 50%),linear-gradient(135deg,#6a50ae,#5d4677); }
+.blue { min-height:182px; box-shadow:inset 0 0 22px 3px #a9c4ec;
+  background:radial-gradient(circle at 85% 35%,#6c9bd6 0,transparent 55%),linear-gradient(120deg,#3d4fa8,#4a72b8); }
+.red { min-height:182px; box-shadow:inset 0 0 22px 3px #f0b3ac;
+  background:radial-gradient(circle at 85% 35%,#d9776f 0,transparent 55%),linear-gradient(120deg,#a5382f,#b9524a); }
+.big strong { font-size:clamp(40px,7vw,68px); line-height:1.15; }
+.big span { font-size:18px; white-space:nowrap; }
+.mid strong { display:block; font-size:32px; line-height:1.3; }
+.mid span { font-size:14px; }
+.dots { display:grid; gap:14px; }
+.dots span { font-size:15px; } .dots b { font-weight:600; margin-left:6px; }
+.field { display:grid; grid-auto-flow:column; grid-template-rows:repeat(5,8px); gap:6px 0; grid-auto-columns:min(calc(100% / 27),16px); margin-top:6px; }
+.field i { width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.62); }
+.field .on { background:#ff9cf3; }
+.unit { font-size:13px; }
+.sheet { background:#fff; border-radius:28px; padding:28px; margin-top:16px; }
+.sheet th, .sheet td { padding-inline:0; white-space:normal; }
+.sheet thead th { background:none; color:var(--muted); font-weight:400; }
+.sheet tbody th { font-weight:400; }
+.sheet th + th, .sheet td { text-align:right; width:24%; }
+.sheet tbody tr:last-child > * { font-weight:700; border-bottom:0; }
+.sheet .note { margin:8px 0 0; }
+.dock { display:flex; justify-content:center; padding:20px 0 48px; }
+.dock button { border:8px solid #fff; border-radius:999px; background:var(--dark); color:#fff; padding:14px 28px; font-weight:600; box-shadow:0 6px 24px rgba(0,0,0,.14); }
+#pickArea { scroll-margin-top:24px; }
+#step1 .store { border:0; border-radius:28px; padding:28px; }
+#step1 .store .primary { border-radius:999px; }
+#step1 .price dd { color:var(--ink); font-weight:600; }
+@media (max-width:700px) {
+  .glow-grid { grid-template-columns:1fr 1fr; gap:12px; }
+  .violet { grid-column:1 / -1; grid-row:auto; min-height:340px; }
+  .glow { padding:20px; border-radius:24px; } .sheet, #step1 .store { padding:20px; border-radius:24px; }
+  .field { grid-template-rows:repeat(5,6px); gap:5px 0; } .field i { width:6px; height:6px; }
+  .mid strong { font-size:25px; } .seg button { font-size:15px; }
+}
 @media (max-width:800px) { .cols { grid-template-columns:minmax(0,1fr); } .steps button { padding:10px 8px; font-size:15px; } }
 @media (max-width:480px) { .steps { gap:0; } .steps button { padding:10px 5px; font-size:14px; } }
 @media print { .steps, .primary, form { display:none !important; } .cols { display:block; } body { background:#fff; }

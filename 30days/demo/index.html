@@ -6,7 +6,7 @@
 <title>부산 30일 창업 테스트 데모</title>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-step="1">
 <header class="top">
   <div class="wrap top-row">
     <strong class="brand">부산 30일 창업 테스트</strong>
@@ -24,14 +24,41 @@
   <section id="step1">
     <h1 tabindex="-1">수천만 원을 넣기 전에,<br>30일 먼저 열어 보세요</h1>
     <p class="lead">집기가 갖춰진 점포를 30일 동안 단독으로 빌려 직접 팔아 봅니다. 매출은 모두 창업자의 것입니다.</p>
-    <div class="row" role="group" aria-label="고객 유형">
-      <span class="label">나는</span>
-      <button class="chip" data-customer="first">첫 매장을 준비해요</button>
-      <button class="chip" data-customer="move">이전이나 2호점을 검토해요</button>
+    <div class="compare">
+      <div class="seg" role="group" aria-label="비교 기준">
+        <button data-compare="open">오픈할 때</button>
+        <button data-compare="exit">30일 뒤 접으면</button>
+        <button data-compare="month">한 달 비용</button>
+      </div>
+      <div class="glow-grid" aria-live="polite">
+        <article class="glow violet">
+          <p id="cmpLabel"></p>
+          <p class="big"><strong id="cmpDiff"></strong> <span id="cmpDiffNote"></span></p>
+          <div id="cmpDots" class="dots" role="img"></div>
+          <p class="unit">점 1개는 약 20만원</p>
+        </article>
+        <article class="glow blue"><p>30일 먼저 열기</p><p class="mid"><strong id="cmpOurs"></strong><span id="cmpOursNote"></span></p></article>
+        <article class="glow red"><p>직접 임차하기</p><p class="mid"><strong id="cmpOwn"></strong><span id="cmpOwnNote"></span></p></article>
+      </div>
+      <div class="sheet">
+        <h2>어디서 차이가 날까요?</h2>
+        <table>
+          <thead><tr><th>만원</th><th>직접 임차</th><th>30일 먼저</th></tr></thead>
+          <tbody id="cmpRows"></tbody>
+        </table>
+        <p class="note" id="cmpNote"></p>
+      </div>
+      <div class="dock"><button id="toStores">30일 열 점포 고르기</button></div>
     </div>
-    <h2 id="question"></h2>
-    <div id="stores" class="stores"></div>
-    <p class="note">이용료는 부가세 별도이며 공과금은 실비입니다. 직접 임차 금액은 월세·관리비 12개월, 집기, 중개보수 상한, 원상복구비와 보증금을 더한 추정치입니다. 중도에 다음 임차인을 구하면 줄어들 수 있습니다.</p>
+    <div id="pickArea">
+      <h2 id="question" tabindex="-1"></h2>
+      <div class="seg" role="group" aria-label="고객 유형">
+        <button data-customer="first">첫 매장을 준비해요</button>
+        <button data-customer="move">이전·2호점을 검토해요</button>
+      </div>
+      <div id="stores" class="stores"></div>
+      <p class="note">부가세 별도, 공과금은 양쪽 모두 뺀 금액입니다. 직접 임차 금액은 전포동 매물 호가 1건과 집기·복구비 가정으로 계산한 추정치이며 점포마다 다릅니다.</p>
+    </div>
   </section>
 
   <section id="step2" hidden>

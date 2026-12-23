@@ -1,7 +1,7 @@
 (function () {
   var D = window.DemoData, C = window.DemoCalc;
   var PLAN = { weekdays: 18, weekends: 8 };
-  var state = { step: 1, store: null, scenario: 1, days: [], a: null, customer: 'first',
+  var state = { step: 1, store: null, scenario: 1, days: [], a: null, customer: 'first', compare: 'open',
     op: { occupancy: C.BASE.occupancy * 100, fee: C.BASE.fee, rent: 140 } };
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.from(document.querySelectorAll(s)); };
@@ -18,6 +18,7 @@
   function go(step) {
     if ((step === 2 || step === 3) && !state.store) return;
     state.step = step;
+    document.body.dataset.step = step;
     [1, 2, 3, 4].forEach(function (n) { $('#step' + n).hidden = n !== step; });
     render();
     window.scrollTo(0, 0);
@@ -41,8 +42,8 @@
       var ok = ready(s);
       return '<article class="store"><div><h2>' + s.name + '</h2><p>' + s.area + ' · ' + s.size + '평</p></div>' +
         '<dl class="price"><dt>30일 이용료</dt><dd>' + C.BASE.fee + '만원</dd></dl>' +
-        '<dl><dt>이용 보증금 (반환)</dt><dd>' + C.BASE.testDeposit + '만원</dd><dt>직접 1년 임차 시 월세</dt><dd>' + s.rent +
-        '만원</dd><dt>직접 1년 임차 시 총부담</dt><dd>' + num(C.ownLease(s.rent, s.deposit).total, 0) +
+        '<dl><dt>이용 보증금 (반환)</dt><dd>' + C.BASE.testDeposit + '만원</dd><dt>직접 임차 시 월세</dt><dd>' + s.rent +
+        '만원</dd><dt>직접 임차 시 오픈 비용</dt><dd>' + num(C.compare(s.rent, s.deposit).open.own, 0) +
         '만원</dd></dl><p>제공 집기: ' + s.fixtures + '</p><ul class="checks">' +
         D.CHECKS.map(function (c) {
           return s.checks[c.id] ? '<li>✓ ' + c.name + ' 확인</li>'
@@ -136,6 +137,38 @@
     }).join('');
   }
 
+  function dots(n, cls) {
+    var out = '';
+    for (var i = 0; i < Math.round(n / 20); i++) out += '<i class="' + cls + '"></i>';
+    return out;
+  }
+
+  function drawCompare() {
+    var s = D.STORES[0], all = C.compare(s.rent, s.deposit), k = state.compare, r = all[k], diff = r.own - r.ours;
+    var man = function (n) { return num(n, 0) + '만원'; };
+    var text = {
+      open: ['문을 열기까지 필요한 돈', '덜 들이고 시작', '이 중 ' + C.BASE.testDeposit + '만원은 돌려받아요', '이 중 ' + num(s.deposit) + '만원은 돌려받아요',
+        '보증금을 빼도 직접 임차는 ' + man(r.own - s.deposit) + ', 30일 테스트는 ' + man(C.BASE.fee) + '입니다.'],
+      exit: ['안 맞아서 접을 때 돌려받지 못하는 돈', '덜 잃어요', '이용료로 끝나요', '1년 약정을 다 부담할 때',
+        '직접 임차는 가장 많이 부담하는 경우입니다. 한 달 만에 다음 임차인을 구하면 약 ' + man(all.exitMin) + '까지 줄어듭니다. 집기를 되판 돈은 넣지 않았습니다.'],
+      month: ['한 달만 놓고 보면', '더 내요', '집기 포함, 30일 뒤 종료', '집기 별도, 1년 약정',
+        '한 달 비용은 30일 테스트가 더 비쌉니다. 이 차액으로 큰 보증금, 집기 구매, 1년 약정을 미룹니다. 오래 운영할 자리가 정해졌다면 직접 임차가 유리합니다.']
+    }[k];
+    $$('[data-compare]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.compare === k)); });
+    $('#cmpLabel').textContent = text[0];
+    $('#cmpDiff').textContent = man(Math.abs(diff));
+    $('#cmpDiffNote').textContent = text[1];
+    $('#cmpOurs').textContent = man(r.ours); $('#cmpOursNote').textContent = text[2];
+    $('#cmpOwn').textContent = man(r.own); $('#cmpOwnNote').textContent = text[3];
+    $('#cmpNote').textContent = s.area + ' ' + s.size + '평 기준. ' + text[4];
+    $('#cmpDots').setAttribute('aria-label', '30일 먼저 열기 ' + man(r.ours) + ', 직접 임차 ' + man(r.own));
+    $('#cmpDots').innerHTML = '<div><span>30일 먼저<b>' + man(r.ours) + '</b></span><div class="field">' + dots(r.ours, 'on') + '</div></div>' +
+      '<div><span>직접 임차<b>' + man(r.own) + '</b></span><div class="field">' + dots(r.own, '') + '</div></div>';
+    $('#cmpRows').innerHTML = r.items.concat([['합계', r.own, r.ours]]).map(function (x) {
+      return '<tr><th scope="row">' + x[0] + '</th><td>' + num(x[1], 0) + '</td><td>' + num(x[2], 0) + '</td></tr>';
+    }).join('');
+  }
+
   function drawOperator() {
     var o = { occupancy: state.op.occupancy / 100, fee: state.op.fee, rent: state.op.rent, deposit: 2000 };
     var rows = C.CONTRACTS.map(function (c) { return { c: c, r: C.operator(c, o) }; });
@@ -164,6 +197,7 @@
       b.setAttribute('aria-pressed', String(b.dataset.customer === state.customer));
     });
     $('#question').textContent = D.CUSTOMERS[state.customer].question;
+    drawCompare();
     drawOperator();
     if (!state.store) return;
     var sum = C.summarize(state.days, PLAN);
@@ -181,7 +215,11 @@
     if (!b) return;
     if (b.dataset.step) go(Number(b.dataset.step));
     else if (b.dataset.go) go(Number(b.dataset.go));
-    else if (b.dataset.customer) { state.customer = b.dataset.customer; render(); }
+    else if (b.dataset.compare) { state.compare = b.dataset.compare; render(); }
+    else if (b.id === 'toStores') {
+      $('#question').focus({ preventScroll: true });
+      $('#pickArea').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } else if (b.dataset.customer) { state.customer = b.dataset.customer; render(); }
     else if (b.dataset.store) pick(b.dataset.store);
     else if (b.dataset.scenario) {
       state.scenario = Number(b.dataset.scenario);

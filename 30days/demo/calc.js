@@ -42,6 +42,25 @@
       payback: BASE.fixtures / BASE.fixtureMonths + (broker + BASE.restore) / BASE.leaseMonths };
   }
 
+  // 홈 화면 비교. items: [항목, 직접 임차, 30일 테스트]
+  function compare(rent, deposit) {
+    var B = BASE, broker = ownLease(rent, deposit).broker, month = rent + B.manage;
+    var sum = function (items) {
+      return { items: items,
+        own: items.reduce(function (s, x) { return s + x[1]; }, 0),
+        ours: items.reduce(function (s, x) { return s + x[2]; }, 0) };
+    };
+    return {
+      open: sum([['보증금 (돌려받는 돈)', deposit, B.testDeposit], ['집기', B.fixtures, 0],
+        ['중개보수 상한', broker, 0], ['첫 달 월세·관리비 / 이용료', month, B.fee]]),
+      exit: sum([['1년 치 월세·관리비 / 이용료', month * 12, B.fee], ['집기', B.fixtures, 0],
+        ['중개보수 상한', broker, 0], ['원상복구', B.restore, 0]]),
+      month: sum([['월세·관리비 / 이용료', month, B.fee]]),
+      // 한 달 만에 다음 임차인을 구한 경우의 직접 임차 비용
+      exitMin: month + B.fixtures + broker + B.restore
+    };
+  }
+
   // 창업자: 30일 테스트와 정식 영업의 한 달 손익
   function evaluate(daily, planDays, a) {
     var unit = a.price * (1 - a.variableRate);
@@ -94,6 +113,6 @@
   }
 
   var api = { BASE: BASE, CONTRACTS: CONTRACTS, MIN_WEEKDAYS: MIN_WEEKDAYS, MIN_WEEKENDS: MIN_WEEKENDS,
-    summarize: summarize, ownLease: ownLease, evaluate: evaluate, verdict: verdict, operator: operator };
+    summarize: summarize, ownLease: ownLease, compare: compare, evaluate: evaluate, verdict: verdict, operator: operator };
   if (typeof module !== 'undefined') module.exports = api; else root.DemoCalc = api;
 })(this);
