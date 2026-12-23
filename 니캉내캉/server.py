@@ -1,4 +1,4 @@
-"""앱 서버. 앱을 열고, "AI로 글 쓰고 제안받기"를 켜면 Claude가 소개 카드를 쓰고(/api/card) 만남 소감을 듣고 다음 약속을 제안한다(/api/next). 사용법: python server.py"""
+"""데모 서버. 데모를 열고, "AI로 글 쓰고 제안받기"를 켜면 Claude가 소개 카드를 쓰고(/api/card) 만남 소감을 듣고 다음 약속을 제안한다(/api/next). 사용법: python server.py"""
 import json, os, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,16 +10,6 @@ import pydantic
 HERE, PORT = Path(__file__).parent, int(os.environ.get("PORT", 8300))
 MODEL = "claude-opus-5-6"
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
-
-FILES = {
-    "/app/": ("app/index.html", "text/html"),
-    "/app/art.js": ("app/art.js", "text/javascript"),
-    "/app/app.js": ("app/app.js", "text/javascript"),
-    "/app/manifest.webmanifest": ("app/manifest.webmanifest", "application/manifest+json"),
-    "/app/sw.js": ("app/sw.js", "text/javascript"),
-    "/app/icon-192.png": ("app/icon-192.png", "image/png"),
-    "/app/icon-512.png": ("app/icon-512.png", "image/png"),
-}
 
 
 class Card(pydantic.BaseModel):
@@ -98,15 +88,15 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(code, json.dumps(obj, ensure_ascii=False).encode())
 
     def do_GET(self):
-        if self.path == "/":
+        path = self.path.split("?")[0]
+        if path == "/app/":  # 예전 주소
             self.send_response(302)
-            self.send_header("Location", "/app/")
+            self.send_header("Location", "/")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        name, kind = FILES.get(self.path.split("?")[0], (None, None))
-        if name:
-            self.reply(200, (HERE / name).read_bytes(), kind)
+        if path == "/":
+            self.reply(200, (HERE / "니캉내캉_데모.html").read_bytes(), "text/html")
         else:
             self.out(404, {"error": "없는 주소입니다."})
 
@@ -134,5 +124,5 @@ if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     print(f"http://127.0.0.1:{PORT} 에서 열렸습니다. 끝내려면 이 창을 닫으세요.", flush=True)
     if not os.environ.get("NO_BROWSER"):
-        webbrowser.open(f"http://127.0.0.1:{PORT}/app/")
+        webbrowser.open(f"http://127.0.0.1:{PORT}/")
     srv.serve_forever()
