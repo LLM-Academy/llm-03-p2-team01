@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>부산진구 니캉내캉</title>
+<meta name="claude:search" content="부산진구 니캉내캉은 부산진구 경로당 어르신끼리 친구를 만나도록 돕는 웹앱 시제품입니다. AI가 전화처럼 목소리로 별명, 사는 동, 좋아하는 것, 편한 시간, 만남 종류, 한마디, 사진, 전화번호를 하나씩 묻고 음성 인식으로 기록해 소개 카드를 만든 뒤, 틴더처럼 다른 어르신 카드를 좌우로 넘겨 서로 고르면 매치되고 네 명이 이야기한 뒤 약속을 정해 4주 도장을 찍습니다. 분홍색, 큰 글씨와 큰 버튼. 음성 인터뷰, 친구 매칭 앱, 스와이프 카드, MVP.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff4f7,#1c0d14);--card:light-dark(#fff,#2b1520);--ink:light-dark(#2a1019,#fbe9ef);--mute:light-dark(#7a5864,#c9a3b1);--pink:light-dark(#d12d6b,#ff6a9c);--pink2:light-dark(#fbd9e5,#4a1e30);--line:light-dark(#f0c6d5,#4d2636);--ok:light-dark(#2f6fb5,#7fb6f0);--call:light-dark(#2a1019,#120709)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ok);outline-offset:3px}
+header{background:var(--pink);color:#fff}
+header .in{max-width:640px;margin:0 auto;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font:32px/1 Jua,"Noto Sans KR",sans-serif;letter-spacing:-.5px}
+.logo small{font:500 14px "Noto Sans KR",sans-serif;opacity:.9;margin-left:8px}
+.back{flex:none}.in .logo{flex:1}
+@media(max-width:420px){.logo small{display:none}}
+.reset{background:transparent;border:2px solid #fff8;color:#fff;border-radius:99px;padding:6px 14px;font-size:15px;min-height:40px}
+main{max-width:640px;margin:0 auto;padding:18px 18px 40px}
+h1{font:40px/1.1 Jua,"Noto Sans KR",sans-serif;margin:8px 0 10px}
+h2{font:700 24px/1.3 "Noto Sans KR",sans-serif;margin:0 0 10px}
+p{margin:0 0 12px}
+.mute{color:var(--mute);font-size:15px}
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:64px;border:0;border-radius:18px;background:var(--pink);color:#fff;font-weight:700;font-size:21px;margin-top:14px}
+.big:disabled{opacity:.4;cursor:default}
+.big.sub{background:var(--card);color:var(--pink);border:2px solid var(--pink)}
+.weeks{display:flex;gap:8px;margin-bottom:16px}
+.weeks span{flex:1;text-align:center;padding:6px 0;border-radius:12px;background:var(--card);border:2px dashed var(--line);font-size:15px;color:var(--mute)}
+.weeks span.on{border:2px solid var(--pink);color:var(--pink);font-weight:700}
+.weeks span.done{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.field{margin:16px 0}
+.lab{display:block;font-weight:700;margin-bottom:8px}
+input[type=text],input[type=tel],textarea{width:100%;font-size:20px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card)}
+textarea{min-height:120px;resize:vertical;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:48px;padding:8px 16px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-size:18px}
+.chip[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.dg button{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--card);text-align:left;padding:6px 12px;font-size:18px;font-weight:700}
+.dg button span{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.dg button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}.dg button[aria-pressed=true] span{color:#fff}
+/* hero */
+.hero{position:relative;height:330px;margin:6px 0 18px}
+.hero .c{position:absolute;left:50%;top:20px;width:min(78%,300px);height:280px;border-radius:24px;background:var(--card);border:2px solid var(--line);box-shadow:0 10px 30px #d12d6b22}
+.hero .c1{transform:translateX(-50%) rotate(-8deg) translateX(-34px)}
+.hero .c2{transform:translateX(-50%) rotate(7deg) translateX(34px)}
+.hero .c3{transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center}
+.hero .tag{position:absolute;top:0;font:22px Jua,sans-serif;padding:4px 14px;border-radius:12px;border:3px solid}
+.hero .yes{right:6%;color:var(--pink);transform:rotate(10deg)}
+.hero .no{left:6%;color:var(--mute);transform:rotate(-10deg)}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;background:var(--card);border-radius:16px;padding:14px}
+.steps b.n{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--pink2);color:var(--pink);font:22px Jua,sans-serif}
+/* avatar */
+.av{display:grid;place-items:center;width:92px;height:92px;border-radius:50%;color:#fff;font:40px Jua,sans-serif;flex:none;overflow:hidden;object-fit:cover}
+.av.s{width:56px;height:56px;font-size:24px;border:3px solid var(--bg)}
+/* call */
+.call{background:var(--call);color:#fff;border-radius:28px;padding:22px 20px;text-align:center}
+.call .who{display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;opacity:.85}
+.call .who b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--pink);font:20px Jua,sans-serif}
+.call .q{font:27px/1.35 Jua,"Noto Sans KR",sans-serif;margin:14px 0 8px}
+.call .dots{display:flex;justify-content:center;gap:6px;margin-top:12px}
+.call .dots i{width:9px;height:9px;border-radius:50%;background:#fff4}
+.call .dots i.on{background:#fff}
+.call .ghost{background:transparent;border:2px solid #fff6;color:#fff;border-radius:99px;min-height:44px;padding:4px 16px;font-size:16px}
+.mic{display:grid;place-items:center;width:112px;height:112px;margin:18px auto 6px;border-radius:50%;border:0;background:var(--pink);box-shadow:0 0 0 8px #d12d6b40}
+.mic svg{width:46px;height:46px}
+.mic.on{background:#e8452c;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 18px #e8452c30}}
+.micl{font-size:17px;font-weight:700}
+.heard{min-height:56px;margin-top:12px;background:#ffffff14;border-radius:14px;padding:10px 14px;font-size:20px;text-align:left}
+.heard:empty::before{content:"말씀하신 내용이 여기에 나와요";opacity:.5;font-size:16px}
+.got{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--pink2);color:var(--ink);font-size:19px;text-align:left}
+.got.miss{background:#fff1d6;color:#5a3b00}
+.hand{margin-top:18px}
+.hand summary{cursor:pointer;font-weight:700;color:var(--pink);min-height:44px;display:flex;align-items:center}
+.nav{display:flex;gap:10px}.nav>*{flex:1}
+.ph{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ph label{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:8px 18px;border-radius:14px;border:2px solid var(--pink);color:var(--pink);font-weight:700;background:var(--card);cursor:pointer}
+.ph input{position:absolute;opacity:0;width:1px;height:1px}
+.ph label:focus-within{outline:3px solid var(--ok)}
+.note2{font-size:14px;color:var(--mute);margin-top:8px}
+/* deck */
+.deck{position:relative;height:500px;margin-top:4px}
+.pc{position:absolute;inset:0;background:var(--card);border-radius:26px;border:2px solid var(--line);box-shadow:0 12px 34px #d12d6b26;padding:22px;display:flex;flex-direction:column;gap:12px;touch-action:pan-y;user-select:none;transition:transform .3s}
+.pc.static{position:relative;inset:auto}
+.pc.back{transform:scale(.95) translateY(14px);opacity:.7}
+.pc.drag{transition:none}
+.pc .top{display:flex;gap:16px;align-items:center}
+.pc .nm{font:30px/1.15 Jua,sans-serif}
+.pc .meta{color:var(--mute);font-size:16px}
+.pc .say{font-size:20px;background:var(--pink2);border-radius:16px;padding:12px 14px;margin:0}
+.pc .lk{display:flex;flex-wrap:wrap;gap:6px}
+.pc .lk span{padding:4px 12px;border-radius:99px;border:2px solid var(--line);font-size:16px}
+.pc .lk span.same{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.pc .why{margin-top:auto;font-weight:700;color:var(--pink)}
+.stamp{position:absolute;top:24px;font:30px Jua,sans-serif;padding:2px 14px;border:4px solid;border-radius:12px;opacity:0}
+.stamp.y{right:22px;color:var(--pink);transform:rotate(12deg)}
+.stamp.n{left:22px;color:var(--mute);transform:rotate(-12deg)}
+.acts{display:flex;justify-content:center;gap:28px;margin-top:18px}
+.acts button{width:84px;height:84px;border-radius:50%;border:3px solid var(--line);background:var(--card);display:grid;place-items:center;box-shadow:0 6px 18px #0001}
+.acts .like{border-color:var(--pink);background:var(--pink)}
+.acts svg{width:38px;height:38px}
+.acts small{display:block;text-align:center;font-size:15px;color:var(--mute);margin-top:6px}
+.cnt{text-align:center;color:var(--mute);font-size:15px;margin-bottom:8px}
+/* match */
+.ov{position:fixed;inset:0;background:#d12d6bf2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;z-index:9}
+.ov h1{font-size:56px;margin:0}
+.ov .pair{display:flex;align-items:center}
+.ov .pair .av{width:120px;height:120px;font-size:52px;border:5px solid #fff}
+.ov .pair .av+.av{margin-left:-18px}
+.ov .big{background:#fff;color:#d12d6b;max-width:360px}
+/* misc */
+.box{background:var(--card);border-radius:20px;border:2px solid var(--line);padding:18px}
+.group{display:flex;justify-content:center;margin:6px 0 14px}
+.group .av+.av{margin-left:-10px}
+.qcard{background:var(--pink);color:#fff;border-radius:26px;padding:34px 24px;min-height:240px;display:flex;flex-direction:column;justify-content:center;text-align:center;font:30px/1.35 Jua,sans-serif;box-shadow:0 12px 30px #d12d6b40}
+.qcard small{font:500 15px "Noto Sans KR",sans-serif;opacity:.85;margin-bottom:12px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.ticket{background:var(--card);border:3px dashed var(--pink);border-radius:22px;padding:20px;text-align:center}
+.ticket .what{font:34px Jua,sans-serif;color:var(--pink)}
+.check{display:flex;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:56px}
+.check input{width:28px;height:28px;accent-color:var(--pink);flex:none}
+.mlist{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.mlist div{text-align:center;font-size:15px}
+.note{font-size:14px;color:var(--mute);margin-top:18px;text-align:center}
+@media(prefers-reduced-motion:reduce){.pc{transition:none}.mic.on{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="in"><button class="reset back" id="back" type="button" hidden aria-label="뒤로 가기">← 뒤로</button><div class="logo">니캉내캉<small>부산진구 경로당 친구 만들기</small></div><button class="reset" id="reset" type="button">처음부터</button></div></header>
+<main id="app"><p>불러오는 중…</p></main>
+<div id="ovl"></div>
+<script>
+{
+const COLORS=['#d12d6b','#e0773a','#2f8f83','#5a62c9','#b3409e','#3d86b8','#8a6d2f','#c4475a'];
+const PEOPLE=[
+ {id:1,nm:'꽃밭 할매',age:78,dong:'범천2동',likes:['텃밭','노래','시장 구경'],time:'오전',say:'아침마다 화분에 물 주는 게 낙이라요.',back:true},
+ {id:2,nm:'바둑 박 씨',age:81,dong:'범천1동',likes:['바둑·장기','산책','옛날 이야기'],time:'오후',say:'바둑 한 판 둘 사람 있으면 좋겠심더.',back:true},
+ {id:3,nm:'국수 순자',age:74,dong:'전포2동',likes:['요리','시장 구경','TV 드라마'],time:'하루 종일',say:'국수 삶는 건 자신 있어요. 같이 묵읍시다.',back:true},
+ {id:4,nm:'뜨개 영희',age:76,dong:'범천2동',likes:['뜨개질','TV 드라마','노래'],time:'오후',say:'손주 목도리 뜨다가 말동무가 그립대요.',back:false},
+ {id:5,nm:'부전시장 김 씨',age:72,dong:'부전1동',likes:['시장 구경','산책','요리'],time:'오전',say:'부전시장은 눈 감고도 다닙니더. 장 보러 같이 가입시다.',back:true},
+ {id:6,nm:'노래교실 말순',age:79,dong:'연지동',likes:['노래','체조','화투'],time:'오전',say:'트로트 한 곡 뽑으면 기분이 좋아져요.',back:false},
+ {id:7,nm:'범천 토박이',age:84,dong:'범천2동',likes:['옛날 이야기','산책','텃밭'],time:'하루 종일',say:'범천동 옛날 얘기는 내한테 물어보이소.',back:true},
+ {id:8,nm:'체조 반장',age:70,dong:'초읍동',likes:['체조','산책','화투'],time:'오후',say:'어린이대공원 아침 산책 같이 할 사람 구해요.',back:false},
+ {id:9,nm:'개금 정자 할배',age:77,dong:'개금3동',likes:['화투','바둑·장기','TV 드라마'],time:'오후',say:'정자 밑에서 장기 두는 기 제일 재밌심더.',back:true},
+ {id:10,nm:'당감 텃밭 언니',age:73,dong:'당감1동',likes:['텃밭','요리','시장 구경'],time:'오전',say:'상추 키운 거 나눠 묵을 사람 있으면 좋겠어요.',back:true}];
+const DONGS=[['부전1동',2690],['부전2동',1803],['연지동',6597],['초읍동',7016],['양정1동',4895],['양정2동',3139],['전포1동',3315],['전포2동',6094],['부암1동',5265],['부암3동',5102],['당감1동',6433],['당감2동',2938],['당감4동',2990],['가야1동',4740],['가야2동',5091],['개금1동',3698],['개금2동',2975],['개금3동',7573],['범천1동',2629],['범천2동',5815]];
+const HOBBY={'노래':['노래','트로트','가요'],'화투':['화투','고스톱','민화투'],'산책':['산책','걷기','걷는','걸어'],'텃밭':['텃밭','화분','농사','채소','상추'],'바둑·장기':['바둑','장기'],'요리':['요리','반찬','음식','국수','김치'],'뜨개질':['뜨개','바느질'],'시장 구경':['시장','장보','장 보'],'체조':['체조','운동','스트레칭','요가'],'옛날 이야기':['옛날','이야기','얘기'],'TV 드라마':['드라마','티비','TV','테레비','텔레비']};
+const HOB=Object.keys(HOBBY);
+const TIMES=['하루 종일','오전','오후'];
+const MODES=[['friend','친구만'],['pair','짝 찾는 만남도 좋아요']];
+const QA=[
+ {k:'nick',ask:'안녕하세요, 니캉내캉입니다. 먼저 불러 드릴 별명을 말씀해 주세요.',need:1},
+ {k:'dong',ask:'어느 동에 사세요? 범천 이동처럼 말씀해 주세요.',show:'어느 동에 사세요? 범천2동처럼 말씀해 주세요.',need:1},
+ {k:'likes',ask:'좋아하시는 걸 말씀해 주세요. 여러 개 말씀하셔도 돼요.',need:1},
+ {k:'time',ask:'언제가 편하세요? 하루 종일, 오전, 오후 가운데 말씀해 주세요.',need:1},
+ {k:'mode',ask:'친구만 찾으세요? 아니면 짝을 찾는 만남도 좋으세요?',need:1},
+ {k:'say',ask:'다른 어르신께 하고 싶은 한마디를 해 주세요. 없으시면 없다고 하셔도 돼요.'},
+ {k:'photo',ask:'소개 카드에 넣을 사진을 찍거나 골라 주세요. 건너뛰셔도 돼요.'},
+ {k:'phone',ask:'마지막으로 전화번호를 말씀해 주세요. 담당자만 보고, 두 분이 모두 원할 때만 전해 드려요.'}];
+const QS=['서면은 옛날에 어떤 동네였어요?','부전시장에서 제일 좋아하는 가게는 어디예요?','어린이대공원에 처음 가 본 게 언제예요?','부산진구에 처음 이사 왔을 때 기억나세요?','동네에서 제일 오래 다닌 가게는 어디예요?','요즘 제일 맛있게 먹은 반찬은 뭐예요?','젊을 때 제일 잘했던 일은 뭐예요?','명절에 꼭 해 먹던 음식이 있어요?'];
+const WHAT=['시장 구경','산책','점심'];
+const DAYS=['월','화','수','목','금'];
+const fresh=()=>({step:'home',called:false,qi:0,res:'',miss:false,me:{nick:'',dong:'',likes:[],time:'',mode:'friend',say:'',photo:'',phone:'',intro:''},order:[],i:0,liked:[],matched:[],q:0,pr:{what:'',day:'',share:false},week:1,done:0});
+let S=fresh();
+let D=null,T=null,SM=null,listening=false,heard='',partial='',thinking=false,noMic=false;
+const app=document.getElementById('app'),ovl=document.getElementById('ovl');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=id=>PEOPLE.find(p=>p.id===id);
+const jo=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<11172&&c%28?'을':'를')};
+const av=(nm,col,cls='')=>`<span class="av ${cls}" style="background:${col}">${esc([...nm][0]||'나')}</span>`;
+const pav=(p,cls)=>av(p.nm,COLORS[p.id%COLORS.length],cls);
+const okPhoto=u=>typeof u==='string'&&u.startsWith('data:image/');
+const meav=(cls='')=>okPhoto(S.me.photo)?`<img class="av ${cls}" src="${S.me.photo}" alt="${esc(S.me.nick)} 사진">`:av(S.me.nick||'나','#2a1019',cls);
+const same=p=>p.likes.filter(l=>S.me.likes.includes(l));
+const tmatch=p=>p.time===S.me.time||p.time==='하루 종일'||S.me.time==='하루 종일';
+const score=p=>(p.dong===S.me.dong?3:0)+same(p).length*2+(tmatch(p)?1:0);
+const fmtPhone=d=>d.length===11?d.replace(/(\d{3})(\d{4})(\d{4})/,'$1-$2-$3'):d.length===10?d.replace(/(\d{3})(\d{3})(\d{4})/,'$1-$2-$3'):d;
+const maskPhone=d=>d.length>=10?fmtPhone(d).replace(/-(\d{3,4})-/,'-****-'):'';
+const modeName=m=>(MODES.find(x=>x[0]===m)||MODES[0])[1];
+const HEART='<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>';
+const CROSS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const weeks=()=>`<div class="weeks">${[1,2,3,4].map(w=>`<span class="${w<=S.done?'done':w===S.week?'on':''}">${w}주${w<=S.done?' ✓':''}</span>`).join('')}</div>`;
+const save=()=>window.claude?.hot?.snapshot?.(()=>S);
+function go(st){S.step=st;render();scrollTo(0,0)}
+
+/* ---------- 말 알아듣기 ---------- */
+const KNUM={'공':0,'영':0,'일':1,'이':2,'삼':3,'사':4,'오':5,'육':6,'륙':6,'칠':7,'팔':8,'구':9};
+function parse(k,t){
+ const s=t.replace(/\s+/g,'');
+ if(k==='nick'){const n=t.replace(/^(제|저는|내)?\s*(별명은|별명이|이름은)\s*/,'').replace(/(이라고|라고)?\s*(불러\s*주세요|해\s*주세요|이에요|예요|입니다|이요)?[.!?\s]*$/,'').trim();return n?n.slice(0,12):null}
+ if(k==='dong'){const x=s.replace(/일동/g,'1동').replace(/이동/g,'2동').replace(/삼동/g,'3동').replace(/사동/g,'4동');
+  const hit=DONGS.find(([d])=>x.includes(d));if(hit)return hit[0];
+  const base=DONGS.filter(([d])=>x.includes(d.replace(/\d?동$/,'')));return base.length===1?base[0][0]:null}
+ if(k==='likes'){const r=HOB.filter(h=>HOBBY[h].some(w=>t.includes(w)));return r.length?r:null}
+ if(k==='time'){if(/하루|아무|언제|다\s*좋|상관/.test(t))return'하루 종일';const a=/오전|아침/.test(t),b=/오후|저녁|점심/.test(t);return a&&b?'하루 종일':a?'오전':b?'오후':null}
+ if(k==='mode'){if(/짝|연애|애인|이성/.test(t)&&!/친구만/.test(t))return'pair';if(/친구/.test(t))return'friend';return null}
+ if(k==='say'){return /^(없|됐|괜찮)/.test(s)?'':t.trim().slice(0,60)}
+ if(k==='phone'){const d=t.replace(/[^\d공영일이삼사오육륙칠팔구]/g,'').replace(/[공영일이삼사오육륙칠팔구]/g,c=>KNUM[c]);return d.length>=9?d.slice(0,11):null}
+ return null;
+}
+const OPTS={dong:DONGS.map(d=>d[0]),likes:HOB,time:TIMES,mode:['friend','pair']};
+async function askClaude(k,t){
+ if(!SM||!OPTS[k])return null;
+ try{
+  const r=await SM.json(`어르신이 전화로 질문에 답했습니다.\n질문: "${QA.find(q=>q.k===k).ask}"\n답: "${t}"\n보기: ${JSON.stringify(OPTS[k])}${k==='mode'?' (friend=친구만, pair=짝 찾는 만남도 좋음)':''}\n답과 맞는 보기를 고르세요. ${k==='likes'?'여러 개 가능.':'하나만.'} 맞는 것이 없으면 빈 배열.\nJSON으로만 답하세요: {"pick":["..."]}`,{modelTier:'quick'});
+  const pick=(r&&Array.isArray(r.pick)?r.pick:[]).filter(x=>OPTS[k].includes(x));
+  return pick.length?(k==='likes'?pick:pick[0]):null;
+ }catch(e){return null}
+}
+function apply(k,v){
+ const m=S.me;
+ if(k==='likes'){v.forEach(x=>{if(!m.likes.includes(x))m.likes.push(x)})}
+ else m[k]=v;
+ m.intro='';
+}
+function show(k){
+ const m=S.me;
+ return k==='nick'?m.nick:k==='dong'?m.dong:k==='likes'?m.likes.join(', '):k==='time'?m.time:k==='mode'?modeName(m.mode):k==='say'?(m.say||'없음'):k==='phone'?fmtPhone(m.phone):'';
+}
+async function handle(t){
+ const k=QA[S.qi].k;
+ let v=parse(k,t);
+ if(v==null&&OPTS[k]&&SM){thinking=true;render();v=await askClaude(k,t);thinking=false}
+ if(v==null){S.miss=true;S.res='';render();say('잘 못 알아들었어요. 한 번 더 말씀해 주시거나 아래에서 눌러 주세요.');return}
+ apply(k,v);S.miss=false;S.res=show(k);render();
+ say(k==='phone'?'전화번호 받았어요. 맞으면 다음을 눌러 주세요.':`${S.res}, 맞으세요? 맞으면 다음을 눌러 주세요.`);
+}
+function say(text){if(T)T.speak(text,{language:'ko',rate:.9}).catch(()=>{})}
+const ready=k=>{const m=S.me;return k==='nick'?!!m.nick.trim():k==='dong'?!!m.dong:k==='likes'?m.likes.length>0:k==='time'?!!m.time:true};
+function showHeard(){const e=document.getElementById('heard');if(e)e.textContent=(heard+' '+partial).trim()}
+
+/* ---------- 화면 ---------- */
+function hand(k){
+ const m=S.me;
+ if(k==='nick')return `<input type="text" id="nick" maxlength="12" placeholder="예: 범천 장미" value="${esc(m.nick)}">`;
+ if(k==='dong')return `<div class="dg">${DONGS.map(([d,n])=>`<button type="button" data-dong="${d}" aria-pressed="${m.dong===d}">${d}<span>어르신 ${n.toLocaleString('ko-KR')}명</span></button>`).join('')}</div>
+  <p class="note2">실제 휴대폰 앱에서는 위치(GPS)로 동까지만 자동으로 찾아 드려요. 이 시제품에서는 위치 기능을 쓸 수 없어 말이나 버튼으로 골라요. 동별 어르신 수: 행정안전부 주민등록 인구(2026-11-30).</p>`;
+ if(k==='likes')return `<div class="chips">${HOB.map(h=>`<button type="button" class="chip" data-like="${h}" aria-pressed="${m.likes.includes(h)}">${h}</button>`).join('')}</div>`;
+ if(k==='time')return `<div class="chips">${TIMES.map(t=>`<button type="button" class="chip" data-time="${t}" aria-pressed="${m.time===t}">${t}</button>`).join('')}</div>`;
+ if(k==='mode')return `<div class="chips">${MODES.map(([v,l])=>`<button type="button" class="chip" data-mode="${v}" aria-pressed="${m.mode===v}">${l}</button>`).join('')}</div>`;
+ if(k==='say')return `<input type="text" id="say" maxlength="60" placeholder="예: 같이 시장 갈 사람 있으면 좋겠어요" value="${esc(m.say)}">`;
+ if(k==='photo')return `<div class="ph">${meav()}<label>사진 찍기·고르기<input type="file" id="photo" accept="image/*"></label>${okPhoto(m.photo)?'<button type="button" class="chip" id="noPhoto">사진 빼기</button>':''}</div>`;
+ if(k==='phone')return `<input type="tel" id="phone" inputmode="numeric" maxlength="13" placeholder="010-1234-5678" value="${esc(fmtPhone(m.phone))}"><p class="note2">전화번호는 담당자만 봐요. 시제품이라 이 화면에만 남아요.</p>`;
+ return '';
+}
+const V={
+home:()=>`
+ <div class="hero" aria-hidden="true">
+  <div class="c c1"></div><div class="c c2"></div>
+  <div class="c c3">${pav(PEOPLE[0])}<div style="font:28px Jua,sans-serif">꽃밭 할매, 78</div><div class="mute">범천2동 경로당<br>텃밭 · 노래 · 시장 구경</div></div>
+  <span class="tag no">다음에요</span><span class="tag yes">만나 볼래요</span>
+ </div>
+ <h1>부산진구 니캉내캉,<br>경로당에서 친구 해요</h1>
+ <p>부산진구 어르신 90798명 가운데 마음 맞는 동네 이웃을 만나고, 4주 동안 함께한 뒤 다음 약속까지 이어 가요.</p>
+ <ol class="steps">
+  <li><b class="n">1</b><div><b>전화로 나를 소개</b><br><span class="mute">AI가 하나씩 물어보면 말로 대답하세요. 소개 카드가 생겨요.</span></div></li>
+  <li><b class="n">2</b><div><b>만나서 이야기</b><br><span class="mute">카드를 넘겨 고르고, 서로 고르면 네 명이 모여 이야기해요.</span></div></li>
+  <li><b class="n">3</b><div><b>다음 약속</b><br><span class="mute">시장 구경, 산책, 점심 가운데 하나를 정해요.</span></div></li>
+ </ol>
+ <button class="big" data-go="call" type="button">시작하기</button>
+ <p class="note">어르신 수: 행정안전부 주민등록 인구(2026-11-30, 65세 이상). 시제품(MVP)이에요. 카드 속 어르신은 예시 인물이고, 연락처 전달은 실제로 되지 않아요.</p>`,
+call:()=>{
+ if(!S.called)return `
+ <div class="call">
+  <div class="who"><b>니</b>니캉내캉 AI 상담</div>
+  <div class="q">니캉내캉에서<br>전화가 왔어요</div>
+  <p style="opacity:.85;font-size:17px">AI가 질문을 하나씩 읽어 드려요.<br>마이크를 누르고 말로 대답하시면 돼요.</p>
+  <button class="big" id="pick" type="button">전화 받기</button>
+ </div>
+ <p class="note">${T?'':'이 화면에서는 AI 목소리를 쓸 수 없어 질문을 글로 보여 드려요. '}${D&&!noMic?'':'음성 인식은 크롬 브라우저와 Claude 앱에서 돼요. 안 되면 버튼으로 고르시면 돼요.'}</p>`;
+ const q=QA[S.qi],k=q.k;
+ const micOK=D&&!noMic&&k!=='photo';
+ return `
+ <div class="call">
+  <div class="who"><b>니</b>니캉내캉 AI 상담 · ${S.qi+1} / ${QA.length}</div>
+  <div class="q">${esc((q.show||q.ask).replace(/^안녕하세요, 니캉내캉입니다\. /,''))}</div>
+  ${T?'<button class="ghost" id="replay" type="button">다시 듣기</button>':''}
+  ${micOK?`<button class="mic ${listening?'on':''}" id="mic" type="button" aria-label="${listening?'다 말했어요':'눌러서 말하기'}">${MIC}</button>
+  <div class="micl">${listening?'듣고 있어요… 다 말하면 다시 누르세요':thinking?'알아듣는 중이에요…':'누르고 말씀하세요'}</div>
+  <div class="heard" id="heard" aria-live="polite">${esc((heard+' '+partial).trim())}</div>`:''}
+  ${S.res?`<div class="got">알아들은 내용: <b>${esc(S.res)}</b></div>`:''}
+  ${S.miss?`<div class="got miss">잘 못 알아들었어요. 다시 말씀하시거나 아래에서 눌러 주세요.</div>`:''}
+  <div class="dots">${QA.map((_,j)=>`<i class="${j<=S.qi?'on':''}"></i>`).join('')}</div>
+ </div>
+ <details class="hand" ${micOK&&k!=='phone'?'':'open'}><summary>${micOK?'말 대신 직접 고르기·고치기':'직접 고르기'}</summary>${hand(k)}</details>
+ <div class="nav"><button class="big sub" id="prev" type="button" ${S.qi?'':'disabled'}>이전</button><button class="big" id="next" type="button" ${ready(k)?'':'disabled'}>${S.qi===QA.length-1?'다 했어요':q.need?'다음':'다음 (건너뛰어도 돼요)'}</button></div>`},
+card:()=>{const m=S.me;return `
+ <h2>내 소개 카드가 생겼어요</h2>
+ <article class="pc static">
+  <div class="top">${meav()}<div><div class="nm">${esc(m.nick)}</div><div class="meta">${esc(m.dong)} 경로당 · ${m.time==='하루 종일'?'하루 종일 괜찮아요':esc(m.time)+'이 편해요'} · ${esc(modeName(m.mode))}</div></div></div>
+  ${m.say?`<p class="say">“${esc(m.say)}”</p>`:''}
+  <div class="lk">${m.likes.map(l=>`<span>${esc(l)}</span>`).join('')}</div>
+  <div class="meta">${m.phone?`전화번호 ${esc(maskPhone(m.phone)||fmtPhone(m.phone))} · 담당자만 봐요`:'전화번호는 받지 않았어요'}</div>
+ </article>
+ <div class="field box" style="margin-top:16px"><label class="lab" for="intro">다른 어르신께 보일 소개 (직접 고쳐도 돼요)</label><textarea id="intro">${esc(m.intro)}</textarea>
+  ${SM?`<button class="big sub" id="polish" type="button" ${thinking?'disabled':''}>${thinking?'AI가 다듬는 중…':'AI로 소개 다듬기'}</button>`:''}</div>
+ <button class="big" id="toDeck" type="button">이 카드로 친구 찾기</button>
+ <button class="big sub" id="recall" type="button">처음부터 다시 통화하기</button>
+ <p class="note">시제품이라 사진과 전화번호는 이 화면에만 남고 어디로도 보내지 않아요.</p>`},
+deck:()=>{
+ const left=S.order.length-S.i;
+ if(left<=0) return weeks()+`
+  <h2>오늘 추천은 여기까지예요</h2>
+  ${S.matched.length?`<p>서로 만나 보고 싶다고 한 분이 <b>${S.matched.length}명</b> 있어요.</p>
+   <div class="mlist">${S.matched.map(id=>`<div>${pav(P(id),'s')}<br>${esc(P(id).nm)}</div>`).join('')}</div>
+   <button class="big" data-go="talk" type="button">네 명 모임에서 이야기하기</button>`
+  :`<p>아직 서로 고른 분이 없어요. 경로당에 새 분이 오시면 다시 보여 드릴게요.</p>`}
+  <button class="big sub" id="again" type="button">카드 다시 보기</button>`;
+ const cards=S.order.slice(S.i,S.i+2).reverse();
+ return weeks()+`<div class="cnt">${S.i+1} / ${S.order.length} · 같은 동, 취미, 시간이 맞는 순서예요</div>
+ <div class="deck">${cards.map((id,k)=>{const p=P(id),sm=same(p),top=k===cards.length-1;return `
+  <article class="pc ${top?'top':'back'}" ${top?'id="top"':''} aria-label="${esc(p.nm)} 소개 카드">
+   <span class="stamp y">만나 볼래요</span><span class="stamp n">다음에요</span>
+   <div class="top">${pav(p)}<div><div class="nm">${esc(p.nm)}</div><div class="meta">${p.age}세 · ${esc(p.dong)} 경로당 · ${p.time==='하루 종일'?'하루 종일 괜찮아요':p.time+'이 편해요'}</div></div></div>
+   <p class="say">“${esc(p.say)}”</p>
+   <div class="lk">${p.likes.map(l=>`<span class="${sm.includes(l)?'same':''}">${l}</span>`).join('')}</div>
+   <div class="why">${p.dong===S.me.dong?'같은 동 이웃이에요 · ':''}${sm.length?`${jo(sm.join(', '))} 같이 좋아해요`:'새로운 취미를 나눌 수 있어요'}${tmatch(p)?' · 시간도 맞아요':''}</div>
+  </article>`}).join('')}</div>
+ <div class="acts">
+  <div><button type="button" id="no" aria-label="다음에요">${CROSS}</button><small>다음에요</small></div>
+  <div><button type="button" class="like" id="yes" aria-label="만나 볼래요">${HEART}</button><small>만나 볼래요</small></div>
+ </div>
+ <p class="note">카드를 오른쪽으로 밀어도 “만나 볼래요”예요. 서로 고르면 니캉내캉!</p>`},
+talk:()=>{
+ const g=S.matched.slice(0,3).map(P);
+ return weeks()+`<h2>2. 네 명이 모여 이야기해요</h2>
+ <div class="group">${meav('s')}${g.map(p=>pav(p,'s')).join('')}</div>
+ <p class="mute" style="text-align:center">${esc(S.me.nick)} · ${g.map(p=>esc(p.nm)).join(' · ')}</p>
+ <div class="qcard"><small>동네 이야기 질문 ${S.q%QS.length+1} / ${QS.length}</small>${esc(QS[S.q%QS.length])}</div>
+ <div class="row"><button class="big sub" id="nextQ" type="button">다음 질문</button><button class="big" data-go="promise" type="button">약속 정하기</button></div>`},
+promise:()=>{
+ const g=S.matched.slice(0,3).map(P),ok=S.pr.what&&S.pr.day;
+ return weeks()+`<h2>3. 다음 약속을 정해요</h2>
+ <div class="field"><span class="lab">무엇을 할까요?</span><div class="chips">${WHAT.map(w=>`<button type="button" class="chip" data-what="${w}" aria-pressed="${S.pr.what===w}">${w}</button>`).join('')}</div></div>
+ <div class="field"><span class="lab">무슨 요일에 만날까요?</span><div class="chips">${DAYS.map(d=>`<button type="button" class="chip" data-day="${d}" aria-pressed="${S.pr.day===d}">${d}요일</button>`).join('')}</div></div>
+ <div class="field"><label class="check"><input type="checkbox" id="share" ${S.pr.share?'checked':''}><span>제 연락처를 이 친구들에게 전해도 괜찮아요<br><span class="mute">두 분이 모두 원할 때만 담당자가 전해 드려요.</span></span></label></div>
+ <button class="big" id="book" type="button" ${ok?'':'disabled'}>약속 잡기</button>
+ <p class="note">함께할 분: ${g.map(p=>esc(p.nm)).join(', ')}</p>`},
+booked:()=>{
+ const g=S.matched.slice(0,3).map(P),fin=S.done>=4;
+ return weeks()+`<div class="ticket">
+  <div class="group">${meav('s')}${g.map(p=>pav(p,'s')).join('')}</div>
+  <div class="mute">${S.week}주차 약속</div>
+  <div class="what">${esc(S.pr.day)}요일 ${esc(S.pr.what)}</div>
+  <p>${esc(S.me.nick)}님과 ${g.map(p=>esc(p.nm)).join(', ')}</p>
+  <p class="mute">${S.pr.share?'연락처 전달을 원하셨어요. 상대도 원하면 담당자가 전해 드려요 (시제품이라 실제로 전달되지는 않아요).':'연락처는 전하지 않아요. 경로당 담당자가 약속을 알려 드려요.'}</p>
+ </div>
+ ${fin?`<h2 style="margin-top:20px;text-align:center">4주를 함께 마쳤어요</h2><p style="text-align:center">한 달 뒤에도 만나는 친구가 생겼어요. 니캉내캉!</p><button class="big sub" id="resetB" type="button">처음부터 다시</button>`
+ :`<button class="big" id="nextW" type="button">${S.week+1}주차 모임으로</button>`}`}
+};
+
+let pushed=0,first=true;
+const hashFor=()=>S.step==='call'?(S.called?'call-'+(S.qi+1):'call'):S.step;
+function render(){
+ app.innerHTML=V[S.step]();bindDeck();save();
+ const want='#'+hashFor();
+ if(location.hash!==want){if(first||!location.hash)location.replace(want);else{pushed++;location.hash=want}}
+ first=false;
+ document.getElementById('back').hidden=S.step==='home';
+}
+const PARENT={call:'home',card:'call-8',deck:'card',talk:'deck',promise:'talk',booked:'promise'};
+function goBack(){
+ if(pushed>0){history.back();return}
+ const h=hashFor(),m=/^call-(\d+)$/.exec(h);
+ const to=m?(+m[1]>1?'call-'+(+m[1]-1):'call'):PARENT[h]||'home';
+ if(fromHash(to)){pushed=0;render()}
+}
+function quiet(){if(T&&T.stop)T.stop();if(listening&&D)D.stop().catch(()=>{});heard='';partial='';ovl.innerHTML=''}
+function fromHash(name){
+ const m=/^call-(\d+)$/.exec(name);
+ if(m){const n=+m[1];if(n<1||n>QA.length)return false;S.step='call';S.called=true;S.qi=n-1;S.res='';S.miss=false;quiet();return true}
+ if(name==='call'){S.step='call';S.called=false;quiet();return true}
+ if(!V[name])return false;
+ if(name!=='home'&&!S.me.nick.trim()&&name!=='call'){S.step='call';S.called=false;quiet();return true}
+ if(name==='deck'&&!S.order.length)buildOrder();
+ if((name==='talk'||name==='promise'||name==='booked')&&!S.matched.length){S.step='deck';if(!S.order.length)buildOrder();quiet();return true}
+ if(name==='booked'&&!(S.pr.what&&S.pr.day)){S.step='promise';quiet();return true}
+ S.step=name;quiet();return true;
+}
+addEventListener('hashchange',()=>{
+ const name=location.hash.slice(1);
+ if(name===hashFor())return;
+ if(pushed>0)pushed--;
+ if(fromHash(name)){render();scrollTo(0,0)}else render();
+});
+function setNext(){const b=document.getElementById('next');if(b&&S.step==='call')b.disabled=!ready(QA[S.qi].k)}
+function makeIntro(){const m=S.me;m.intro=`안녕하세요, ${m.dong}에 사는 ${m.nick.trim()}입니다. ${jo(m.likes.join(', '))} 좋아하고 ${m.time==='하루 종일'?'하루 종일 시간이 괜찮아요':m.time+'에 시간이 편해요'}.${m.mode==='pair'?' 좋은 짝을 만나는 것도 환영해요.':' 편하게 이야기 나눌 친구를 찾아요.'}${m.say.trim()?' '+m.say.trim():''}`}
+function toQ(i){S.qi=i;S.res='';S.miss=false;heard='';partial='';render();scrollTo(0,0);say(QA[S.qi].ask)}
+
+function buildOrder(){S.order=PEOPLE.slice().sort((a,b)=>score(b)-score(a)).map(p=>p.id);S.i=0}
+function decide(yes){
+ const id=S.order[S.i],card=document.getElementById('top');
+ if(card){card.style.transform=`translateX(${yes?'140%':'-140%'}) rotate(${yes?18:-18}deg)`;card.style.opacity='0'}
+ setTimeout(()=>{
+  S.i++;
+  if(yes){S.liked.push(id);if(P(id).back&&!S.matched.includes(id)){S.matched.push(id);showMatch(P(id))}}
+  render();
+ },card?260:0);
+}
+function showMatch(p){
+ ovl.innerHTML=`<div class="ov" role="dialog" aria-label="매치"><h1>니캉내캉!</h1><div class="pair">${meav()}${pav(p)}</div>
+ <p style="font-size:21px"><b>${esc(p.nm)}</b>님도 ${esc(S.me.nick)}님을<br>만나 보고 싶대요</p><button class="big" id="closeM" type="button">계속 보기</button></div>`;
+ document.getElementById('closeM').focus();
+}
+function bindDeck(){
+ const c=document.getElementById('top');if(!c)return;
+ const sy=c.querySelector('.stamp.y'),sn=c.querySelector('.stamp.n');
+ let x0=null,dx=0;
+ c.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;c.classList.add('drag');c.setPointerCapture(e.pointerId)});
+ c.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;sy.style.opacity=Math.max(0,dx/120);sn.style.opacity=Math.max(0,-dx/120)});
+ const end=()=>{if(x0===null)return;x0=null;c.classList.remove('drag');if(Math.abs(dx)>110)decide(dx>0);else{c.style.transform='';sy.style.opacity=sn.style.opacity=0}};
+ c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+}
+function readPhoto(f){
+ if(!f||!f.type.startsWith('image/'))return;
+ const img=new Image(),u=URL.createObjectURL(f);
+ img.onload=()=>{const s=240,c=document.createElement('canvas'),r=Math.max(s/img.width,s/img.height);c.width=c.height=s;
+  c.getContext('2d').drawImage(img,(s-img.width*r)/2,(s-img.height*r)/2,img.width*r,img.height*r);
+  S.me.photo=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);S.res='사진을 넣었어요';render()};
+ img.onerror=()=>URL.revokeObjectURL(u);
+ img.src=u;
+}
+async function polish(){
+ if(!SM||thinking)return;thinking=true;render();
+ const m=S.me;
+ try{
+  const r=await SM(`경로당 친구 만들기 앱에 올릴 어르신 자기소개를 써 주세요. 아래 정보만 쓰고 지어내지 마세요. 따뜻하고 쉬운 존댓말로 2~3문장, 120자 이내. 전화번호와 사진 이야기는 넣지 마세요. 소개 문장만 답하세요.\n별명: ${m.nick}\n사는 동: ${m.dong}\n좋아하는 것: ${m.likes.join(', ')}\n편한 시간: ${m.time}\n원하는 만남: ${modeName(m.mode)}\n하고 싶은 말: ${m.say||'없음'}`,{modelTier:'default'});
+  if(r&&r.text)m.intro=r.text.trim().slice(0,300);
+ }catch(e){}
+ thinking=false;render();
+}
+
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.go)return go(d.go);
+ if(d.dong){S.me.dong=d.dong;S.res=d.dong;S.miss=false;return render()}
+ if(d.like){const L=S.me.likes;L.includes(d.like)?L.splice(L.indexOf(d.like),1):L.push(d.like);S.res=L.join(', ');S.miss=false;return render()}
+ if(d.time){S.me.time=d.time;S.res=d.time;S.miss=false;return render()}
+ if(d.mode){S.me.mode=d.mode;S.res=modeName(d.mode);S.miss=false;return render()}
+ if(d.what){S.pr.what=d.what;return render()}
+ if(d.day){S.pr.day=d.day;return render()}
+ switch(b.id){
+  case'pick':S.called=true;toQ(0);break;
+  case'replay':say(QA[S.qi].ask);break;
+  case'mic':
+   if(listening){D.stop().catch(()=>{});break}
+   if(T&&T.stop)T.stop();
+   heard='';partial='';S.res='';S.miss=false;
+   D.start().catch(err=>{if(String(err&&(err.code||err.message)||err).includes('not_granted')){noMic=true;render()}});
+   break;
+  case'prev':goBack();break;
+  case'next':if(listening)D.stop().catch(()=>{});if(S.qi>=QA.length-1){if(T&&T.stop)T.stop();makeIntro();go('card')}else toQ(S.qi+1);break;
+  case'noPhoto':S.me.photo='';S.res='';render();break;
+  case'polish':polish();break;
+  case'recall':S.called=false;S.qi=0;S.res='';go('call');break;
+  case'toDeck':buildOrder();go('deck');break;
+  case'yes':decide(true);break;
+  case'no':decide(false);break;
+  case'again':buildOrder();render();break;
+  case'nextQ':S.q++;render();break;
+  case'book':S.done=Math.max(S.done,S.week);go('booked');break;
+  case'nextW':S.week=Math.min(4,S.week+1);S.q=0;S.pr={what:'',day:'',share:S.pr.share};go('talk');break;
+  case'resetB':S=fresh();go('home');break;
+ }
+});
+app.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='nick')S.me.nick=t.value;
+ else if(t.id==='say')S.me.say=t.value;
+ else if(t.id==='phone')S.me.phone=t.value.replace(/\D/g,'').slice(0,11);
+ else if(t.id==='intro')S.me.intro=t.value;
+ else if(t.id==='share')S.pr.share=t.checked;
+ setNext();save();
+});
+app.addEventListener('change',e=>{if(e.target.id==='photo')readPhoto(e.target.files[0])});
+ovl.addEventListener('click',e=>{if(e.target.id==='closeM'){ovl.innerHTML='';const y=document.getElementById('yes');if(y)y.focus()}});
+document.getElementById('back').addEventListener('click',goBack);
+document.getElementById('reset').addEventListener('click',()=>{if(T&&T.stop)T.stop();S=fresh();ovl.innerHTML='';go('home')});
+addEventListener('keydown',e=>{if(S.step!=='deck'||ovl.innerHTML||S.i>=S.order.length)return;if(e.key==='ArrowRight')decide(true);if(e.key==='ArrowLeft')decide(false)});
+
+const use=n=>window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
+use('dictation').then(x=>{if(!x)return;D=x;
+ D.onPartial(({text})=>{partial=text||'';showHeard()});
+ D.onFinal(({text})=>{heard=(heard+' '+(text||'')).trim();partial='';showHeard()});
+ D.onState(({state})=>{const was=listening;listening=state==='listening';if(S.step!=='call')return;
+  const t=(heard+' '+partial).trim();
+  if(was&&!listening&&t){partial='';handle(t)}else render()});
+ if(S.step==='call')render()});
+use('tts').then(x=>{T=x;if(T&&S.step==='call')render()});
+use('sample').then(x=>{SM=x;if(SM&&S.step==='card')render()});
+
+const start=d=>{if(d&&d.step&&V[d.step]){S=Object.assign(fresh(),d);S.me=Object.assign(fresh().me,d.me);if(!TIMES.includes(S.me.time))S.me.time=''}const n=location.hash.slice(1);if(n&&n!==hashFor())fromHash(n);render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
