@@ -1,3 +1,7 @@
+# Git Ignore 파일
+subjectlist
+데이터산출물
+
 # 비밀 정보 (API 키 등)
 .env
 .env.*
