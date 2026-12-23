@@ -1,7 +1,7 @@
 (function () {
   var D = window.DemoData, C = window.DemoCalc;
   var PLAN = { weekdays: 18, weekends: 8 };
-  var state = { step: 1, store: null, scenario: 1, days: [], a: null, customer: 'first', compare: 'open',
+  var state = { step: 1, store: null, scenario: 1, days: [], a: null, customer: 'first', compare: 'open', contract: 'D',
     op: { occupancy: C.BASE.occupancy * 100, fee: C.BASE.fee, rent: 140 } };
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.from(document.querySelectorAll(s)); };
@@ -18,7 +18,6 @@
   function go(step) {
     if ((step === 2 || step === 3) && !state.store) return;
     state.step = step;
-    document.body.dataset.step = step;
     [1, 2, 3, 4].forEach(function (n) { $('#step' + n).hidden = n !== step; });
     render();
     window.scrollTo(0, 0);
@@ -78,18 +77,19 @@
     $$('[data-scenario]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.scenario) === state.scenario));
     });
-    $('#recordStats').innerHTML = stat('모든 주문의 하루 평균', num(sum.rawAvg) + '건') +
-      stat('정상 주문의 하루 평균', num(sum.daily) + '건') +
-      stat('평일 / 주말 평균', num(sum.weekdayAvg) + ' / ' + num(sum.weekendAvg) + '건');
+    $('#recDaily').textContent = num(sum.daily) + '건';
+    $('#recSplit').textContent = num(sum.weekdayAvg) + ' / ' + num(sum.weekendAvg) + '건';
+    $('#recRaw').textContent = num(sum.rawAvg) + '건';
     var max = Math.max.apply(null, state.days.map(function (d) {
       return d.open ? d.normal + d.discount + d.friend : 0; }).concat(1));
+    var unit = Math.ceil(max / 26);
+    $('#chartUnit').textContent = '점 1개는 ' + unit + '건';
     $('#chart').innerHTML = state.days.map(function (d, i) {
       var used = d.day > 7 ? d.normal : 0;
       var out = d.discount + d.friend + (d.day <= 7 ? d.normal : 0);
-      var bar = function (cls, v) { return v ? '<i class="' + cls + '" style="height:' + (v / max * 172) + 'px"></i>' : ''; };
-      return '<button type="button" class="bar' + (d.weekend ? ' we' : '') + '" data-bar="' + i + '" aria-label="' + describe(d) +
-        '"><span class="stack">' + (d.open ? bar('out', out) + bar('used', used) : '<span class="closed">휴</span>') +
-        '</span><small>' + d.day + '</small></button>';
+      return '<button type="button" class="bar" data-bar="' + i + '" aria-label="' + describe(d) + '"><span class="stack">' +
+        (d.open ? dots(out, '', unit) + dots(used, 'on', unit) : '<em>휴</em>') + '</span><small>' +
+        ([1, 8, 15, 22, 30].indexOf(d.day) >= 0 ? d.day : '') + '</small></button>';
     }).join('');
   }
 
@@ -114,8 +114,12 @@
     var v = C.verdict(sum, r), cap = function (n) { return n > 0 ? num(n) + '만원' : '감당 불가'; };
     $('#reportLead').textContent = s.name + ' · 정상 주문 하루 ' + num(sum.daily) + '건 · 월 ' + sum.planDays +
       '일 영업 (평일 ' + PLAN.weekdays + '일, 주말 ' + PLAN.weekends + '일)';
-    $('#verdict').className = 'verdict ' + v;
-    $('#verdict').innerHTML = '<b>' + VERDICTS[v][0] + '</b><p>' + VERDICTS[v][1](r, a) + '</p>';
+    $('#verdict').className = 'glow verdict ' + v;
+    var capNow = Math.max(0, r.rentCapDown), unit = Math.max(5, Math.ceil(Math.max(a.rent, capNow) / 130 / 5) * 5);
+    $('#verdict').innerHTML = '<div><b>' + VERDICTS[v][0] + '</b><p>' + VERDICTS[v][1](r, a) + '</p></div>' +
+      (v === 'insufficient' ? '' : '<div class="dots"><div><span>지금 월세<b>' + num(a.rent) + '만원</b></span><div class="field">' + dots(a.rent, '', unit) +
+      '</div></div><div><span>판매가 ' + a.dropPct + '% 줄어도 감당할 월세<b>' + cap(r.rentCapDown) + '</b></span><div class="field">' + dots(capNow, 'on', unit) +
+      '</div></div><p class="unit">점 1개는 약 ' + unit + '만원</p></div>');
     $('#currentField').hidden = state.customer !== 'move';
     $('#reportStats').innerHTML = (state.customer === 'move' ? stat('기존 매장 대비 판매량', a.current > 0 ? num(sum.daily / a.current * 100, 0) + '%' : '계산 불가') : '') +
       stat('정식 영업 손익분기', num(r.breakeven) + (isFinite(r.breakeven) ? '건/일' : '')) +
@@ -137,9 +141,9 @@
     }).join('');
   }
 
-  function dots(n, cls) {
+  function dots(n, cls, unit) {
     var out = '';
-    for (var i = 0; i < Math.round(n / 20); i++) out += '<i class="' + cls + '"></i>';
+    for (var i = 0; i < Math.round(n / (unit || 20)); i++) out += '<i class="' + cls + '"></i>';
     return out;
   }
 
@@ -169,6 +173,29 @@
     }).join('');
   }
 
+  // 가동률별 점포 월 손익. 흑자는 위로, 적자는 아래로 점을 쌓는다.
+  function drawFlow(o) {
+    var c = C.CONTRACTS.find(function (x) { return x.id === state.contract; }), cols = [];
+    for (var u = 30; u <= 100; u += 5) {
+      cols.push({ u: u, p: C.operator(c, { occupancy: u / 100, fee: o.fee, rent: o.rent, deposit: o.deposit }).profit });
+    }
+    var most = Math.max.apply(null, cols.map(function (x) { return Math.abs(x.p); }));
+    var unit = Math.max(10, Math.ceil(most / 14 / 10) * 10);
+    var rowsOf = function (sign) { return Math.max.apply(null, cols.map(function (x) { return Math.max(0, Math.round(sign * x.p / unit)); }).concat(1)); };
+    var up = rowsOf(1), down = rowsOf(-1);
+    $('#contracts').innerHTML = C.CONTRACTS.map(function (x) {
+      return '<button type="button" data-contract="' + x.id + '" aria-pressed="' + (x.id === c.id) + '">' + x.name + '</button>';
+    }).join('');
+    $('#flow').innerHTML = cols.map(function (x) {
+      return '<div class="' + (x.u === state.op.occupancy ? 'now' : '') + '"><span class="up" style="height:' + up * 12 + 'px">' + dots(Math.max(0, x.p), 'gain', unit) +
+        '</span><span class="down" style="height:' + down * 12 + 'px">' + dots(Math.max(0, -x.p), 'lose', unit) + '</span><small>' +
+        (x.u % 10 ? '' : x.u) + '</small></div>';
+    }).join('');
+    var at = function (n) { return cols.filter(function (x) { return x.u === n; })[0].p; };
+    $('#flow').setAttribute('aria-label', c.name + ' 점포 월 손익. 가동률 30%일 때 ' + num(at(30)) + '만원, 60%일 때 ' + num(at(60)) + '만원, 100%일 때 ' + num(at(100)) + '만원');
+    $('#flowNote').textContent = '가로는 가동률(%), 점 1개는 약 ' + unit + '만원입니다. 위는 흑자, 아래는 적자이며 진한 기둥이 지금 고른 가동률입니다.';
+  }
+
   function drawOperator() {
     var o = { occupancy: state.op.occupancy / 100, fee: state.op.fee, rent: state.op.rent, deposit: 2000 };
     var rows = C.CONTRACTS.map(function (c) { return { c: c, r: C.operator(c, o) }; });
@@ -176,10 +203,15 @@
     var pct = function (n) { return n <= 1 ? num(n * 100, 0) + '%' : '달성 불가'; };
     $('#occOut').textContent = state.op.occupancy + '%';
     var win = best.r.profit > 0;
-    $('#opVerdict').className = 'verdict ' + (win ? '' : 'hold');
-    $('#opVerdict').innerHTML = '<b>' + (win ? best.c.name + ': 점포당 월 ' + num(best.r.profit) + '만원' : '모든 계약 방식이 적자') + '</b><p>' +
-      '정액 월세로 임차하면 점포당 월 ' + num(rows[0].r.profit) + '만원입니다. ' +
-      (win ? '본사 고정비까지 회수하려면 ' + best.c.name + ' 계약으로 점포 ' + num(best.r.stores, 0) + '곳이 필요합니다.' : '가동률이나 이용료를 높이지 않으면 점포를 열지 않습니다.') + '</p>';
+    $('#opHero').className = 'glow short ' + (win ? 'violet' : 'violet loss');
+    $('#opLabel').textContent = win ? best.c.name + ' 계약이 가장 유리합니다' : '모든 계약 방식이 적자입니다';
+    $('#opBest').textContent = num(best.r.profit) + '만원';
+    $('#opText').textContent = win ? '건물주는 월 ' + num(best.r.landlord) + '만원을 받습니다. 가동률이 ' + pct(best.r.breakevenOccupancy) + '를 넘으면 점포 손익이 흑자입니다.' :
+      '가동률이나 이용료를 높이지 않으면 점포를 열지 않습니다.';
+    $('#opStores').textContent = win ? '점포 ' + num(best.r.stores, 0) + '곳' : '회수 불가';
+    $('#opStoresNote').textContent = win ? best.c.name + ' 기준, 월 ' + C.BASE.hq + '만원' : '월 ' + C.BASE.hq + '만원';
+    $('#opFixed').textContent = num(rows[0].r.profit) + '만원';
+    drawFlow(o);
     $('#opRows').innerHTML = rows.map(function (x) {
       return '<tr' + (win && x === best ? ' class="best"' : '') + '><th scope="row">' + x.c.name + '</th><td>' + num(x.r.landlord) + '</td><td' +
         (x.r.profit < 0 ? ' class="neg"' : '') + '>' + num(x.r.profit) + '</td><td>' + pct(x.r.breakevenOccupancy) + '</td><td>' +
@@ -215,7 +247,10 @@
     if (!b) return;
     if (b.dataset.step) go(Number(b.dataset.step));
     else if (b.dataset.go) go(Number(b.dataset.go));
-    else if (b.dataset.compare) { state.compare = b.dataset.compare; render(); }
+    else if (b.dataset.contract) {
+      state.contract = b.dataset.contract; render();
+      $('[data-contract="' + state.contract + '"]').focus();
+    } else if (b.dataset.compare) { state.compare = b.dataset.compare; render(); }
     else if (b.id === 'toStores') {
       $('#question').focus({ preventScroll: true });
       $('#pickArea').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
