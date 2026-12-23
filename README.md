@@ -8,7 +8,7 @@
 | 대상 | 첫 매장을 준비하는 예비 창업자, 이전·2호점을 검토하는 매장 (소매·쇼룸) | 부산진구에서 혼자 사는 65세 이상 어르신 |
 | 하는 일 | 운영사가 임차한 점포를 30일 빌려 팔아 보고 정식 임차 여부를 판단 | 네 명이 만나 4주 뒤에도 스스로 모이도록 연결 |
 | 먼저 볼 문서 | [사업계획서](30days/business%20plan/부산_30일_창업테스트_사업계획서_v3.md) | [니캉내캉 README](니캉내캉/README.md) |
-| 데모 | [30days/demo](30days/demo/README.md): `index.html`을 브라우저로 열기 | [데모](니캉내캉/README.md): `니캉내캉_데모.html`을 브라우저로 열기 |
+| 데모 | [30days/demo](30days/demo/README.md): `index.html`을 브라우저로 열기 | [니캉내캉/demo](니캉내캉/demo/README.md): `index.html`을 브라우저로 열기 |
 
 ## 구분 규칙
 
