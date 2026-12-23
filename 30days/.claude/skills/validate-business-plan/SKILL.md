@@ -9,7 +9,7 @@ description: 부산 30일 창업 테스트 사업계획서의 숫자와 주장�
 
 ## A. 손익 검증
 
-1. `business plan/`의 최신 버전 MD와 XLSX를 읽는다. `openpyxl`이 없으면 프로젝트 루트에서 아래를 실행해 값과 수식을 출력한다.
+1. `business plan/`의 최신 버전 MD와 XLSX를 읽는다. `openpyxl`이 없으면 `30days/` 폴더에서 아래를 실행해 값과 수식을 출력한다.
 
    ```bash
    python3 -I - <<'PY'

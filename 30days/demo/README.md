@@ -7,7 +7,7 @@
 `index.html`을 브라우저로 연다. 설치, 서버, 인터넷 연결이 필요 없다.
 
 ```bash
-open demo/index.html   # 프로젝트 루트에서, macOS
+open demo/index.html   # 30days/ 폴더에서, macOS
 ```
 
 ## 시연 순서
@@ -28,7 +28,7 @@ open demo/index.html   # 프로젝트 루트에서, macOS
 | `data.js` | 가상 점포와 판매 기록 |
 | `calc.test.js` | 계획서 5쪽 수치와 대조하는 테스트 |
 
-테스트: `node --test demo/calc.test.js`
+테스트: `node --test demo/calc.test.js` (`30days/` 폴더에서)
 
 ## 데모의 한계
 
