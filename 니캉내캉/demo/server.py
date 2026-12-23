@@ -96,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if path == "/":
-            self.reply(200, (HERE / "니캉내캉_데모.html").read_bytes(), "text/html")
+            self.reply(200, (HERE / "index.html").read_bytes(), "text/html")
         else:
             self.out(404, {"error": "없는 주소입니다."})
 
