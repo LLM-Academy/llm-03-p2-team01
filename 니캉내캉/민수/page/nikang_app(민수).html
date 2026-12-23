@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>부산진구 니캉내캉</title>
-<meta name="claude:search" content="부산진구 니캉내캉은 부산진구 경로당 어르신끼리 친구를 만나도록 돕는 웹앱 시제품입니다. AI가 전화처럼 목소리로 별명, 사는 동, 좋아하는 것, 편한 시간, 만남 종류, 한마디, 사진, 전화번호를 하나씩 묻고 음성 인식으로 기록해 소개 카드를 만든 뒤, 틴더처럼 다른 어르신 카드를 좌우로 넘겨 서로 고르면 매치되고 네 명이 이야기한 뒤 약속을 정해 4주 도장을 찍습니다. 분홍색, 큰 글씨와 큰 버튼. 음성 인터뷰, 친구 매칭 앱, 스와이프 카드, MVP.">
+<meta name="claude:search" content="부산진구 니캉내캉은 부산진구 경로당 어르신끼리 친구를 만나도록 돕는 웹앱 시제품입니다. AI가 전화처럼 목소리로(브라우저 음성 기능으로도) 별명, 사는 동, 좋아하는 것, 편한 시간, 만남 종류, 한마디, 사진, 전화번호를 하나씩 묻고 음성 인식으로 기록해 소개 카드를 만든 뒤, 틴더처럼 다른 어르신 카드를 좌우로 넘겨 서로 고르면 매치되고 네 명이 이야기한 뒤 약속을 정해 4주 도장을 찍습니다. 분홍색, 큰 글씨와 큰 버튼. 음성 인터뷰, 친구 매칭 앱, 스와이프 카드, MVP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -276,7 +276,7 @@ call:()=>{
   <p style="opacity:.85;font-size:17px">AI가 질문을 하나씩 읽어 드려요.<br>마이크를 누르고 말로 대답하시면 돼요.</p>
   <button class="big" id="pick" type="button">전화 받기</button>
  </div>
- <p class="note">${T?'':'이 화면에서는 AI 목소리를 쓸 수 없어 질문을 글로 보여 드려요. '}${D&&!noMic?'':'음성 인식은 크롬 브라우저와 Claude 앱에서 돼요. 안 되면 버튼으로 고르시면 돼요.'}</p>`;
+ <p class="note">${T?'':'이 화면에서는 AI 목소리를 쓸 수 없어 질문을 글로 보여 드려요. '}${D&&!noMic?'':'이 화면에서는 음성 인식을 쓸 수 없어요. 크롬 브라우저에서 열거나 버튼으로 고르시면 돼요.'}</p>`;
  const q=QA[S.qi],k=q.k;
  const micOK=D&&!noMic&&k!=='photo';
  return `
@@ -285,7 +285,7 @@ call:()=>{
   <div class="q">${esc((q.show||q.ask).replace(/^안녕하세요, 니캉내캉입니다\. /,''))}</div>
   ${T?'<button class="ghost" id="replay" type="button">다시 듣기</button>':''}
   ${micOK?`<button class="mic ${listening?'on':''}" id="mic" type="button" aria-label="${listening?'다 말했어요':'눌러서 말하기'}">${MIC}</button>
-  <div class="micl">${listening?'듣고 있어요… 다 말하면 다시 누르세요':thinking?'알아듣는 중이에요…':'누르고 말씀하세요'}</div>
+  <div class="micl">${listening?(D.native?'듣고 있어요… 말씀이 끝나면 저절로 멈춰요':'듣고 있어요… 다 말하면 다시 누르세요'):thinking?'알아듣는 중이에요…':'누르고 말씀하세요'}</div>
   <div class="heard" id="heard" aria-live="polite">${esc((heard+' '+partial).trim())}</div>`:''}
   ${S.res?`<div class="got">알아들은 내용: <b>${esc(S.res)}</b></div>`:''}
   ${S.miss?`<div class="got miss">잘 못 알아들었어요. 다시 말씀하시거나 아래에서 눌러 주세요.</div>`:''}
@@ -489,14 +489,39 @@ document.getElementById('reset').addEventListener('click',()=>{if(T&&T.stop)T.st
 addEventListener('keydown',e=>{if(S.step!=='deck'||ovl.innerHTML||S.i>=S.order.length)return;if(e.key==='ArrowRight')decide(true);if(e.key==='ArrowLeft')decide(false)});
 
 const use=n=>window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null);
-use('dictation').then(x=>{if(!x)return;D=x;
+/* 브라우저 자체 음성 인식 (Claude 음성이 없을 때) */
+function nativeDict(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+ let rec=null;const cb={};const st=s=>cb.state&&cb.state({state:s});
+ return{native:true,onPartial:f=>{cb.partial=f},onFinal:f=>{cb.final=f},onState:f=>{cb.state=f},
+  start(){return new Promise((res,rej)=>{
+   rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+   rec.onstart=()=>{st('listening');res()};
+   rec.onresult=e=>{let p='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)cb.final&&cb.final({text:r[0].transcript});else p+=r[0].transcript}cb.partial&&cb.partial({text:p})};
+   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){rej({code:'not_granted'});noMic=true;render()}};
+   rec.onend=()=>st('idle');
+   try{rec.start()}catch(err){rej(err)}})},
+  stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}};
+}
+/* 브라우저 자체 읽어 주기 */
+function nativeTTS(){
+ const ss=window.speechSynthesis;if(!ss||!window.SpeechSynthesisUtterance)return null;
+ return{native:true,
+  speak(text,o){return new Promise((res,rej)=>{ss.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=(o&&o.rate)||1;
+   const v=ss.getVoices().find(v=>/^ko/i.test(v.lang));if(v)u.voice=v;u.onend=res;u.onerror=rej;ss.speak(u)})},
+  stop(){ss.cancel()}};
+}
+function wireD(x){if(!x)return;D=x;
  D.onPartial(({text})=>{partial=text||'';showHeard()});
  D.onFinal(({text})=>{heard=(heard+' '+(text||'')).trim();partial='';showHeard()});
  D.onState(({state})=>{const was=listening;listening=state==='listening';if(S.step!=='call')return;
   const t=(heard+' '+partial).trim();
   if(was&&!listening&&t){partial='';handle(t)}else render()});
- if(S.step==='call')render()});
-use('tts').then(x=>{T=x;if(T&&S.step==='call')render()});
+ if(S.step==='call')render()}
+const inClaude=!!(window.claude&&window.claude.use);
+if(!inClaude){wireD(nativeDict());T=nativeTTS()}
+use('dictation').then(x=>{if(!D)wireD(x||nativeDict())});
+use('tts').then(x=>{if(x)T=x;else if(!T)T=nativeTTS();if(T&&S.step==='call')render()});
 use('sample').then(x=>{SM=x;if(SM&&S.step==='card')render()});
 
 const start=d=>{if(d&&d.step&&V[d.step]){S=Object.assign(fresh(),d);S.me=Object.assign(fresh().me,d.me);if(!TIMES.includes(S.me.time))S.me.time=''}const n=location.hash.slice(1);if(n&&n!==hashFor())fromHash(n);render()};
