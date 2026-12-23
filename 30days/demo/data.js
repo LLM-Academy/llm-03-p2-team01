@@ -2,43 +2,45 @@
 (function (root) {
   var STORES = [
     {
-      id: 'jeonpo', name: '전포 골목 카페', area: '부산진구 전포동', size: 15,
-      spaceFee: 200, rent: 200, deposit: 2000, labor: 300, payback: 60, factor: 1,
-      equipment: '에스프레소 머신, 그라인더, 제빙기, 냉난방기',
-      checks: { term: true, broker: true, food: true, asset: true }
+      id: 'jeonpo', name: '전포 골목 1층', area: '부산진구 전포동', size: 17, rent: 140, deposit: 2000, factor: 1,
+      fixtures: '행거 3, 이동식 진열대 4, 계산대, 전신거울, 조명, 보안 카메라',
+      checks: { consent: true, exit: true, tax: true, insurance: true }
     },
     {
-      id: 'deokcheon', name: '덕천역 이면 카페', area: '북구 덕천동', size: 12,
-      spaceFee: 110, rent: 110, deposit: 1000, labor: 280, payback: 60, factor: 0.85,
-      equipment: '에스프레소 머신, 쇼케이스, 냉난방기',
-      checks: { term: true, broker: true, food: true, asset: true }
+      id: 'deokcheon', name: '덕천역 이면 1층', area: '북구 덕천동', size: 12, rent: 80, deposit: 1000, factor: 0.95,
+      fixtures: '행거 2, 이동식 진열대 3, 계산대, 조명, 보안 카메라',
+      checks: { consent: true, exit: true, tax: true, insurance: true }
     },
     {
-      id: 'gwangalli', name: '광안리 2층 카페', area: '수영구 광안동', size: 20,
-      spaceFee: 300, rent: 300, deposit: 3000, labor: 350, payback: 80, factor: 1.2,
-      equipment: '에스프레소 머신, 오븐, 제빙기',
-      checks: { term: true, broker: true, food: false, asset: true }
+      id: 'gwangalli', name: '광안리 이면 1층', area: '수영구 광안동', size: 20, rent: 200, deposit: 3000, factor: 1.2,
+      fixtures: '진열 테이블 4, 계산대, 전신거울, 조명',
+      checks: { consent: false, exit: true, tax: true, insurance: true }
     }
   ];
 
   var CHECKS = [
-    { id: 'term', name: '기간과 반환', proof: '반환·갱신 조항 검토 의견' },
-    { id: 'broker', name: '중개 행위', proof: '등록 중개사의 중개 계약' },
-    { id: 'food', name: '식품 영업', proof: '실제 영업자 신고와 시설 요건' },
-    { id: 'asset', name: '재산·사고', proof: '사용승낙서, 보험, 장비 대장' }
+    { id: 'consent', name: '건물주 전대 동의', proof: '반복 전대까지 포함한 서면 동의' },
+    { id: 'exit', name: '30일 이용 조건', proof: '종료·퇴거 조항의 변호사 검토' },
+    { id: 'tax', name: '사업자등록', proof: '세무서 요구 서류 확인' },
+    { id: 'insurance', name: '보험과 사고 책임', proof: '건물주·운영사·창업자별 보장 범위' }
   ];
+
+  var CUSTOMERS = {
+    first: { name: '첫 매장을 준비해요', question: '내 상품이 매장에서 팔릴까?' },
+    move: { name: '이전이나 2호점을 검토해요', question: '이 동네에서도 팔릴까?' }
+  };
 
   // 1일차는 화요일. [정상, 할인, 지인·초대, 메모]. null이면 휴업.
   var BASE = [
-    [48, 35, 28, '개업 할인'], [46, 30, 20, ''], [50, 28, 14, ''], [53, 25, 10, ''],
-    [68, 30, 12, ''], [70, 26, 10, ''], [null, 0, 0, '정기 휴무'],
-    [56, 8, 3, ''], [58, 6, 2, ''], [61, 5, 2, ''], [65, 7, 1, ''],
-    [76, 9, 3, ''], [72, 8, 2, ''], [null, 0, 0, '정기 휴무'],
-    [null, 0, 0, '제빙기 고장 휴업'], [55, 6, 1, ''], [59, 5, 1, ''], [64, 6, 0, ''],
-    [84, 10, 2, '골목 행사'], [73, 7, 1, ''], [null, 0, 0, '정기 휴무'],
-    [57, 5, 1, ''], [58, 4, 0, ''], [60, 5, 1, ''], [66, 6, 0, ''],
-    [75, 8, 1, ''], [70, 7, 1, ''], [null, 0, 0, '정기 휴무'],
-    [61, 5, 0, ''], [null, 0, 0, '재고·장비 확인']
+    [9, 8, 7, '개업 할인'], [9, 6, 5, ''], [10, 5, 3, ''], [11, 5, 3, ''],
+    [15, 6, 4, ''], [14, 5, 3, ''], [null, 0, 0, '정기 휴무'],
+    [8, 2, 1, ''], [9, 1, 1, ''], [10, 1, 0, ''], [12, 2, 0, ''],
+    [17, 2, 1, ''], [15, 2, 1, ''], [null, 0, 0, '정기 휴무'],
+    [9, 1, 0, ''], [9, 1, 1, ''], [10, 1, 0, ''], [13, 1, 0, ''],
+    [19, 3, 1, '골목 행사'], [16, 2, 0, ''], [null, 0, 0, '정기 휴무'],
+    [9, 1, 0, ''], [10, 1, 0, ''], [10, 1, 1, ''], [12, 1, 0, ''],
+    [17, 2, 0, ''], [15, 2, 0, ''], [null, 0, 0, '정기 휴무'],
+    [9, 1, 0, ''], [10, 1, 0, '']
   ];
   var WEEK = ['화', '수', '목', '금', '토', '일', '월'];
 
@@ -56,6 +58,6 @@
     });
   }
 
-  var api = { STORES: STORES, CHECKS: CHECKS, makeDays: makeDays };
+  var api = { STORES: STORES, CHECKS: CHECKS, CUSTOMERS: CUSTOMERS, makeDays: makeDays };
   if (typeof module !== 'undefined') module.exports = api; else root.DemoData = api;
 })(this);

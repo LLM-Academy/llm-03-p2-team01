@@ -1,7 +1,8 @@
 (function () {
   var D = window.DemoData, C = window.DemoCalc;
-  var PLAN = { weekdays: 16, weekends: 8 };
-  var state = { step: 1, store: null, scenario: 1, days: [], a: null };
+  var PLAN = { weekdays: 18, weekends: 8 };
+  var state = { step: 1, store: null, scenario: 1, days: [], a: null, customer: 'first',
+    op: { occupancy: C.BASE.occupancy * 100, fee: C.BASE.fee, rent: 140 } };
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.from(document.querySelectorAll(s)); };
 
@@ -15,9 +16,9 @@
   function ready(s) { return D.CHECKS.every(function (c) { return s.checks[c.id]; }); }
 
   function go(step) {
-    if (step > 1 && !state.store) return;
+    if ((step === 2 || step === 3) && !state.store) return;
     state.step = step;
-    [1, 2, 3].forEach(function (n) { $('#step' + n).hidden = n !== step; });
+    [1, 2, 3, 4].forEach(function (n) { $('#step' + n).hidden = n !== step; });
     render();
     window.scrollTo(0, 0);
     $('#step' + step + ' h1').focus({ preventScroll: true });
@@ -29,8 +30,7 @@
     state.store = s;
     state.scenario = 1;
     state.days = D.makeDays(s.factor, 1);
-    state.a = { product: 'basic', rent: s.rent, priceWon: 6000, variablePct: 35,
-      labor: s.labor, payback: s.payback, dropPct: 10 };
+    state.a = { rent: s.rent, priceWon: 25000, variablePct: 45, labor: 200, dropPct: 10, current: 15 };
     Object.keys(state.a).forEach(function (k) { $('#assumptions').elements[k].value = state.a[k]; });
     drawRows();
     go(2);
@@ -40,13 +40,15 @@
     $('#stores').innerHTML = D.STORES.map(function (s) {
       var ok = ready(s);
       return '<article class="store"><div><h2>' + s.name + '</h2><p>' + s.area + ' · ' + s.size + '평</p></div>' +
-        '<dl><dt>30일 공간료</dt><dd>' + s.spaceFee + '만원</dd><dt>정식 월세</dt><dd>' + s.rent +
-        '만원</dd><dt>정식 보증금</dt><dd>' + num(s.deposit) + '만원</dd></dl><p>' + s.equipment + '</p><ul class="checks">' +
+        '<dl class="price"><dt>30일 이용료</dt><dd>' + C.BASE.fee + '만원</dd></dl>' +
+        '<dl><dt>이용 보증금 (반환)</dt><dd>' + C.BASE.testDeposit + '만원</dd><dt>직접 1년 임차 시 월세</dt><dd>' + s.rent +
+        '만원</dd><dt>직접 1년 임차 시 총부담</dt><dd>' + num(C.ownLease(s.rent, s.deposit).total, 0) +
+        '만원</dd></dl><p>제공 집기: ' + s.fixtures + '</p><ul class="checks">' +
         D.CHECKS.map(function (c) {
           return s.checks[c.id] ? '<li>✓ ' + c.name + ' 확인</li>'
             : '<li class="no">! ' + c.name + ' 미결: ' + c.proof + '</li>';
         }).join('') + '</ul><button class="primary" data-store="' + s.id + '"' + (ok ? '' : ' disabled') + '>' +
-        (ok ? '이 점포로 테스트' : '개점 보류') + '</button></article>';
+        (ok ? '이 점포에서 30일 열기' : '예약 불가') + '</button></article>';
     }).join('');
   }
 
@@ -92,27 +94,30 @@
 
   var VERDICTS = {
     consider: ['✓ 계약 검토 가능', function (r, a) {
-      return '판매가 ' + a.dropPct + '% 줄어도 월 ' + num(r.down) + '만원이 남습니다. 승인 조건과 누락 비용을 다시 확인한 뒤 계약을 검토하세요.'; }],
+      return '판매가 ' + a.dropPct + '% 줄어도 월 ' + num(r.down) + '만원이 남습니다. 빠진 비용을 확인한 뒤 정식 임차를 검토하세요.'; }],
     negotiate: ['△ 월세 인하 협상 후 재검토', function (r, a) {
-      return '지금 판매량은 월세를 감당하지만, ' + a.dropPct + '% 줄면 월 ' + num(-r.down) + '만원이 부족합니다. ' +
+      return '지금 판매량은 정식 월세를 감당하지만, ' + a.dropPct + '% 줄면 월 ' + num(-r.down) + '만원이 부족합니다. ' +
         (r.rentCapDown > 0 ? '월세를 ' + num(Math.floor(r.rentCapDown), 0) + '만원 이하로 협상해 보세요.' : '월세를 낮춰도 부족분을 메울 수 없습니다.'); }],
     hold: ['✕ 계약 보류', function (r) {
-      return '지금 판매량으로는 정식 영업에서 월 ' + num(-r.base) + '만원이 부족합니다. ' +
+      return '지금 판매량으로는 정식 영업에서 월 ' + num(-r.base) + '만원이 부족합니다. 큰 투자를 하기 전에 멈출 수 있습니다. ' +
         (isFinite(r.breakeven) ? '하루 ' + num(r.breakeven) + '건을 팔아야 손익이 0이 됩니다.' : '팔아도 남는 금액이 없어 손익분기점을 구할 수 없습니다.'); }],
     insufficient: ['? 판단 유보', function () {
       return '첫 주를 뺀 표본이 부족합니다. 이 데모는 평일 ' + C.MIN_WEEKDAYS + '일, 주말 ' + C.MIN_WEEKENDS + '일 이상을 기준으로 봅니다.'; }]
   };
 
   function drawReport(sum) {
-    var a = state.a, s = state.store, fee = C.FEES[a.product], drop = a.dropPct / 100;
+    var a = state.a, s = state.store, B = C.BASE, drop = a.dropPct / 100;
+    var payback = C.ownLease(a.rent, s.deposit).payback;
     var r = C.evaluate(sum.daily, sum.planDays, { price: a.priceWon / 10000, variableRate: a.variablePct / 100,
-      spaceFee: s.spaceFee, rent: a.rent, labor: a.labor, setup: 60, payback: a.payback, fee: fee, drop: drop });
+      fee: B.fee, utility: B.utility, setup: B.setup, manage: B.manage, rent: a.rent, labor: a.labor, payback: payback, drop: drop });
     var v = C.verdict(sum, r), cap = function (n) { return n > 0 ? num(n) + '만원' : '감당 불가'; };
     $('#reportLead').textContent = s.name + ' · 정상 주문 하루 ' + num(sum.daily) + '건 · 월 ' + sum.planDays +
       '일 영업 (평일 ' + PLAN.weekdays + '일, 주말 ' + PLAN.weekends + '일)';
     $('#verdict').className = 'verdict ' + v;
     $('#verdict').innerHTML = '<b>' + VERDICTS[v][0] + '</b><p>' + VERDICTS[v][1](r, a) + '</p>';
-    $('#reportStats').innerHTML = stat('손익분기 주문 수', num(r.breakeven) + (isFinite(r.breakeven) ? '건/일' : '')) +
+    $('#currentField').hidden = state.customer !== 'move';
+    $('#reportStats').innerHTML = (state.customer === 'move' ? stat('기존 매장 대비 판매량', a.current > 0 ? num(sum.daily / a.current * 100, 0) + '%' : '계산 불가') : '') +
+      stat('정식 영업 손익분기', num(r.breakeven) + (isFinite(r.breakeven) ? '건/일' : '')) +
       stat('월세 상한 · 현재 판매량', cap(r.rentCapBase)) +
       stat('월세 상한 · 판매 ' + a.dropPct + '% 감소', cap(r.rentCapDown));
     $('#downHead').textContent = '판매 ' + a.dropPct + '% 감소';
@@ -120,22 +125,46 @@
     $('#pnlRows').innerHTML = [
       ['매출', r.revenue, r.revenue, r.revenue * k],
       ['변동비', -r.variable, -r.variable, -r.variable * k],
-      ['공간료 또는 월세', -s.spaceFee, -a.rent, -a.rent],
-      ['검증 수수료', -fee, 0, 0],
-      ['노동비와 공과금', -a.labor, -a.labor, -a.labor],
-      ['준비비 또는 투자 회수', -60, -a.payback, -a.payback],
+      ['이용료 또는 월세·관리비', -B.fee, -a.rent - B.manage, -a.rent - B.manage],
+      ['공과금', -B.utility, -B.utility, -B.utility],
+      ['이동·진열비 또는 투자 회수', -B.setup, -payback, -payback],
+      ['본인 노동비 빼기 전', r.testCash, r.base + a.labor, r.down + a.labor],
+      ['본인 노동비', -a.labor, -a.labor, -a.labor],
       ['남는 금액', r.test, r.base, r.down]
     ].map(function (row) {
       return '<tr><th scope="row">' + row[0] + '</th>' + row.slice(1).map(function (n) { return '<td>' + num(n) + '</td>'; }).join('') + '</tr>';
     }).join('');
   }
 
+  function drawOperator() {
+    var o = { occupancy: state.op.occupancy / 100, fee: state.op.fee, rent: state.op.rent, deposit: 2000 };
+    var rows = C.CONTRACTS.map(function (c) { return { c: c, r: C.operator(c, o) }; });
+    var best = rows.reduce(function (x, y) { return y.r.profit > x.r.profit ? y : x; });
+    var pct = function (n) { return n <= 1 ? num(n * 100, 0) + '%' : '달성 불가'; };
+    $('#occOut').textContent = state.op.occupancy + '%';
+    var win = best.r.profit > 0;
+    $('#opVerdict').className = 'verdict ' + (win ? '' : 'hold');
+    $('#opVerdict').innerHTML = '<b>' + (win ? best.c.name + ': 점포당 월 ' + num(best.r.profit) + '만원' : '모든 계약 방식이 적자') + '</b><p>' +
+      '정액 월세로 임차하면 점포당 월 ' + num(rows[0].r.profit) + '만원입니다. ' +
+      (win ? '본사 고정비까지 회수하려면 ' + best.c.name + ' 계약으로 점포 ' + num(best.r.stores, 0) + '곳이 필요합니다.' : '가동률이나 이용료를 높이지 않으면 점포를 열지 않습니다.') + '</p>';
+    $('#opRows').innerHTML = rows.map(function (x) {
+      return '<tr' + (win && x === best ? ' class="best"' : '') + '><th scope="row">' + x.c.name + '</th><td>' + num(x.r.landlord) + '</td><td' +
+        (x.r.profit < 0 ? ' class="neg"' : '') + '>' + num(x.r.profit) + '</td><td>' + pct(x.r.breakevenOccupancy) + '</td><td>' +
+        (isFinite(x.r.stores) ? num(x.r.stores, 0) + '곳' : '불가') + '</td><td>' + num(x.r.maxLoss, 0) + '</td></tr>';
+    }).join('');
+  }
+
   function render() {
     $$('[data-step]').forEach(function (b) {
       var n = Number(b.dataset.step);
-      b.disabled = n > 1 && !state.store;
+      b.disabled = (n === 2 || n === 3) && !state.store;
       if (n === state.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
+    $$('[data-customer]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.customer === state.customer));
+    });
+    $('#question').textContent = D.CUSTOMERS[state.customer].question;
+    drawOperator();
     if (!state.store) return;
     var sum = C.summarize(state.days, PLAN);
     drawRecord(sum);
@@ -152,6 +181,7 @@
     if (!b) return;
     if (b.dataset.step) go(Number(b.dataset.step));
     else if (b.dataset.go) go(Number(b.dataset.go));
+    else if (b.dataset.customer) { state.customer = b.dataset.customer; render(); }
     else if (b.dataset.store) pick(b.dataset.store);
     else if (b.dataset.scenario) {
       state.scenario = Number(b.dataset.scenario);
@@ -175,15 +205,20 @@
 
   $('#assumptions').addEventListener('input', function (e) {
     var el = e.target;
-    if (el.name === 'product') state.a.product = el.value;
-    else {
-      var v = Math.max(0, Number(el.value) || 0);
-      state.a[el.name] = el.max ? Math.min(Number(el.max), v) : v;
-    }
+    var v = Math.max(0, Number(el.value) || 0);
+    state.a[el.name] = el.max ? Math.min(Number(el.max), v) : v;
     render();
   });
   $('#assumptions').addEventListener('change', function (e) { e.target.value = state.a[e.target.name]; });
   $('#assumptions').addEventListener('submit', function (e) { e.preventDefault(); });
+
+  Object.keys(state.op).forEach(function (k) { $('#operator').elements[k].value = state.op[k]; });
+  $('#operator').addEventListener('input', function (e) {
+    state.op[e.target.name] = Math.max(0, Number(e.target.value) || 0);
+    render();
+  });
+  $('#operator').addEventListener('change', function (e) { e.target.value = state.op[e.target.name]; });
+  $('#operator').addEventListener('submit', function (e) { e.preventDefault(); });
 
   drawStores();
   render();

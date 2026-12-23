@@ -16,15 +16,22 @@
     <button data-step="1">1. 점포 확인</button>
     <button data-step="2">2. 판매 기록</button>
     <button data-step="3">3. 계약 판단</button>
+    <button data-step="4">운영사 손익</button>
   </nav>
 </header>
 
 <main class="wrap">
   <section id="step1">
-    <h1 tabindex="-1">30일간 팔아 보고, 이 자리에 계약할까?</h1>
-    <p class="lead">테스트할 점포를 고르세요. 네 가지 승인 조건이 모두 확인된 점포만 개점할 수 있습니다.</p>
+    <h1 tabindex="-1">수천만 원을 넣기 전에,<br>30일 먼저 열어 보세요</h1>
+    <p class="lead">집기가 갖춰진 점포를 30일 동안 단독으로 빌려 직접 팔아 봅니다. 매출은 모두 창업자의 것입니다.</p>
+    <div class="row" role="group" aria-label="고객 유형">
+      <span class="label">나는</span>
+      <button class="chip" data-customer="first">첫 매장을 준비해요</button>
+      <button class="chip" data-customer="move">이전이나 2호점을 검토해요</button>
+    </div>
+    <h2 id="question"></h2>
     <div id="stores" class="stores"></div>
-    <p class="note">점포 소개와 임대 조건 협의는 등록 중개사가 맡습니다. 공간료는 창업자가 건물주에게 직접 지급합니다.</p>
+    <p class="note">이용료는 부가세 별도이며 공과금은 실비입니다. 직접 임차 금액은 월세·관리비 12개월, 집기, 중개보수 상한, 원상복구비와 보증금을 더한 추정치입니다. 중도에 다음 임차인을 구하면 줄어들 수 있습니다.</p>
   </section>
 
   <section id="step2" hidden>
@@ -72,23 +79,38 @@
             <tbody id="pnlRows"></tbody>
           </table>
         </div>
-        <p class="note">세전 관리용 추정치입니다. 별도 직원, 대출이자, 권리금과 세금은 포함하지 않습니다.</p>
+        <p class="note">세전 관리용 추정치입니다. 30일 테스트 열은 위 하루 평균으로 26일을 영업한 값입니다. 별도 직원, 대출이자, 권리금과 세금은 포함하지 않습니다.</p>
       </div>
       <form id="assumptions">
         <h2>조건 바꿔 보기</h2>
-        <label>상품
-          <select name="product"><option value="basic">기본형 49만원</option><option value="focus">집중형 79만원</option></select>
-        </label>
         <label>정식 월세 (만원)<input type="number" name="rent" min="0" step="5"></label>
-        <label>객단가 (원)<input type="number" name="priceWon" min="0" step="100"></label>
+        <label>객단가 (원)<input type="number" name="priceWon" min="0" step="1000"></label>
         <label>변동비율 (%)<input type="number" name="variablePct" min="0" max="100"></label>
-        <label>노동비와 공과금 (만원)<input type="number" name="labor" min="0" step="10"></label>
-        <label>월 투자 회수액 (만원)<input type="number" name="payback" min="0" step="5"></label>
+        <label>본인 노동비 (만원)<input type="number" name="labor" min="0" step="10"></label>
         <label>판매 감소 가정 (%)<input type="number" name="dropPct" min="0" max="90"></label>
+        <label id="currentField">기존 매장 하루 판매 (건)<input type="number" name="current" min="0"></label>
       </form>
     </div>
     <button class="primary" id="print" type="button">보고서 인쇄</button>
-    <p class="note">이 결과는 수익을 보장하지 않습니다. 계약 전에 법률, 중개, 영업신고를 전문가와 관할 기관에 확인하세요.</p>
+    <p class="note">이 결과는 수익을 보장하지 않습니다. 30일 매출에는 개업 효과와 계절 영향이 섞여 있습니다. 정식 임차는 건물주와 직접 협의하고 등록 중개사를 통하세요.</p>
+  </section>
+
+  <section id="step4" hidden>
+    <h1 tabindex="-1">월세를 어떻게 내느냐가 사업을 정한다</h1>
+    <p class="lead">운영사가 점포 1곳을 임차했을 때의 월 손익입니다. 발표와 내부 검토용 화면이며 모두 검증 전 가정입니다.</p>
+    <form id="operator" class="controls">
+      <label>가동률 <output id="occOut"></output><input type="range" name="occupancy" min="30" max="100" step="5"></label>
+      <label>30일 이용료 (만원)<input type="number" name="fee" min="0" step="10"></label>
+      <label>시장가 월세 (만원)<input type="number" name="rent" min="0" step="10"></label>
+    </form>
+    <div id="opVerdict" class="verdict" role="status"></div>
+    <div class="table-scroll">
+      <table class="pnl op">
+        <thead><tr><th>건물주 계약 방식</th><th>건물주 월 수령</th><th>점포 월 손익</th><th>손익 0 가동률</th><th>본사 고정비 회수</th><th>12개월 매출 0일 때 손실</th></tr></thead>
+        <tbody id="opRows"></tbody>
+      </table>
+    </div>
+    <p class="note">단위 만원. 점포 손익은 본사 고정비 월 300을 빼기 전입니다. 보증금 2,000은 손실에 넣지 않았습니다. 한 팀 회전 35일, 팀당 직접비 35, 집기 400을 적용합니다. 건물주가 매출 연동에 동의할지는 확인되지 않았습니다.</p>
   </section>
 </main>
 <script src="data.js"></script>
