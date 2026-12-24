@@ -125,18 +125,18 @@ try {
   assert.equal(await a.getByRole("button", { name: /말로 쓰기|직접 작성/ }).count(), 0);
   await four.filter({ hasText: "고민방" }).click();
   await a.waitForURL(/lounge/);
-  await a.getByText("고부 사이가 서먹할 때").first().waitFor();
-  // 한 화면에 오늘의 고민과 이웃들의 고민이 함께 있고, 쓰는 칸과 이웃들의 생각은 눌러야 열린다
-  await a.getByRole("heading", { name: "이웃들의 고민" }).waitFor();
-  assert.equal(await a.getByRole("heading", { name: "이웃들의 생각" }).isVisible(), false);
+  // 자유소통방과 같은 모양: 큰 버튼 하나와 이웃의 고민 목록. 오늘의 고민 칸은 없다
+  await a.getByRole("article").first().waitFor();
+  assert.equal(await a.getByText("고부 사이가 서먹할 때").count(), 0);
   assert.equal(await btn(a, "말로 쓰기").count(), 0);
   assert.equal(await a.getByRole("navigation", { name: "주요 메뉴" }).locator("[aria-current=page]").textContent(), "오늘");
   // 듣기 버튼은 없고, 목소리만 올린 글에만 남는다
-  await btn(a, "이웃들의 생각").click();
   assert.equal(await a.locator("main").getByRole("button", { name: /듣기|들어/ }).count(), 0);
-  await shot(a, "lounge-open");
+  const big = await btn(a, "내 고민 말하기").boundingBox();
   await a.goto("/memory");
-  await btn(a, "옛날 사진").click();
+  const same = await btn(a, "내 이야기 올리기").boundingBox();
+  assert.deepEqual([same.x, same.y, same.width, same.height].map(Math.round), [big.x, big.y, big.width, big.height].map(Math.round), "두 방의 큰 버튼은 같은 자리, 같은 크기");
+  await btn(a, "옛 부산 이야기 보기").click();
   await btn(a, "내 추억 말하기").click();
   await btn(a, "목소리 그대로 올리기").click();
   await btn(a, "다 말했어요").waitFor();
@@ -252,7 +252,7 @@ try {
   await r.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); window.now = u; }; });
   // 새 편지는 편지함 탭의 숫자로 알리고, 목록에서 골라 들어간다
   await r.goto("/");
-  await r.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함.*2\s*통의 새 편지/ }).click();
+  await r.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함.*3\s*통의 새 편지/ }).click();
   await r.waitForURL(/letters$/);
   const row = r.locator("main").getByRole("link", { name: /정호 님.*새 편지가 왔어요/ });
   await row.waitFor();
@@ -339,7 +339,7 @@ try {
     await a.getByText("운영자가 확인하고 있어요").waitFor();
     ok("노래잔치 박수, 노래 불러 내기");
     await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
-    await a.getByRole("link", { name: "자녀 안부 알림" }).click();
+    await a.getByRole("link", { name: "자녀 연락처 등록" }).click();
     await a.locator("#care-name").fill("큰딸");
     await a.locator("#care-phone").fill("010-0000-0000");
     await a.locator("#agree").check();
@@ -359,11 +359,13 @@ try {
     ok("3걸음 → 본인 확인 → 답이 없을 때 자녀 문자");
   };
   const admin = async () => {
-    // 설정의 시연용 탭에서 운영자로 바꿨다가 돌아올 수 있는지 확인
+    // 메뉴에는 없는 /demo에서 운영자로 바꿨다가 돌아올 수 있는지 확인
     await op.goto("/demo");
     await btn(op, "박금자 화면 보기").click();
     await op.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
-    await op.getByRole("link", { name: "시연용" }).click();
+    await op.getByRole("heading", { name: "설정" }).waitFor();
+    assert.equal(await op.getByText("시연용").count(), 0);
+    await op.goto("/demo");
     await op.getByRole("heading", { name: "시연용 가상 데이터" }).waitFor();
     await shot(op, "demo-tab");
     await btn(op, "사랑방 운영자 화면 보기").click();
@@ -453,6 +455,7 @@ try {
     assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], "말벗", "해운대구", false, "70~74세", false, false, false]);
     // 새 분류는 설정에서도 보이고 저장된다
     await n.goto("/settings");
+    await n.getByText("내 정보 고치기").click();
     assert.equal(await btn(n, "등산").getAttribute("aria-pressed"), "true");
     ok("묻고 듣고 저절로 넘어가는 다섯 질문, 분류와 시·군·구, 가입");
     // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
@@ -553,7 +556,7 @@ try {
     assert.equal(await t.getByRole("article").count(), 10);
     await shot(t, "scam");
     await t.close();
-    assert.equal(await d.getByRole("link", { name: /약 챙기기|안부 알림/ }).count(), 0);
+    assert.equal(await d.getByRole("link", { name: /약 챙기기|안부 알림|자녀 연락처/ }).count(), 0);
     await d.goto("/settings");
     await d.getByRole("link", { name: "약 챙기기" }).click();
     await btn(d, "아침").click();
@@ -575,10 +578,9 @@ try {
     await d.getByRole("textbox").fill("오늘 하늘이 참 곱네요.");
     await btn(d, "이야기 올리기", true).click();
     await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).waitFor();
-    assert.equal(await d.getByRole("group", { name: "골라 보기" }).locator("[aria-pressed=true]").textContent(), "아무 이야기");
-    await btn(d, "옛날 사진").click();
+    assert.equal(await d.getByRole("group").count(), 0); // 갈래를 고르는 칸은 없다
+    await btn(d, "옛 부산 이야기 보기").click();
     await d.getByText("실제 사진이 아니에요").waitFor();
-    assert.equal(await d.getByText("다들 무슨 꽃 키우세요?").count(), 0);
     await btn(d, "내 추억 말하기").click();
     await btn(d, "직접 작성할게요").click();
     await d.getByRole("textbox").fill("그 시절이 그립네요.");
@@ -588,7 +590,8 @@ try {
     // 사진과 함께 올리면 다른 회원에게 보인다
     const png = await d.evaluate(() => { const c = document.createElement("canvas"); c.width = 1200; c.height = 800; const g = c.getContext("2d"); g.fillStyle = "#b99f7a"; g.fillRect(0, 0, 1200, 800); g.fillStyle = "#6b5a43"; g.fillRect(150, 300, 900, 380); return c.toDataURL("image/png").split(",")[1]; });
     await btn(d, "내 이야기 올리기").click();
-    assert.equal(await d.getByRole("group", { name: "어떤 이야기인가요?" }).locator("[aria-pressed=true]").textContent(), "옛날 사진");
+    assert.equal(await d.getByRole("group").count(), 0);
+    assert.equal(await d.getByText(/손주 자랑|사진은 없어도/).count(), 0);
     assert.equal(await d.getByRole("article").count(), 0); // 올리는 동안에는 목록을 숨긴다
     await shot(d, "memory-add");
     await d.locator("#snap").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
@@ -605,7 +608,7 @@ try {
     await peer.goto("/memory");
     await peer.getByAltText("순자 님이 올린 사진").waitFor();
     await mine.getByRole("link", { name: /내 이야기 보기/ }).click();
-    await d.getByText("자유소통방 · 옛날 사진").waitFor();
+    await d.getByText("결혼하고 처음 살던 집이에요.").waitFor();
     await d.getByAltText("순자 님이 올린 사진").waitFor();
     await btn(d, "이 이야기 지우기").click();
     await btn(d, "지울게요", true).click();
@@ -620,8 +623,11 @@ try {
     const v = await open(4);
     await listen(v, ["어 요즘 잠이 잘 안 와요", "잠이 다들 어떻게 하세요"]);
     await v.goto("/lounge");
-    await v.getByText("이웃들의 고민").waitFor();
+    await v.getByRole("article").first().waitFor();
     assert.equal(await v.getByRole("textbox").count(), 0);
+    // 내 고민 말하기는 이웃들의 고민 위에 크게 있다
+    const tell = await btn(v, "내 고민 말하기").boundingBox();
+    assert.ok(tell.height >= 100 && tell.y + tell.height < (await v.getByRole("article").first().boundingBox()).y);
     await shot(v, "lounge");
     await btn(v, "내 고민 말하기").click();
     assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
@@ -655,7 +661,7 @@ try {
     await btn(v, "고민 올리기").click();
     await btn(v, "올리고 있어요").waitFor();
     assert.equal(await btn(v, "눌러서 말하기").count(), 0);
-    await v.getByRole("link", { name: /내 고민 보기/ }).waitFor();
+    await v.getByRole("link", { name: /내 고민 보기/ }).first().waitFor();
     const post = v.getByRole("article").filter({ hasText: "무릎이 아파서" });
     await post.getByRole("button", { name: "친구 요청하기" }).click();
     // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
@@ -682,20 +688,20 @@ try {
     await btn(v, "다 말했어요").click();
     await v.getByText("말씀하신 그대로 적었어요").waitFor();
     assert.equal(await box.inputValue(), "무릎이 시려요");
-    // 내 생각 말하기는 누르자마자 듣고, 듣는 도중에 글로 바꿔도 하신 말씀이 남는다
+    // 내 고민 말하기는 누르자마자 듣고, 듣는 도중에 글로 바꿔도 하신 말씀이 남는다
     await v.reload();
     await v.evaluate(() => window.say.splice(0, 9, "먼저 전화해요"));
-    await btn(v, "내 생각 말하기").click();
+    await btn(v, "내 고민 말하기").click();
     await v.getByText("듣고 있어요").waitFor();
     await v.getByText("먼저 전화해요").waitFor();
     await shot(v, "answer-live");
     await btn(v, "직접 작성할게요").click();
     assert.equal(await box.inputValue(), "먼저 전화해요");
     await box.fill("먼저 전화해요. 그러면 풀려요.");
-    await btn(v, "내 생각 올리기").click();
+    await btn(v, "고민 올리기").click();
     await v.getByText("그러면 풀려요.").waitFor();
     await v.evaluate(() => window.say.splice(0, 9));
-    await btn(v, "내 생각 말하기").click();
+    await btn(v, "내 고민 말하기").click();
     await v.getByText("듣고 있어요").waitFor();
     await btn(v, "직접 작성할게요").click();
     await box.waitFor();
@@ -719,6 +725,7 @@ try {
       for (const [url, data] of [["agree", { share: true, card: true, meet: true }], ["id-sample", {}]]) assert.equal((await p.request.post(`/api/me/${url}`, { data })).status(), 200);
     }
     await m.goto("/settings");
+    await m.getByText("사진 바꾸기").click();
     const png = await m.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#6dae69"; g.fillRect(0, 0, 1600, 1200); g.fillStyle = "#fb8a5c"; g.arc(800, 600, 300, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
     await m.locator("#photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     await btn(m, "이 사진 올리기").click();
@@ -731,27 +738,35 @@ try {
     await w.goto("/");
     await w.getByRole("link", { name: /새 이웃 만나기/ }).click();
     const name = w.getByRole("article").getByRole("heading");
-    const drag = async (dx) => {
-      const r = await w.getByRole("article").boundingBox();
-      await w.mouse.move(r.x + 170, r.y + 120);
-      await w.mouse.down();
-      await w.mouse.move(r.x + 170 + dx, r.y + 125, { steps: 6 });
-      if (dx === 120) await shot(w, "meet-drag");
-      await w.mouse.up();
-    };
     await w.getByAltText("기장댁 님이 올린 사진").waitFor();
     await shot(w, "meet-photo");
-    await drag(-40);
+    // 사진을 옆으로 밀어도 넘어가지 않는다. 버튼으로만 넘긴다
+    const at = await w.getByRole("article").boundingBox();
+    await w.mouse.move(at.x + 250, at.y + 120);
+    await w.mouse.down();
+    await w.mouse.move(at.x + 60, at.y + 125, { steps: 6 });
+    await w.mouse.up();
     await w.waitForTimeout(300);
-    assert.equal(await name.textContent(), "기장댁 님"); // 살짝 밀면 그대로
-    await drag(-150);
+    assert.equal(await name.textContent(), "기장댁 님");
+    assert.equal(await w.getByText("옆으로 밀어도").count(), 0);
+    await btn(w, "다음 이웃").click();
     await w.getByText("2 / 3").waitFor();
     await w.getByText("시연용 그림").waitFor();
     for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
     const under = async () => (await btn(w, "친구 요청").boundingBox()).y + 56 - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y;
     const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
-    assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 300, `사진은 정사각형 ${photo.width}x${photo.height}`);
+    assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 280, `사진은 정사각형 ${photo.width}x${photo.height}`);
     assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
+    // 모든 내용이 한 화면에 들어온다
+    const fits = () => w.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+    assert.ok(await fits(), "새 이웃 만나기는 한 화면");
+    for (const height of [740, 700, 660]) {
+      await w.setViewportSize({ width: 390, height });
+      await w.waitForTimeout(100);
+      const side = (await w.getByRole("article").locator(".aspect-square").boundingBox()).width;
+      assert.ok(await fits(), `높이 ${height}에서도 한 화면 (사진 ${side})`);
+      if (height === 700) await shot(w, "meet-low");
+    }
     // 낮은 화면에서도 별명은 바로 보이고, 버튼이 카드 내용을 덮지 않는다
     await w.setViewportSize({ width: 390, height: 660 });
     const [nick, card, next, nav] = await Promise.all([name, w.getByRole("article"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
@@ -760,9 +775,9 @@ try {
     await shot(w, "meet");
     await btn(w, "이전 이웃").click();
     await w.getByText("1 / 3").waitFor();
-    await drag(120);
+    await btn(w, "친구 요청").click();
     await w.getByText("기장댁 님께 보낼 인사").waitFor();
-    assert.equal((await (await w.request.get("/api/friends")).json()).sent.length, 0); // 밀기만 해서는 보내지 않는다
+    assert.equal((await (await w.request.get("/api/friends")).json()).sent.length, 0); // 인사말을 확인하기 전에는 보내지 않는다
     await shot(w, "meet-ask");
     await btn(w, "직접 작성할게요").click();
     await w.getByRole("textbox").fill("저도 화초를 키워요. 반갑습니다.");
@@ -776,7 +791,7 @@ try {
     await btn(w, "처음부터 다시 보기").click();
     await w.getByText("1 / 2").waitFor();
     assert.equal((await (await m.request.get("/api/friends")).json()).requests[0].user.nick, "대변항");
-    ok("사진 올리기, 이웃을 밀어서 넘기기, 인사말 확인 후 친구 요청");
+    ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 확인 후 친구 요청");
   };
   const buddyTalk = async () => {
     const g = await open(3);
@@ -948,16 +963,19 @@ try {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
-      if (url === "/memory") { await btn(pg, "옛날 사진").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
-      if (url === "/lounge") { await btn(pg, "내 생각 말하기").click(); await btn(pg, "내 고민 말하기").click(); await btn(pg, "이웃들의 생각").click(); }
+      if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
+      if (url === "/lounge") { if (i) await btn(pg, "내 고민 말하기").click(); }
       assert.equal(await pg.locator("header").count(), ["/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
       const inner = !["/", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url);
       assert.equal(await pg.locator("header").getByText("뒤로").count(), inner ? 1 : 0, `${url} 뒤로`);
-      if (["/settings", "/demo", "/admin"].includes(url)) assert.equal(await pg.evaluate(() => document.querySelector("main .page").lastElementChild.getAttribute("aria-label")), "설정 메뉴", `${url} 전환 줄은 맨 아래`);
       if (url === "/settings") {
         assert.equal(await btn(pg, "사랑방 떠나기").isVisible(), false);
         if (!i) await shot(pg, "settings");
-        await pg.getByText("계정 관리").click();
+        // 사진과 이름, 그 아래 두 버튼만 먼저 보이고 나머지는 접혀 있다
+        assert.equal(await pg.locator("details[open]").count(), 0);
+        if (!i) assert.ok(await pg.evaluate(() => [...document.querySelectorAll('main a[href="/care"], main a[href="/meds"]')].every((x) => x.getBoundingClientRect().bottom < innerHeight - 90)));
+        for (const f of await pg.locator("details > summary").all()) await f.click();
+        if (!i) await shot(pg, "settings-open");
         await btn(pg, "사랑방 떠나기").waitFor();
       }
       if (url === "/onboarding") { await btn(pg, "직접 작성할게요").click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); for (const v of ["네", "바둑·장기"]) { await btn(pg, v, true).click(); await btn(pg, "다음").click(); } await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); await btn(pg, "동네 친구").click(); await btn(pg, "다음").click(); await pg.getByText("마지막 확인").waitFor(); }

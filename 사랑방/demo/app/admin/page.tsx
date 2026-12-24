@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { SubTabs } from "@/components/shell";
 import { api, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
@@ -59,7 +58,7 @@ export default function AdminPage() {
         <label className="flex flex-col gap-2 font-bold">고민<textarea id="question" className="field font-normal" rows={2} maxLength={60} value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} /></label>
         <button className="btn main" disabled={busy}>오늘의 고민으로 올리기</button>
       </form>
-      <SubTabs />
+      <Link href="/demo" className="btn line">회원 바꾸기</Link>
     </div>
   );
 }

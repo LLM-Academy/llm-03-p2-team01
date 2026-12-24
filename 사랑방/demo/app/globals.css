@@ -32,6 +32,8 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .btn { @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 py-2 text-center font-bold; min-height: max(56px, 2.8rem); }
   .btn:disabled { opacity: .55; }
   .main { @apply bg-sun text-ink; }
+  /* 화면에서 가장 중요한 말하기·올리기 버튼 */
+  .big { @apply w-full; min-height: 7rem; font-size: max(19px, min(1.6rem, 9vw)); }
   .line { @apply border-2 border-wheat bg-white text-umber; }
   .plain { @apply px-2 text-soft underline underline-offset-4; }
   .field { @apply w-full rounded-xl border-2 border-wheat bg-white px-4 py-3; min-height: 56px; }

@@ -225,7 +225,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidy: agreedTo(u.tidy_at), tidyLetter: agreedTo(u.tidy_chat_at), comment: !!u.comment_at, talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
 });
 
 export function join(db: DB, b: Body) {
@@ -235,6 +235,25 @@ export function join(db: DB, b: Body) {
   // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
   return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), created_at: Date.now() });
+}
+
+// 시연용 배포는 서버가 여러 대로 나뉘고 저장한 것을 서로 나누지 않는다. 가입한 분이 사라지지 않게 회원 정보를 본인 브라우저의 쿠키에도 담아 두었다가 되살린다.
+// 글과 대화는 되살리지 못한다. 실제 서비스에서는 외부 데이터베이스를 쓰고 이것을 뺀다.
+const FLAGS = { speech: "speech_at", tidy: "tidy_at", tidyLetter: "tidy_chat_at", comment: "comment_at", talk: "talk_at" } as const;
+export const snapshot = (u: User) => {
+  const v = view(u);
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at };
+};
+export function restore(db: DB, id: number, b: Body): User | undefined {
+  // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
+  if (!Number.isSafeInteger(id) || id < 1000 || b.id !== id) return getUser(db, id);
+  const old = one<User>(db, "SELECT * FROM users WHERE id=?", id);
+  if (old && (old.status !== "active" || JSON.stringify(snapshot(old)) === JSON.stringify(b))) return getUser(db, id);
+  const row: Record<string, string | number | null> = { ...profile(b) };
+  for (const [k, col] of Object.entries(FLAGS)) row[col] = b[k] === true ? (old?.[col] ?? Date.now()) : null;
+  if (old) run(db, `UPDATE users SET ${Object.keys(row).map((k) => `${k}=?`).join(", ")} WHERE id=?`, ...Object.values(row), id);
+  else insert(db, "users", { id, cohort: "demo", ...row, created_at: Date.now() });
+  return getUser(db, id);
 }
 
 function festival(db: DB) {
@@ -311,7 +330,7 @@ export function readableMedia(db: DB, me: User, id: number): Media {
 export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
   member(me);
-  if (!(b.letter === true ? me.tidy_chat_at : me.tidy_at)) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
+  if (!agreedTo(b.letter === true ? me.tidy_chat_at : me.tidy_at)) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
   const said = str(b.text, 1000) || fail(422, "정리할 말씀이 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='tidy'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 30) fail(429, "오늘은 AI 정리를 많이 쓰셨어요. 내일 다시 쓸 수 있어요.");
@@ -348,7 +367,7 @@ function talkLines(b: Body): Line[] {
 export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string): Line[] {
   if (!me) return guestTalk(b, guest);
   member(me);
-  if (!me.talk_at) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='talk'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 50) fail(429, "오늘은 이야기를 많이 나눴어요. 내일 또 만나요.");
@@ -359,6 +378,8 @@ export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string)
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
 const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
+// 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다. 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
+const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
 const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST entries/:id/clap"];
@@ -368,8 +389,8 @@ const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PA
 const guests = ((globalThis as unknown as { demoGuests?: { day: string; all: number; each: Map<string, number> } }).demoGuests ??= { day: "", all: 0, each: new Map() });
 function guestTalk(b: Body, guest?: string): Line[] {
   if (!guest) fail(401, "잠시 뒤에 다시 시도해 주세요.");
-  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다.
-  if (b.agree !== true) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다. 발표용 데모에서는 건너뛴다.
+  if (b.agree !== true && !skipId()) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
   const day = kstDay(Date.now());
   if (guests.day !== day) Object.assign(guests, { day, all: 0, each: new Map() });
@@ -842,6 +863,7 @@ function unread(db: DB, me: User) {
 
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
+  idOff: skipId(),
   unread: me ? unread(db, me) : { news: 0, letters: 0, requests: 0 },
   users: all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").filter((u) => DEMO_USERS.includes(u.id) || u.id === me?.id).map((u) => ({ id: u.id, nick: u.nick })),
 });

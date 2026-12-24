@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
 import { nickOf, over65Of } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT } from "../lib/options.ts";
@@ -347,7 +347,7 @@ test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
 });
 
 test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, letters: 0, requests: 1 });
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, letters: 1, requests: 1 });
   assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
   assert.equal("requests" in call(1, "GET inbox"), false);
 });
@@ -675,6 +675,23 @@ test("이웃에게 닿는 일은 동의와 본인 확인을 마친 뒤에만 한
   status(403, () => call(id, "POST posts", { text: "안녕" }));
 });
 
+test("시연용 배포에서 서버가 바뀌어도 가입한 회원을 되살리고, 예시 회원은 바꾸지 못한다", () => {
+  const id = join(db, { nick: "새이웃", interests: ["등산"], gu: "해운대구", over65: true });
+  verify(id);
+  call(id, "POST me/speech", { on: true });
+  const kept = JSON.parse(JSON.stringify(snapshot(getUser(db, id)!)));
+  const other = openDb(":memory:");
+  assert.equal(getUser(other, id), undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot(restore(other, id, kept)!))), kept);
+  assert.equal(restore(other, id, { ...kept, nick: "새별명" })!.nick, "새별명");
+  assert.equal(restore(other, 1, { ...kept, id: 1 })!.nick, "박금자");
+  assert.equal(restore(other, 9, { ...kept, id: 9 })!.role, "admin");
+  assert.equal(restore(other, 5000, kept), undefined);
+  call(id, "DELETE me");
+  assert.equal(restore(db, id, kept), undefined); // 떠난 회원은 되살리지 않는다
+  other.close();
+});
+
 test("노래잔치는 노래만 받고 제목은 저절로 붙는다", () => {
   status(422, () => call(1, "POST festivals/1/entries", { agree: true, text: "글로 냅니다" }));
   status(422, () => call(1, "POST festivals/1/entries", { mediaId: media(1, "festival") }));
@@ -698,9 +715,14 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
     const req = call(id, "GET friends").requests[0].id;
     call(id, `PATCH connections/${req}`, { action: "accept" });
     call(id, `POST mailbox/${req}/letters`, { text: "반가워요" });
+    // 음성과 AI 동의 화면은 건너뛰지만, 동의했다고 적어 두지는 않는다
+    const u = getUser(db, id)!;
+    assert.equal(tidyInput(db, u, { text: "안녕" }), "안녕");
+    assert.deepEqual([snapshot(u).speech, snapshot(u).tidy, snapshot(u).talk], [false, false, false]);
     mode("", "production", "1");
     call(id, "POST posts", { text: "배포한 데모" });
     mode("", "production");
+    status(403, () => tidyInput(db, u, { text: "안녕" }));
     status(403, () => call(id, "POST posts", { text: "일반 배포" }));
     status(403, () => call(id, `POST mailbox/${req}/letters`, { text: "일반 배포" }));
     mode("1", "production", "1");
@@ -752,4 +774,11 @@ test("고민방 글에는 30분 뒤 방이가 꼭 한 번 댓글을 달고, 동�
   assert.deepEqual(seen, ["살기 싫어요"]);
   call(1, "POST me/speech", { on: false });
   assert.equal(session(db, getUser(db, 1)).me!.comment, false);
+});
+
+test("박금자의 편지함에는 상태가 다른 가상 대화 세 개가 있고, 추천에는 나오지 않는다", () => {
+  const boxes = call(1, "GET mailbox").boxes as { id: number; unread: number; user: { nick: string } }[];
+  assert.deepEqual(boxes.map((b) => [b.user.nick, b.unread]).sort(), [["복순", 0], ["영길", 1], ["옥자", 0]]);
+  assert.deepEqual(boxes.map((b) => [b.user.nick, call(1, `GET mailbox/${b.id}`).wait]).filter(([, w]) => w).map(([n]) => n), ["복순"]);
+  for (const id of [2, 3, 4, 5]) assert.ok(!call(id, "GET friends").picks.some((x: { id: number }) => [6, 7, 8].includes(x.id)));
 });

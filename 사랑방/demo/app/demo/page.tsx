@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { SubTabs, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { BUDDY } from "@/lib/options";
 import { api, Confirm, enterAs, Problem, useAction } from "@/components/ui";
 
+// 메뉴에는 없다. 발표하는 사람이 주소에 /demo를 쳐서 들어온다.
 export default function DemoPage() {
   const { me, users } = useMe();
   const { busy, error, act } = useAction();
@@ -29,7 +30,6 @@ export default function DemoPage() {
         <h2>자료 되돌리기</h2>
         <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves />
       </section>
-      <SubTabs />
     </div>
   );
 }

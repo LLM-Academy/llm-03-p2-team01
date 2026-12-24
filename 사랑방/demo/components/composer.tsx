@@ -17,7 +17,7 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // auto: 여는 버튼을 누른 것으로 보고 바로 듣기 시작한다(고민방). 처음 한 번은 동의를 먼저 받는다. 들어 보기도 두지 않는다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
-const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
+export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
 type Props = {
   audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; comment?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; auto?: boolean;
@@ -62,9 +62,9 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
     if (again) setWriting(false);
     setText(ai ?? raw.slice(0, 500));
   };
-  // 듣는 도중에 직접 쓰기로 바꾸면 하신 말씀은 남기고, 못 들었다는 안내는 띄우지 않는다.
+  // 듣는 도중에 직접 쓰기로 바꾸면 하신 말씀은 AI에 보내지 않고 그대로 남기며, 못 들었다는 안내는 띄우지 않는다.
   const byHand = useRef(false);
-  const speech = useDictation((said) => { if (tidy) arrange(said); else { setText((t) => `${again ? "" : t} ${said}`.trim().slice(0, limit)); if (again) setWriting(false); } }, (t) => setError(byHand.current ? "" : t));
+  const speech = useDictation((said) => { if (tidy && !byHand.current) arrange(said); else { setText((t) => `${again ? "" : t} ${said}`.trim().slice(0, limit)); if (again) setWriting(false); } }, (t) => setError(byHand.current ? "" : t));
   useDraft(!!text.trim() || !!clip || mode === "recording" || speech.on || tidying);
   const speak = (over = false) => {
     byHand.current = false;
