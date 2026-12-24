@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { use, useEffect, useRef, useState } from "react";
 import { useDictation } from "@/components/speech";
-import { OpenNote } from "@/components/shell";
-import { api, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
+import { OpenNote, useMe } from "@/components/shell";
+import { api, Confirm, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
 import { nickOf, over65Of } from "@/lib/answer";
 import { GUS, INTERESTS, RELATIONS } from "@/lib/options";
 import { regionOf } from "@/lib/region";
@@ -31,7 +32,12 @@ const answers = (f: Form) => [f.nick.trim(), f.over65 === null ? "" : f.over65 ?
 
 // 한 번 시작하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
 // 마이크를 쓸 수 없으면 직접 적거나 고른다.
-export default function Onboarding() {
+// 가입 화면은 처음에 뜨지 않는다. 손님이 사람과 만나는 화면을 누르면 그 주소를 next로 들고 온다.
+export default function Onboarding({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const asked = use(searchParams).next;
+  const after = typeof asked === "string" && /^\/(?!\/)/.test(asked) && !asked.startsWith("/onboarding") ? asked : "/";
+  const { users } = useMe();
+  const [picking, setPicking] = useState("");
   const [step, setStep] = useState(0);
   const [f, setF] = useState(EMPTY);
   const [stop, setStop] = useState("");
@@ -135,7 +141,7 @@ export default function Onboarding() {
     act(async () => {
       try {
         await api("POST", "members", { ...f, over65: f.over65 === true });
-        location.assign("/");
+        location.assign(after);
       } catch (e) {
         const text = message(e);
         // 별명이 겹치면 별명만 다시 여쭙고 돌아온다.
@@ -169,6 +175,7 @@ export default function Onboarding() {
         <h1 ref={title} tabIndex={-1} className="text-center text-balance outline-none!" style={{ boxShadow: "none" }}>{step < LAST ? q.title : "이렇게 적었어요"}</h1>
         {step < LAST ? (
           <>
+            {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
             {step ? null : <OpenNote />}
             {!f.speech && !typing ? (
               <div className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
@@ -224,7 +231,19 @@ export default function Onboarding() {
         <div className="mt-auto flex flex-col gap-2">
           {step === LAST ? <><button type="button" className="btn line w-full" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
           {step && step < LAST && !sorting ? <button type="button" className="btn plain self-start" onClick={() => history.back()}>이전</button> : null}
+          {step ? null : <Link className="btn plain self-start" href="/">가입하지 않고 둘러보기</Link>}
         </div>
+        {step === 0 && users.length ? (
+          // 시연용 가상 회원. 첫 화면에 있던 회원 고르기를 여기로 옮겼다.
+          <details className="text-soft">
+            <summary className="flex min-h-12 cursor-pointer items-center font-bold">시연용: 가상 회원으로 보기</summary>
+            <div className="flex flex-col gap-2 pt-2">
+              <Problem text={picking} />
+              {users.map((u) => <button key={u.id} type="button" className="btn line" onClick={() => api("POST", "demo/enter", { id: u.id }).then(() => location.assign(u.id === 9 ? "/admin" : after), (e) => setPicking(message(e)))}>{u.nick}</button>)}
+              <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves />
+            </div>
+          </details>
+        ) : null}
       </form>
     </>
   );

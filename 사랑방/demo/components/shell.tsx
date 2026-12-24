@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, Confirm, enterAs, Loading, message, Problem, useApi, useBackClose } from "./ui";
+import { Loading, useApi, useBackClose } from "./ui";
 
 export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
 type Session = { me: Me | null; unread: { news: number; chats: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
-const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
+const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
 // 한 화면 안에서 단계가 열려 있을 때, 맨 위의 '뒤로'와 휴대폰 뒤로 가기가 화면을 나가지 않고 그 단계만 닫게 한다.
@@ -30,6 +30,11 @@ export function useDraft(on: boolean) {
     return () => setDrafts((n) => n - 1);
   }, [on, setDrafts]);
 }
+
+// 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: null, talkTime: null, gu: null, showGu: false, age: null, showAge: false, recommend: false, photo: null, speech: false, tidy: false, tidyChat: false, comment: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
+// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 채팅방, 고민방, 자유소통방, 노래잔치 등)는 누르면 가입 화면으로 간다.
+const GUEST_PATHS = ["/", "/buddy", "/welfare", "/scam", "/onboarding"];
 
 const NAV = [
   { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
@@ -69,7 +74,6 @@ export function SubTabs() {
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { data, error, reload } = useApi<Session>("session", 5000);
-  const [problem, setProblem] = useState("");
   const [step, setStep] = useState<{ close: () => void } | null>(null);
   const router = useRouter();
   const [drafts, setDrafts] = useState(0);
@@ -85,12 +89,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     document.addEventListener("click", buzz);
     return () => document.removeEventListener("click", buzz);
   }, []);
-  const enter = (id: number) => enterAs(id).catch((e) => setProblem(message(e)));
-  if (!data) return <Loading error={error} reload={reload} />;
+  const gated = !!data && !data.me && !GUEST_PATHS.includes(path);
+  // 손님이 사람과 만나는 화면을 누르면 가입 화면으로 보낸다. 가입을 마치면 그 화면으로 돌아온다.
+  useEffect(() => { if (gated) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [gated, path, router]);
+  if (!data || gated) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
-  const up = me ? upFrom(path, trail.at(-2)) : undefined;
+  const up = joining ? undefined : upFrom(path, trail.at(-2));
   const arrow = <><svg width="14" height="24" viewBox="0 0 16 28" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 4 3 14l10 10" /></svg>뒤로</>;
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
@@ -111,23 +117,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
           {me && path === "/" ? <Bell count={data.unread.news} /> : null}
+          {!me && path === "/" ? <Link href="/onboarding" className="flex min-h-14 shrink-0 items-center pl-3 font-bold underline underline-offset-4">가입하기</Link> : null}
         </header>
       )}
       <main className="flex grow flex-col">
-        {joining || me ? <Ctx value={{ me: me!, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx> : (
-          <div className="page">
-            <h1>어떤 회원으로 볼까요?</h1>
-            {users.length ? <p>시연용 가상 데이터예요.{data.open ? " 누구나 볼 수 있으니 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요. 올린 내용은 얼마 뒤 사라져요." : ""}</p> : null}
-            <Problem text={problem} />
-            {users.length ? null : <p>로그인 기능을 준비하고 있어요. 지금은 로컬 데모에서만 볼 수 있습니다.</p>}
-            {users.map((u) => <button key={u.id} className="btn line" onClick={() => enter(u.id)}>{u.nick}</button>)}
-            {users.length ? <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves /> : null}
-          </div>
-        )}
+        <Ctx value={{ me: me ?? GUEST, guest: !me, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx>
       </main>
-      {me && !joining ? (
-        <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
-          {[...NAV, last].map((n) => {
+      {!joining ? (
+        <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
+          {/* 손님에게는 설정이 없다. 친구와 채팅방을 누르면 가입 화면으로 간다. */}
+          {(me ? [...NAV, last] : NAV).map((n) => {
             const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/chats" ? data.unread.chats : 0;
             return (

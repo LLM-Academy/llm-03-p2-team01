@@ -6,6 +6,7 @@ import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
 import { nickOf, over65Of } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
+import { GUEST_LIMIT } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
@@ -37,7 +38,12 @@ const befriend = () => {
   return { id, accept: () => call(2, `PATCH connections/${id}`, { action: "accept" }) };
 };
 
-test("회원을 고르지 않으면 401", () => status(401, () => call(999, "GET home")));
+test("손님은 메인 화면과 복지 소식만 보고, 사람과 만나는 기능은 가입해야 한다", () => {
+  const home = call(999, "GET home");
+  assert.equal(home.care, null); // 안부 알림 같은 개인 정보는 없다
+  assert.ok(call(999, "GET welfare").items);
+  for (const r of ["GET meet", "GET friends", "GET chats", "GET posts", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
+});
 
 test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
   const a = call(1, "POST posts", { promptId: 1, text: "동생 교복", key: "same" });
@@ -171,7 +177,7 @@ test("탈퇴하면 글과 음성이 지워지고 이웃에게 보이지 않는�
   call(2, "DELETE me");
   status(404, () => call(1, `GET posts/${p.id}`));
   status(404, () => readableMedia(db, getUser(db, 1)!, m));
-  status(401, () => call(2, "GET home"));
+  status(401, () => call(2, "GET friends"));
 });
 
 test("가입은 만 65세 이상, 별명, 관심사가 필요하고 동의는 묻지 않는다", () => {
@@ -507,6 +513,13 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   const u = (id: number) => getUser(db, id);
   const ask = (lines: unknown = [{ me: true, text: "심심해요" }], id = 1) => talkInput(db, u(id), { lines });
   status(401, () => talkInput(db, undefined, {}));
+  // 손님은 화면에서 그때그때 동의하고, 브라우저마다와 손님 전체로 하루 횟수가 막힌다
+  const hi = [{ me: true, text: "심심해요" }];
+  status(403, () => talkInput(db, undefined, { lines: hi }, "손님0"));
+  for (let i = 0; i < GUEST_LIMIT.each; i++) talkInput(db, undefined, { lines: hi, agree: true }, "손님0");
+  status(429, () => talkInput(db, undefined, { lines: hi, agree: true }, "손님0"));
+  for (let g = 1; g * GUEST_LIMIT.each < GUEST_LIMIT.all; g++) for (let i = 0; i < GUEST_LIMIT.each; i++) talkInput(db, undefined, { lines: hi, agree: true }, `손님${g}`);
+  status(429, () => talkInput(db, undefined, { lines: hi, agree: true }, "새손님"));
   status(403, () => ask());
   status(403, () => ask(undefined, 9));
   call(1, "POST me/talk", { on: true });

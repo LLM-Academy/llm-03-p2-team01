@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { ApiError, getUser } from "./api";
 import { getDb } from "./db";
@@ -12,6 +13,16 @@ export async function currentUser() {
   if (!DEMO) return undefined;
   const id = Number((await cookies()).get(COOKIE)?.value);
   return id ? getUser(getDb(), id) : undefined;
+}
+// 가입하지 않은 손님의 브라우저를 구별하는 표시. 방이 대화 횟수를 세는 데만 쓴다.
+const GUEST = "sarangbang_guest";
+export async function guestId() {
+  const jar = await cookies();
+  const old = jar.get(GUEST)?.value;
+  if (old && /^[\w-]{36}$/.test(old)) return old;
+  const id = randomUUID();
+  jar.set(GUEST, id, { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN, maxAge: 60 * 60 * 24 * 30 });
+  return id;
 }
 export async function guard(fn: () => Promise<Response>): Promise<Response> {
   try {

@@ -1,11 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Buddy from "@/components/buddy";
 import { HelpCard } from "@/components/buddy-note";
 import { OpenNote, useMe } from "@/components/shell";
 import { useDictation } from "@/components/speech";
 import { api, message, Problem, readAloud, stopSound } from "@/components/ui";
-import { BUDDY, type Help, type Line } from "@/lib/options";
+import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
 const PAUSE = 4000;
@@ -13,7 +14,9 @@ const PAUSE = 4000;
 // 말로만 주고받는다. 눌러서 말하면 방이가 글과 소리로 대답한다.
 // 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다.
 export default function BuddyTalk() {
-  const { me, refresh } = useMe();
+  const { me, guest, refresh } = useMe();
+  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 이 화면에 있는 동안만 기억한다.
+  const [agreed, setAgreed] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [help, setHelp] = useState<Help>(null);
   const [waiting, setWaiting] = useState(false);
@@ -29,7 +32,7 @@ export default function BuddyTalk() {
     setWaiting(true);
     setError("");
     try {
-      const r = await api<{ text: string | null; help: Help }>("POST", "ai/buddy", { lines: now.current });
+      const r = await api<{ text: string | null; help: Help }>("POST", "ai/buddy", guest ? { lines: now.current, agree: true } : { lines: now.current });
       if (!alive.current) return;
       if (r.help) setHelp(r.help);
       if (r.text) {
@@ -52,11 +55,12 @@ export default function BuddyTalk() {
     speech.start();
   };
   // 처음 한 번 AI로 보내는 것과 음성 인식에 함께 동의를 받는다.
-  const go = () => { if (me.talk && me.speech) listen(); else { setError(""); setAsking(true); } };
+  const go = () => { if (guest ? agreed : me.talk && me.speech) listen(); else { setError(""); setAsking(true); } };
   const agree = () => {
     setAsking(false);
     listen();
-    api("POST", "me/talk", { on: true, speech: true }).then(refresh, (e) => setError(message(e)));
+    if (guest) setAgreed(true);
+    else api("POST", "me/talk", { on: true, speech: true }).then(refresh, (e) => setError(message(e)));
   };
 
   if (me.admin) return <div className="page"><h1>{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
@@ -79,6 +83,7 @@ export default function BuddyTalk() {
         <HelpCard help={help} />
       ) : null}
       <Problem text={error} />
+      {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
       {speech.on ? (
         <div className="card">
           <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />듣고 있어요</p>
@@ -91,6 +96,7 @@ export default function BuddyTalk() {
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 사랑방에는 남기지 않아요.</p>
           <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
+          {guest ? <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p> : null}
           <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
         </div>
