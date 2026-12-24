@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
 import Greet from "@/components/greet";
 import Portrait, { drawn } from "@/components/portrait";
-import { useBack, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { Loading, Safety, useApi, type Person } from "@/components/ui";
 
 type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; age: string | null; gu: string | null };
@@ -71,7 +71,6 @@ export default function Meet() {
   const { data, error, reload } = useApi<{ on: boolean; picks: Neighbor[] }>("meet");
   const [at, setAt] = useState(0);
   const [asking, setAsking] = useState(false);
-  useBack(asking, () => setAsking(false));
   const [sent, setSent] = useState("");
   if (!data) return <Loading error={error} reload={reload} />;
   const who = data.picks[at];

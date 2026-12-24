@@ -8,6 +8,44 @@ export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number };
 export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; buddy: { text: string; ready: boolean; at: number } | null; waiting: boolean; help: "109" | "119" | null };
 
+// 열린 칸(확인, 신고·차단, 인사말)은 휴대폰·브라우저 뒤로 가기를 누르면 화면을 떠나지 않고 칸만 닫는다.
+// 칸을 열 때 같은 주소로 기록을 하나 남기고, 뒤로 가기로 그 기록을 벗어나면 맨 위 칸을 닫는다.
+// 그 자리에서 닫는 버튼(아니요, 닫기)은 dismiss로 남긴 기록까지 지운다.
+// 다른 화면으로 옮겨 가며 닫힌 칸의 기록은 나중에 뒤로 가기로 만나면 건너뛴다.
+const layers: { key: string; close: () => void }[] = [];
+const spent = new Set<string>();
+if (typeof window !== "undefined") {
+  addEventListener("popstate", (e) => {
+    const key = (e.state as { layer?: string } | null)?.layer;
+    if (key && spent.has(key)) return history.back();
+    const top = layers.at(-1);
+    if (top && top.key !== key) { layers.pop(); top.close(); }
+  });
+}
+export function useBackClose(open: boolean, close: () => void) {
+  const latest = useRef(close);
+  const mine = useRef<{ key: string; close: () => void } | null>(null);
+  useEffect(() => { latest.current = close; });
+  useEffect(() => {
+    if (!open) return;
+    const layer = { key: Math.random().toString(36).slice(2), close: () => latest.current() };
+    mine.current = layer;
+    layers.push(layer);
+    // 주소 없이 부르면 Next.js가 자기 기록 정보를 복사해 넣는다.
+    history.pushState({ layer: layer.key }, "");
+    return () => {
+      const i = layers.indexOf(layer);
+      if (i >= 0) { layers.splice(i, 1); spent.add(layer.key); }
+    };
+  }, [open]);
+  // 그 자리에서 닫기: 맨 위 칸이고 아직 그 기록에 있으면 뒤로 가기로 닫는다. 아니면 바로 닫는다.
+  return useCallback(() => {
+    const layer = mine.current;
+    if (layer && layers.at(-1) === layer && (history.state as { layer?: string } | null)?.layer === layer.key) history.back();
+    else latest.current();
+  }, []);
+}
+
 export async function api<T = { ok: boolean }>(method: string, path: string, body?: object): Promise<T> {
   let res: Response;
   try {
@@ -170,16 +208,18 @@ export const Said = ({ text, voice }: { text: string | null; voice: Voice }) => 
   </>
 );
 
-export function Confirm({ label, ask, yes, onYes }: { label: string; ask: string; yes: string; onYes: () => Promise<unknown> }) {
+// leaves: onYes가 다른 화면으로 옮겨 가면 true. 이때는 남긴 기록을 지우지 않는다(지우면 화면 이동과 부딪힌다).
+export function Confirm({ label, ask, yes, onYes, leaves = false }: { label: string; ask: string; yes: string; onYes: () => Promise<unknown>; leaves?: boolean }) {
   const [open, setOpen] = useState(false);
   const { busy, error, act } = useAction();
+  const dismiss = useBackClose(open, () => setOpen(false));
   if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <div className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       <p className="font-bold">{ask}</p>
       <div className="flex flex-wrap gap-3">
-        <button className="btn main" disabled={busy} onClick={() => act(async () => { await onYes(); setOpen(false); })}>{yes}</button>
-        <button className="btn line" onClick={() => setOpen(false)}>아니요</button>
+        <button className="btn main" disabled={busy} onClick={() => act(async () => { await onYes(); if (leaves) setOpen(false); else dismiss(); })}>{yes}</button>
+        <button className="btn line" onClick={dismiss}>아니요</button>
       </div>
       <Problem text={error} />
     </div>
@@ -190,6 +230,7 @@ export function Safety({ who, kind, target, onBlocked }: { who: Person; kind?: s
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState("");
   const { busy, error, act } = useAction();
+  const dismiss = useBackClose(open, () => setOpen(false));
   if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>신고·차단</button>;
   return (
     <div className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
@@ -202,8 +243,8 @@ export function Safety({ who, kind, target, onBlocked }: { who: Person; kind?: s
         </>
       ) : null}
       {done ? <p role="status" className="font-bold">{done}</p> : null}
-      {who.admin || !who.id ? null : <Confirm label={`${who.nick} 님 차단하기`} ask={`${who.nick} 님과 서로 글과 연락이 보이지 않게 돼요. 차단할까요?`} yes="차단할게요" onYes={async () => { await api("POST", "blocks", { userId: who.id }); onBlocked(); }} />}
-      <button className="btn plain" onClick={() => setOpen(false)}>닫기</button>
+      {who.admin || !who.id ? null : <Confirm label={`${who.nick} 님 차단하기`} ask={`${who.nick} 님과 서로 글과 연락이 보이지 않게 돼요. 차단할까요?`} yes="차단할게요" onYes={async () => { await api("POST", "blocks", { userId: who.id }); onBlocked(); }} leaves />}
+      <button className="btn plain" onClick={dismiss}>닫기</button>
       <Problem text={error} />
     </div>
   );

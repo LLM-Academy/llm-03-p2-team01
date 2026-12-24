@@ -1,24 +1,24 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
+import { createContext, useContext, useEffect, useState } from "react";
+import { api, Confirm, enterAs, Loading, message, Problem, useApi, useBackClose } from "./ui";
 
 export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean };
 type Session = { me: Me | null; unread: { news: number; chats: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
 const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
-// 한 화면 안에서 단계가 열려 있을 때, 맨 위의 '뒤로'가 화면을 나가지 않고 그 단계만 닫게 한다.
+// 한 화면 안에서 단계가 열려 있을 때, 맨 위의 '뒤로'와 휴대폰 뒤로 가기가 화면을 나가지 않고 그 단계만 닫게 한다.
 export function useBack(on: boolean, close: () => void) {
   const { setStep } = useMe();
-  const latest = useRef(close);
-  useEffect(() => { latest.current = close; });
+  const dismiss = useBackClose(on, close);
   useEffect(() => {
     if (!on) return;
-    setStep({ close: () => latest.current() });
+    setStep({ close: dismiss });
     return () => setStep(null);
-  }, [on, setStep]);
+  }, [on, setStep, dismiss]);
+  return dismiss;
 }
 
 // 쓰던 글, 녹음, 고른 사진이 있다고 알린다. 있는 동안 '뒤로'를 누르면 지우기 전에 한 번 묻는다.
@@ -121,7 +121,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Problem text={problem} />
             {users.length ? null : <p>로그인 기능을 준비하고 있어요. 지금은 로컬 데모에서만 볼 수 있습니다.</p>}
             {users.map((u) => <button key={u.id} className="btn line" onClick={() => enter(u.id)}>{u.nick}</button>)}
-            {users.length ? <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} /> : null}
+            {users.length ? <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves /> : null}
           </div>
         )}
       </main>

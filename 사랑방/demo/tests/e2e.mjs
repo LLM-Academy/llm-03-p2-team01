@@ -645,6 +645,19 @@ try {
     await k.getByText("님께 보낼 인사").waitFor();
     await back.click();
     await btn(k, "다음 이웃").waitFor();
+    // 휴대폰 뒤로 가기도 열린 칸만 닫고, 한 번 더 누르면 앞 화면으로 간다
+    await btn(k, "친구 요청").click();
+    await k.getByText("님께 보낼 인사").waitFor();
+    await k.evaluate(() => history.back());
+    await btn(k, "다음 이웃").waitFor();
+    assert.equal(new URL(k.url()).pathname, "/meet");
+    await btn(k, "신고·차단").click();
+    await btn(k, "닫기").waitFor();
+    await k.evaluate(() => history.back());
+    await btn(k, "신고·차단").waitFor();
+    assert.equal(new URL(k.url()).pathname, "/meet");
+    await k.evaluate(() => history.back());
+    await at("/");
     await k.goto("/");
     await k.locator("header").getByRole("link", { name: /내 소식/ }).click();
     await at("/inbox");

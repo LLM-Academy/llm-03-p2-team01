@@ -22,7 +22,7 @@ export default function ChatPage() {
       <Composer dictate tidy="chat" audience={`${data.user.nick} 님만 볼 수 있어요.`} action="보내기" onSend={async (p) => { await api("POST", `chats/${id}/messages`, p); await reload(); }} />
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <Safety who={data.user} kind={last ? "message" : undefined} target={last?.id} onBlocked={() => router.push("/chats")} />
-        <Confirm label="친구 그만두기" ask="더는 서로 이야기를 보낼 수 없어요. 그만둘까요?" yes="그만둘게요" onYes={async () => { await api("PATCH", `connections/${id}`, { action: "remove" }); router.push("/friends"); }} />
+        <Confirm label="친구 그만두기" ask="더는 서로 이야기를 보낼 수 없어요. 그만둘까요?" yes="그만둘게요" onYes={async () => { await api("PATCH", `connections/${id}`, { action: "remove" }); router.push("/friends"); }} leaves />
       </div>
     </div>
   );

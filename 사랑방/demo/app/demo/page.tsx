@@ -27,7 +27,7 @@ export default function DemoPage() {
       )}
       <section className="flex flex-col items-start gap-2">
         <h2>자료 되돌리기</h2>
-        <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} />
+        <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves />
       </section>
       <SubTabs />
     </div>

@@ -27,7 +27,7 @@ export default function Post() {
         <PostPhoto post={data} />
         <Said text={data.text} voice={data.voice} />
         <Befriend who={data.author} tie={data.tie} onDone={reload} />
-        {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
+        {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} leaves /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
       </article>
       {data.help ? <HelpCard help={data.help} /> : null}
       <section className="border-t-2 border-bark pt-5">
