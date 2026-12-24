@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
@@ -189,7 +190,8 @@ export function join(db: DB, b: Body) {
   if (b.agree !== true) fail(422, "이용 안내를 읽고 동의해 주세요.");
   const p = profile(b);
   if (one(db, "SELECT 1 FROM users WHERE nick=? AND status='active'", p.nick)) fail(409, "이미 있는 별명이에요. 다른 별명을 적어 주세요.");
-  return insert(db, "users", { cohort: "demo", ...p, speech_at: b.speech === true ? Date.now() : null, consent_at: Date.now(), created_at: Date.now() });
+  // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
+  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, speech_at: b.speech === true ? Date.now() : null, consent_at: Date.now(), created_at: Date.now() });
 }
 
 function festival(db: DB) {

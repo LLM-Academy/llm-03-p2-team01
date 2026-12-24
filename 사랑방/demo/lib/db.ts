@@ -1,11 +1,13 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { MEMORIES } from "./daily.ts";
 
 export type DB = DatabaseSync;
 export const DAY = 86_400_000;
-export const DATA_DIR = process.env.ONGI_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+// Vercel에서는 임시 폴더에만 쓸 수 있다. 서버가 쉬거나 늘어나면 처음 자료로 돌아간다.
+export const DATA_DIR = process.env.ONGI_DATA_DIR ?? (process.env.VERCEL ? path.join(os.tmpdir(), "sarangbang") : undefined) ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
 export const MEDIA_DIR = path.join(DATA_DIR, "media");
 
 // 시각은 모두 UTC 밀리초로 저장하고, 날짜 계산만 한국 시간으로 한다.

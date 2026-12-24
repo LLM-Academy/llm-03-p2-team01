@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useDictation } from "@/components/speech";
+import { OpenNote } from "@/components/shell";
 import { api, message, Problem, useAction } from "@/components/ui";
 import { choose } from "@/lib/choose";
 import { AGES, GUS, INTERESTS, RELATIONS, TIMES } from "@/lib/options";
@@ -128,6 +129,7 @@ export default function Onboarding() {
         {heading}
         {step === 0 ? (
           <>
+            <OpenNote />
             <input id="nick" aria-label="별명" className="field text-center text-[1.2rem]" maxLength={10} placeholder="예: 해운대댁" value={f.nick} onChange={(e) => set({ nick: e.target.value })} />
             <Pick id="over65" on={f.over65} label="저는 만 65세 이상이에요" onClick={() => set({ over65: !f.over65 })} />
           </>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useMe } from "@/components/shell";
+import { OpenNote, useMe } from "@/components/shell";
 import { api, Confirm, Loading, Problem, useAction, useApi } from "@/components/ui";
 
 type Care = { on: boolean; name: string; phone: string; steps: number | null; alert: { status: string; steps: number; message: string | null } | null };
@@ -12,6 +12,7 @@ function Form({ onSaved }: { onSaved: () => Promise<unknown> }) {
   const check = (k: "agree" | "told", label: string) => <label className="flex items-start gap-3"><input id={k} type="checkbox" className="mt-1 size-7 shrink-0 accent-bark" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} /><span>{label}</span></label>;
   return (
     <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "care", f); await onSaved(); }); }}>
+      <OpenNote />
       <label className="flex flex-col gap-2 font-bold">누구에게 알릴까요?<input id="care-name" className="field font-normal" placeholder="예: 큰딸" maxLength={10} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       <label className="flex flex-col gap-2 font-bold">자녀의 휴대전화 번호<input id="care-phone" className="field font-normal" type="tel" inputMode="tel" placeholder="010-0000-0000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
       {check("agree", "하루 걸음 수를 안부 확인에 쓰고, 답이 없으면 자녀에게 알리는 데 동의해요.")}

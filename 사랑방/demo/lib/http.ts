@@ -3,8 +3,10 @@ import { ApiError, getUser } from "./api";
 import { getDb } from "./db";
 
 export const COOKIE = "ongi_demo_user";
-// 회원을 골라 들어가는 방식은 로컬 개발 서버에서만 켜진다. 배포 빌드에서는 환경변수로도 켤 수 없다.
-export const DEMO = process.env.NODE_ENV !== "production";
+// 로그인 없이 회원을 골라 들어가는 방식은 개발 서버와, 시연용으로 일부러 켠 배포(OPEN_DEMO=1)에서만 작동한다.
+// 실제 회원을 받는 서비스에서는 절대 켜지 않는다. 누구나 박금자와 운영자 화면을 쓸 수 있다.
+export const OPEN = process.env.NODE_ENV === "production" && process.env.OPEN_DEMO === "1";
+export const DEMO = process.env.NODE_ENV !== "production" || OPEN;
 
 export async function currentUser() {
   if (!DEMO) return undefined;

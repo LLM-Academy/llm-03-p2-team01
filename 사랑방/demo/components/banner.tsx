@@ -1,6 +1,6 @@
 import Scene from "./scene";
 
-// 홈 맨 위 배너. 넣을 내용이 아직 정해지지 않아 예시 문구를 쓴다. 정해지면 이 값만 바꾼다.
+// 홈의 네 칸 탭 아래 배너. 넣을 내용이 아직 정해지지 않아 예시 문구를 쓴다. 정해지면 이 값만 바꾼다.
 const BANNER = { badge: "예시 배너", title: "올겨울, 이웃과 따뜻한 이야기를 나눠요", note: "여기에 넣을 내용은 준비하고 있어요." };
 
 export default function Banner() {

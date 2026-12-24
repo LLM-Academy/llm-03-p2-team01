@@ -6,8 +6,8 @@ import { WeatherBadge } from "./daily";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
 
 export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean };
-type Session = { me: Me | null; unread: { news: number; requests: number }; users: { id: number; nick: string }[] };
-const Ctx = createContext<{ me: Me; users: Session["users"]; refresh: () => void }>(null!);
+type Session = { me: Me | null; unread: { news: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
+const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
 const NAV = [
@@ -18,6 +18,9 @@ const NAV = [
 ];
 const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
+
+// 누구나 들어오는 시연용 배포에서만 보인다.
+export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
 
 export function SubTabs() {
   const { me } = useMe();
@@ -56,10 +59,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       )}
       <main className="flex grow flex-col">
-        {joining || me ? <Ctx value={{ me: me!, users, refresh: reload }}>{children}</Ctx> : (
+        {joining || me ? <Ctx value={{ me: me!, users, open: data.open, refresh: reload }}>{children}</Ctx> : (
           <div className="page">
             <h1>어떤 회원으로 볼까요?</h1>
-            {users.length ? <p>시연용 가상 데이터예요.</p> : null}
+            {users.length ? <p>시연용 가상 데이터예요.{data.open ? " 누구나 볼 수 있으니 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요. 올린 내용은 얼마 뒤 사라져요." : ""}</p> : null}
             <Problem text={problem} />
             {users.length ? null : <p>로그인 기능을 준비하고 있어요. 지금은 로컬 데모에서만 볼 수 있습니다.</p>}
             {users.map((u) => <button key={u.id} className="btn line" onClick={() => enter(u.id)}>{u.nick}</button>)}

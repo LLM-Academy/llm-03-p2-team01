@@ -1,32 +1,37 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { ApiError, getUser, handle, join, session, tidyInput } from "@/lib/api";
-import { getDb, resetDb } from "@/lib/db";
+import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
+import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { tidy } from "@/lib/tidy";
 import { weather } from "@/lib/weather";
-import { COOKIE, currentUser, DEMO, guard } from "@/lib/http";
+import { COOKIE, currentUser, DEMO, guard, OPEN } from "@/lib/http";
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   return guard(async () => {
     const db = getDb();
     const { path } = await ctx.params;
+    const at = path.join("/");
+    if (req.method === "POST" && at === "media") return saveVoice(req);
+    if (req.method === "POST" && at === "photo") return savePhoto(req);
+    if (req.method === "GET" && /^media\/\d+$/.test(at)) return sendMedia(req, Number(path[1]));
     let body: Record<string, unknown> = {};
     if (req.method !== "GET" && req.method !== "DELETE") {
       const j: unknown = await req.json().catch(() => null);
       if (!j || typeof j !== "object" || Array.isArray(j)) throw new ApiError(422, "보낸 내용을 읽지 못했어요.");
       body = j as Record<string, unknown>;
     }
-    const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/" });
-    const key = `${req.method} ${path.join("/")}`;
-    if (key === "GET session") return Response.json(DEMO ? session(db, await currentUser()) : { me: null, unread: { news: 0, requests: 0 }, users: [] });
+    const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
+    const key = `${req.method} ${at}`;
+    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, me: null, unread: { news: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
-      if (!DEMO) throw new ApiError(403, "로컬 데모에서만 쓸 수 있어요.");
+      if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
         resetDb(db);
         await enter(1);
         return Response.json({ ok: true });
       }
-      const id = key === "POST members" ? join(db, body) : getUser(db, Number(body.id) || 0)?.id;
+      const id = key === "POST members" ? join(db, body) : DEMO_USERS.includes(Number(body.id)) ? getUser(db, Number(body.id))?.id : 0;
       if (!id) throw new ApiError(404, "없는 회원이에요.");
       await enter(id);
       return Response.json({ id });
