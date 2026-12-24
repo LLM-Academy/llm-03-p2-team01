@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type PointerEvent } from "react";
+import Gate from "@/components/gate";
 import Greet from "@/components/greet";
 import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
@@ -79,7 +80,7 @@ export default function Meet() {
     <div className="page gap-4! overflow-x-clip pt-2!">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h1>새 이웃 만나기</h1>{who ? <p className="font-bold text-soft" aria-label={`${data.picks.length}명 중 ${at + 1}번째`}>{at + 1} / {data.picks.length}</p> : null}</div>
       {sent ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{sent} 님께 친구 요청을 보냈어요. 수락하시면 친구가 돼요.</p> : null}
-      {!data.on ? (
+      {!me.verified ? <Gate /> : !data.on ? (
         <div className="card"><p>이웃 소개를 켜시면 비슷한 이웃을 한 분씩 보여 드려요. 내 별명과 관심사, 올린 사진도 이웃에게 보여요.</p><Link href="/settings" className="btn main">설정에서 켜기</Link></div>
       ) : who && asking ? (
         <Greet key={who.id} who={who} onCancel={() => setAsking(false)} onDone={() => { setSent(who.nick); reload().then(() => setAsking(false)); }} />

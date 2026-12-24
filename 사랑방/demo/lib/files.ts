@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
-import { addSnap, ApiError, readableMedia, setPhoto } from "./api";
+import { addId, addSnap, ApiError, outward, readableMedia, setPhoto } from "./api";
 import { getDb, insert, MEDIA_DIR } from "./db";
-import { currentUser } from "./http";
+import { currentUser, OPEN } from "./http";
 import { MAX_BYTES, MAX_MS } from "./options";
 
 // 음성과 사진 파일. 배포했을 때 글과 파일이 같은 서버에 있도록 주소 하나(app/api/[...path])에서 함께 부른다.
@@ -19,6 +19,7 @@ function sniff(b: Buffer) {
 export async function saveVoice(req: NextRequest) {
   const me = await currentUser();
   if (!me) throw new ApiError(401, "먼저 회원을 골라 주세요.");
+  outward(me);
   const purpose = req.nextUrl.searchParams.get("purpose") ?? "";
   const ms = Number(req.nextUrl.searchParams.get("ms"));
   if (!Object.hasOwn(MAX_MS, purpose) || !(ms > 0) || ms > MAX_MS[purpose] + 1000) throw new ApiError(422, "녹음 길이를 확인하고 다시 녹음해 주세요.");
@@ -44,6 +45,9 @@ export async function savePhoto(req: NextRequest) {
   const me = await currentUser();
   if (!me) throw new ApiError(401, "먼저 회원을 골라 주세요.");
   if (me.role !== "member") throw new ApiError(403, "회원 계정으로 이용해 주세요.");
+  const what = req.nextUrl.searchParams.get("for");
+  // 누구나 운영자 화면을 볼 수 있는 배포에서는 신분증을 받지 않는다.
+  if (what === "id" && OPEN) throw new ApiError(403, "누구나 보는 시연용이라 실제 신분증은 받지 않아요.");
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const c of (req.body ?? []) as AsyncIterable<Uint8Array>) {
@@ -56,8 +60,8 @@ export async function savePhoto(req: NextRequest) {
   const file = randomUUID();
   await fs.writeFile(path.join(MEDIA_DIR, file), buf);
   try {
-    // for=story: 자유소통방에 올릴 사진. 없으면 내 얼굴 사진이다.
-    return Response.json((req.nextUrl.searchParams.get("for") === "story" ? addSnap : setPhoto)(getDb(), me, file));
+    // for=story: 자유소통방에 올릴 사진. for=id: 뒷자리를 지운 신분증. 없으면 내 얼굴 사진이다.
+    return Response.json((what === "id" ? addId : what === "story" ? addSnap : setPhoto)(getDb(), me, file));
   } catch (e) {
     await fs.rm(path.join(MEDIA_DIR, file), { force: true });
     throw e;

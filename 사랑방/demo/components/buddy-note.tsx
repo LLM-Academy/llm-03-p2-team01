@@ -1,6 +1,6 @@
 import { BUDDY, HELP } from "@/lib/options";
 import Buddy from "./buddy";
-import { Listen, type PostView } from "./ui";
+import type { PostView } from "./ui";
 
 export function HelpCard({ help }: { help: "109" | "119" }) {
   return (
@@ -16,7 +16,6 @@ export function BuddyNote({ note }: { note: NonNullable<PostView["buddy"]> }) {
     <article className="item bg-butter!">
       <div className="flex items-center gap-4"><Buddy className="size-14 shrink-0" /><div><p className="font-extrabold">{BUDDY.name}의 댓글</p><p className="text-[.95rem] text-soft">{note.ready ? "AI 캐릭터 · 미리 써 둔 인사예요" : "사람이 아니라 AI가 썼어요"}</p></div></div>
       <p>{note.text}</p>
-      <Listen text={note.text} />
     </article>
   );
 }

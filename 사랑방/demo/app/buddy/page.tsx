@@ -89,7 +89,7 @@ export default function BuddyTalk() {
       ) : asking ? (
         <div className="card">
           <h2>이야기하기 전에 알려 드려요</h2>
-          <p>나누신 말씀은 AI 회사(미국 앤트로픽)에 보내져요. 그 회사에 30일 동안 보관될 수 있어요. 사랑방에는 남기지 않아요.</p>
+          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 사랑방에는 남기지 않아요.</p>
           <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
           <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>

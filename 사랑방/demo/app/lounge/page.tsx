@@ -5,12 +5,15 @@ import Composer from "@/components/composer";
 import { Befriend } from "@/components/greet";
 import { useMe } from "@/components/shell";
 import { BUDDY } from "@/lib/options";
-import { api, Listen, Loading, Name, Said, useApi, type PostView } from "@/components/ui";
+import { api, Loading, Name, Said, useApi, type PostView } from "@/components/ui";
 
 type Prompt = { id: number; topic: string; text: string; today: number };
 
 // 이웃의 답장이 없을 때 무안하지 않도록 "0개"라고 쓰지 않는다.
 const count = (p: PostView) => (!p.replies && p.buddy ? `${BUDDY.name} 댓글 1개` : p.replies ? `답장 ${p.replies}개` : "");
+
+// 말하기를 누르면 열린 칸이 하단 메뉴에 가리지 않게 가운데로 옮긴다.
+const center = (e: HTMLElement | null) => e?.scrollIntoView({ block: "center" });
 
 // 위에는 사랑방이 내는 오늘의 고민, 아래에는 회원이 직접 올린 고민. 쓰는 칸은 누를 때만 열린다.
 export default function Lounge() {
@@ -31,21 +34,18 @@ export default function Lounge() {
       <section aria-label="오늘의 고민" className="card">
         <p className="font-bold text-bark">{prompt.today ? "오늘의 고민" : "지난 고민"} · {prompt.topic}</p>
         <h2 className="text-balance">{prompt.text}</h2>
-        <div className="flex flex-wrap gap-3">
-          <Listen text={prompt.text} label="고민 듣기" />
-          {me.admin || answering ? null : <button className="btn main grow" onClick={() => setAnswering(true)}>내 생각 말하기</button>}
-        </div>
+        {me.admin || answering ? null : <button className="btn main" onClick={() => setAnswering(true)}>내 생각 말하기</button>}
         <button className="btn plain self-start" aria-expanded={open} aria-controls="answers" onClick={() => setOpen(!open)}>{open ? "이웃들의 생각 접기" : `이웃들의 생각 ${answers.length}개 보기`}</button>
       </section>
       {answering && !me.admin ? (
-        <Composer dictate comment key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 생각 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await talk.reload(); setAnswering(false); setOpen(true); }} />
+        <div ref={center}><Composer auto dictate comment record={false} key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 생각 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await talk.reload(); setAnswering(false); setOpen(true); }} /></div>
       ) : null}
       <section id="answers" hidden={!open}>
         <h2>이웃들의 생각</h2>
         {answers.map((p) => (
           <article key={p.id} className="item">
             <Name who={p.author} at={p.at} />
-            <Said text={p.text} voice={p.voice} />
+            <Said text={p.text} voice={p.voice} read={false} />
             <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 이야기 보기" : "답하기"}{count(p) ? ` · ${count(p)}` : ""}</Link>
           </article>
         ))}
@@ -58,15 +58,15 @@ export default function Lounge() {
       <section className="flex flex-col">
         <h2>이웃들의 고민</h2>
         {me.admin ? null : telling ? (
-          <div className="mt-3 flex flex-col gap-3">
+          <div ref={center} className="mt-3 flex flex-col gap-3">
             <p>요즘 어떤 고민이 있으세요? 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
-            <Composer dictate comment tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); setTelling(false); }} />
+            <Composer auto dictate comment tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); setTelling(false); }} />
           </div>
         ) : <button className="btn line mt-3 bg-butter!" onClick={() => setTelling(true)}>내 고민 말하기</button>}
         {data.posts.map((p) => (
           <article key={p.id} className="item">
             <Name who={p.author} at={p.at} />
-            <Said text={p.text} voice={p.voice} />
+            <Said text={p.text} voice={p.voice} read={false} />
             <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 고민 보기" : "답하기"}{count(p) ? ` · ${count(p)}` : ""}</Link>
             <Befriend who={p.author} tie={p.tie} onDone={reload} />
           </article>

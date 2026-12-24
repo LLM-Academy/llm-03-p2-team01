@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { BUDDY, MAX_MS } from "@/lib/options";
+import Gate from "./gate";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
 import { api, Listen, message, Problem, stopSound } from "./ui";
@@ -14,14 +15,22 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 // letter: 친구에게 보내는 편지. 글로만 보내고 AI에는 보내지 않는다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
 // tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방의 내 고민에만 쓴다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
+// auto: 여는 버튼을 누른 것으로 보고 바로 듣기 시작한다(고민방). 처음 한 번은 동의를 먼저 받는다. 들어 보기도 두지 않는다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
-export default function Composer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, comment = false, record = true, brief = false, letter = false, limit = 500 }: {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; comment?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number;
-}) {
+type Props = {
+  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; comment?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; auto?: boolean;
+};
+// 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
+export default function Composer(p: Props) {
+  return useMe().me.verified ? <Writer {...p} /> : <Gate />;
+}
+
+function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, comment = false, record = true, brief = false, letter = false, limit = 500, auto = false }: Props) {
   const max = MAX_MS[purpose];
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
+  const sing = purpose === "festival"; // 노래잔치는 노래만 받고 글로 쓰는 칸을 두지 않는다
   const [mode, setMode] = useState<"idle" | "asking" | "recording" | "sending">("idle");
   const [clip, setClip] = useState<Clip>();
   const [text, setText] = useState("");
@@ -53,9 +62,12 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
     if (again) setWriting(false);
     setText(ai ?? raw.slice(0, 500));
   };
-  const speech = useDictation((said) => { if (tidy) arrange(said); else { setText((t) => `${again ? "" : t} ${said}`.trim().slice(0, limit)); if (again) setWriting(false); } }, setError);
+  // 듣는 도중에 직접 쓰기로 바꾸면 하신 말씀은 남기고, 못 들었다는 안내는 띄우지 않는다.
+  const byHand = useRef(false);
+  const speech = useDictation((said) => { if (tidy) arrange(said); else { setText((t) => `${again ? "" : t} ${said}`.trim().slice(0, limit)); if (again) setWriting(false); } }, (t) => setError(byHand.current ? "" : t));
   useDraft(!!text.trim() || !!clip || mode === "recording" || speech.on || tidying);
   const speak = (over = false) => {
+    byHand.current = false;
     setAgain(over);
     stopSound();
     setError("");
@@ -78,12 +90,20 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
   }, []);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
+  const first = useRef(speak);
+  useEffect(() => { first.current = speak; });
+  useEffect(() => {
+    if (!auto) return;
+    const t = setTimeout(() => first.current());
+    return () => clearTimeout(t);
+  }, [auto]);
+
   const start = async () => {
     stopSound();
     setError("");
     if (!navigator.mediaDevices || !("MediaRecorder" in window)) {
-      setWriting(true);
-      return setError("이 기기에서는 녹음할 수 없어요. 글로 남겨 주세요.");
+      setWriting(!sing);
+      return setError(sing ? "이 기기에서는 녹음할 수 없어요. 크롬이나 사파리로 열어 주세요." : "이 기기에서는 녹음할 수 없어요. 글로 남겨 주세요.");
     }
     setMode("asking");
     let stream: MediaStream;
@@ -91,8 +111,8 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setMode("idle");
-      setWriting(true);
-      return setError("마이크를 쓸 수 없어요. 아래에 글로 남기셔도 괜찮아요.");
+      setWriting(!sing);
+      return setError(sing ? "마이크를 쓸 수 없어요. 마이크를 허용하고 다시 눌러 주세요." : "마이크를 쓸 수 없어요. 아래에 글로 남기셔도 괜찮아요.");
     }
     const close = () => stream.getTracks().forEach((t) => t.stop());
     if (!alive.current) return close();
@@ -114,7 +134,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
       setMode("idle");
       if (!keep.current) return;
       const length = Math.min(performance.now() - from, max);
-      if (length < 700 || !parts.length) return setError("녹음이 너무 짧아요. 다시 한 번 말씀해 주세요.");
+      if (length < 700 || !parts.length) return setError(sing ? "녹음이 너무 짧아요. 다시 한 번 불러 주세요." : "녹음이 너무 짧아요. 다시 한 번 말씀해 주세요.");
       const blob = new Blob(parts, { type: r.mimeType });
       uploaded.current = null;
       setClip({ blob, url: URL.createObjectURL(blob), ms: length });
@@ -169,6 +189,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
         <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />듣고 있어요</p>
         <p className="min-h-24 rounded-xl bg-cream px-4 py-3">{[again ? "" : text, speech.live].filter(Boolean).join(" ") || <span className="text-soft">천천히 말씀하시면 글자로 적어 드려요.</span>}</p>
         <button className="btn main" onClick={speech.stop}>다 말했어요</button>
+        {again ? null : <button className="btn line" onClick={() => { byHand.current = true; setWriting(true); speech.stop(); }}>직접 작성할게요</button>}
       </div>
     );
   }
@@ -213,7 +234,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
               </div>
             ) : <button className="btn main" disabled={disabled || sending} onClick={letter ? () => setSure(true) : send}>{sending ? busyLabel : action}</button>}
             {sure ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
-              <Listen text={text} label="들어 보기" />
+              {auto ? null : <Listen text={text} label="들어 보기" />}
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
               <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>}
@@ -231,29 +252,29 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
         <>
           <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />녹음하고 있어요</p>
           <p className="text-center text-[2rem] leading-none font-extrabold tabular-nums">{clock(ms)}<span className="text-[1rem] font-semibold text-soft"> / {clock(max)}</span></p>
-          <button className="btn main" onClick={() => stop(true)}>다 말했어요</button>
+          <button className="btn main" onClick={() => stop(true)}>{sing ? "다 불렀어요" : "다 말했어요"}</button>
           <button className="btn plain" onClick={() => stop(false)}>취소</button>
         </>
       ) : clip ? (
         <>
           <p className="font-bold">녹음을 마쳤어요. 올리기 전에 들어 보세요.</p>
           <div className="flex flex-wrap gap-3">
-            <Listen src={clip.url} label={`내 목소리 듣기 (${Math.max(1, Math.round(clip.ms / 1000))}초)`} />
+            <Listen src={clip.url} label={`${sing ? "내 노래" : "내 목소리"} 듣기 (${Math.max(1, Math.round(clip.ms / 1000))}초)`} />
             <button className="btn line" disabled={mode !== "idle"} onClick={start}>다시 녹음하기</button>
             <button className="btn plain" disabled={mode !== "idle"} onClick={() => setClip(undefined)}>녹음 지우기</button>
           </div>
         </>
       ) : (
-        <button className="btn main" disabled={mode !== "idle"} onClick={start}>
+        <button className={`btn main ${sing ? "min-h-24! text-[max(19px,min(1.5rem,9vw))]!" : ""}`} disabled={mode !== "idle"} onClick={start}>
           <Mic />
-          {mode === "asking" ? "마이크를 켜고 있어요…" : `눌러서 말하기 (${max / 1000}초까지)`}
+          {mode === "asking" ? "마이크를 켜고 있어요…" : sing ? "노래 부르기" : `눌러서 말하기 (${max / 1000}초까지)`}
         </button>
       )}
       {mode === "recording" ? null : writing ? (
         <label className="flex flex-col gap-2 font-bold">글로 쓰기
           <textarea className="field font-normal" rows={3} maxLength={500} value={text} placeholder={placeholder} onChange={(e) => { setText(e.target.value); }} />
         </label>
-      ) : clip ? null : <button className="btn line" onClick={() => setWriting(true)}>직접 작성할게요</button>}
+      ) : clip || sing ? null : <button className="btn line" onClick={() => setWriting(true)}>직접 작성할게요</button>}
       <Problem text={error} />
       {ready && mode !== "recording" ? (
         <>

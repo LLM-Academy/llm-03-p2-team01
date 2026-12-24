@@ -25,7 +25,7 @@ export default function Post() {
       <article className="flex flex-col gap-4">
         <Name who={data.author} at={data.at} />
         <PostPhoto post={data} />
-        <Said text={data.text} voice={data.voice} />
+        <Said text={data.text} voice={data.voice} read={!!data.room} />
         <Befriend who={data.author} tie={data.tie} onDone={reload} />
         {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} leaves /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
       </article>
@@ -37,7 +37,7 @@ export default function Post() {
           <article key={r.id} className="item">
             <Name who={r.author} at={r.at} />
             {r.to.id !== data.author.id ? <p className="font-semibold text-soft">{r.to.nick} 님께</p> : null}
-            <Said text={r.text} voice={r.voice} />
+            <Said text={r.text} voice={r.voice} read={!!data.room} />
             <div className="flex flex-wrap items-center gap-2">
               {r.author.id === me.id ? <Confirm label="지우기" ask="이 답장을 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `replies/${r.id}`); await reload(); }} /> : (
                 <>

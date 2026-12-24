@@ -87,8 +87,9 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       rec.current = undefined;
       setOn(false);
       setLive("");
-      if (done) deliver.current(done);
+      // 받는 쪽이 띄우는 안내가 지워지지 않게 문제를 먼저 알린다.
       onProblem(problem || (done ? "" : "말씀을 듣지 못했어요. 다시 눌러 말씀해 주세요."));
+      if (done) deliver.current(done);
     };
     wanted.current = true;
     rec.current = r;

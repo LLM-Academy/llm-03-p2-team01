@@ -1,6 +1,6 @@
 import { AGES, GUS } from "./options.ts";
 
-// 가입 화면에서 말씀하신 문장을 선택지와 맞춘다. 정해 둔 낱말만 찾으며 짐작하지 않는다. AI를 쓰지 않는다.
+// 말씀하신 문장을 선택지와 맞춘다. 가입 때 AI를 쓸 수 없으면 이것으로 고른다. 정해 둔 낱말만 찾으며 짐작하지 않는다. AI를 쓰지 않는다.
 export type Choices = { interests: string[]; relation: string; talkTime: string; age: string; gu: string };
 type Field = keyof Choices;
 type Word = { field: Field; value: string; re: string };
@@ -17,10 +17,12 @@ const NOT = "(?:은|는|이|가|을|를|도|만)?\\s*(?:싫|빼|말고|아니|�
 
 const TENS: [string, number][] = [["육십", 60], ["예순", 60], ["칠십", 70], ["일흔", 70], ["팔십", 80], ["여든", 80], ["구십", 90], ["아흔", 90]];
 const ONES: [string, number][] = [["일곱", 7], ["여덟", 8], ["아홉", 9], ["하나", 1], ["다섯", 5], ["여섯", 6], ["한", 1], ["두", 2], ["둘", 2], ["세", 3], ["셋", 3], ["네", 4], ["넷", 4], ["일", 1], ["이", 2], ["삼", 3], ["사", 4], ["오", 5], ["육", 6], ["칠", 7], ["팔", 8], ["구", 9]];
-function ageOf(t: string): string {
+export function yearsOf(t: string): number {
   const d = /(?<!\d)(\d{2,3})\s*(?:살|세)/.exec(t);
   const k = new RegExp(`(${TENS.map((x) => x[0]).join("|")})\\s*(${ONES.map((x) => x[0]).join("|")})?\\s*(?:살|세)`).exec(t);
-  const n = d ? Number(d[1]) : k ? TENS.find((x) => x[0] === k[1])![1] + (ONES.find((x) => x[0] === k[2])?.[1] ?? 0) : 0;
+  return d ? Number(d[1]) : k ? TENS.find((x) => x[0] === k[1])![1] + (ONES.find((x) => x[0] === k[2])?.[1] ?? 0) : 0;
+}
+export function bandOf(n: number): string {
   return n < 65 || n > 120 ? "" : n < 70 ? AGES[0] : n < 75 ? AGES[1] : n < 80 ? AGES[2] : AGES[3];
 }
 
@@ -48,7 +50,7 @@ export function choose(said: string, now: Choices): { next: Choices; added: stri
     } else next[h.field] = h.value;
   }
   for (const f of ["relation", "talkTime", "gu"] as const) if (next[f] && hits.some((h) => h.field === f && !h.no)) added.push(next[f]);
-  const age = ageOf(t);
+  const age = bandOf(yearsOf(t));
   if (age) { next.age = age; added.push(age); }
   return { next, added, removed, full };
 }

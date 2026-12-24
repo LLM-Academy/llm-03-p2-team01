@@ -140,16 +140,27 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
 // 한 번에 한 목소리만 나온다. 글은 휴대전화에 들어 있는 음성으로 읽어 준다.
 let stopCurrent: (() => void) | undefined;
 export const stopSound = () => stopCurrent?.();
-// AI 캐릭터의 대답처럼 말로 주고받을 때만 바로 읽는다. 읽지 못하는 기기에서는 글만 보인다.
-export function readAloud(text: string) {
+// AI 캐릭터의 대답이나 가입 질문처럼 말로 주고받을 때만 바로 읽는다. 읽지 못하는 기기에서는 글만 보인다.
+// then은 다 읽은 뒤 한 번 부른다. 다 읽었다고 알리지 않는 기기를 위해 글 길이만큼 기다린 뒤에도 부른다. 중간에 멈추면 부르지 않는다.
+export function readAloud(text: string, then?: () => void) {
   stopSound();
-  if (!("speechSynthesis" in window)) return;
+  let over = false;
+  const finish = (go: boolean) => {
+    if (over) return;
+    over = true;
+    clearTimeout(late);
+    if (stopCurrent === cancel) stopCurrent = undefined;
+    if (go) then?.();
+  };
+  const cancel = () => { finish(false); window.speechSynthesis?.cancel(); };
+  const can = "speechSynthesis" in window;
+  const late = setTimeout(() => finish(true), can ? 4000 + text.length * 300 : 1500);
+  stopCurrent = cancel;
+  if (!can) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "ko-KR";
   u.rate = 0.9;
-  const done = () => { speechSynthesis.cancel(); if (stopCurrent === done) stopCurrent = undefined; };
-  u.onend = () => { if (stopCurrent === done) stopCurrent = undefined; };
-  stopCurrent = done;
+  u.onend = u.onerror = () => finish(true);
   speechSynthesis.speak(u);
 }
 // 긴 글을 한 번에 읽으면 중간에 멎는 브라우저가 있어 문장이나 낱말 사이에서 나눠 읽는다.
@@ -228,12 +239,13 @@ export const PostPhoto = ({ post }: { post: PostView }) => post.photo ? (
 ) : post.art ? (
   <div className="relative overflow-hidden rounded-2xl"><HobbyPicture art={post.art} /><p className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 text-[.95rem]">시연용 그림</p></div>
 ) : null;
-export const Said = ({ text, voice }: { text: string | null; voice: Voice }) => (
+// read: 글도 소리로 읽는 버튼을 둔다. 고민방에서는 끄고, 목소리만 올린 글에만 듣기를 남긴다.
+export const Said = ({ text, voice, read = true }: { text: string | null; voice: Voice; read?: boolean }) => (
   <>
     {text ? <p>{text}</p> : null}
-    <div className="flex flex-wrap items-center gap-3">
+    {read || voice ? <div className="flex flex-wrap items-center gap-3">
       <Listen text={text} voice={voice} label={voice ? `목소리 듣기 (${Math.max(1, Math.round(voice.ms / 1000))}초)` : "듣기"} />
-    </div>
+    </div> : null}
   </>
 );
 
