@@ -24,7 +24,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null; ai_due: number | null; ai_text: string | null; ai_ready: number; ai_at: number | null; ai_read_at: number | null };
@@ -225,7 +225,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, comment: !!u.comment_at, talk: !!u.talk_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
 });
 
 export function join(db: DB, b: Body) {
@@ -306,12 +306,12 @@ export function readableMedia(db: DB, me: User, id: number): Media {
   return fail(403, "들을 수 없는 목소리예요.");
 }
 
-// 말로 쓴 고민을 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
-// 친구에게 쓰는 편지는 AI에 보내지 않는다.
+// 말로 쓴 고민이나 편지를 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
+// 편지는 둘만 보는 이야기라 고민방과 따로 동의받는다. 친구가 보낸 편지는 보내지 않는다.
 export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
   member(me);
-  if (!me.tidy_at) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
+  if (!(b.letter === true ? me.tidy_chat_at : me.tidy_at)) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
   const said = str(b.text, 1000) || fail(422, "정리할 말씀이 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='tidy'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 30) fail(429, "오늘은 AI 정리를 많이 쓰셨어요. 내일 다시 쓸 수 있어요.");
@@ -439,6 +439,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 AI 대화까지 모두 꺼진다.
     run(db, "UPDATE users SET speech_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true || b.tidy === true) run(db, "UPDATE users SET tidy_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
+    if (b.on !== true || b.tidyLetter === true) run(db, "UPDATE users SET tidy_chat_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL, comment_at=NULL WHERE id=?", me.id);
     return { ok: true };
   },

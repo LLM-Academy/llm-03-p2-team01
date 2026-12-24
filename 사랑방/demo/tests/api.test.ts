@@ -486,10 +486,15 @@ test("AI 정리는 따로 동의한 회원만, 하루 서른 번까지 쓴다", 
   status(403, () => ask()); // 말로 쓰기만 동의한 상태
   call(1, "POST me/speech", { on: true, tidy: true });
   status(422, () => ask(" "));
-  for (let k = 0; k < 30; k++) assert.equal(ask(), "어 그 잠이 안 와요");
+  // 편지는 고민방 동의로 쓰지 못하고 따로 동의받는다
+  const letter = () => tidyInput(db, getUser(db, 1), { text: "내일 보입시더", letter: true });
+  status(403, letter);
+  call(1, "POST me/speech", { on: true, tidyLetter: true });
+  assert.equal(letter(), "내일 보입시더");
+  for (let k = 0; k < 29; k++) assert.equal(ask(), "어 그 잠이 안 와요");
   status(429, () => ask());
   call(1, "POST me/speech", { on: false });
-  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy], [false, false]);
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy, session(db, getUser(db, 1)).me!.tidyLetter], [false, false, false]);
 });
 
 test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {

@@ -28,7 +28,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -89,6 +89,8 @@ export function openDb(file: string): DB {
   }
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "photo_id")) db.exec("ALTER TABLE users ADD COLUMN photo_id INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_at INTEGER");
+  // 편지를 AI가 정리하는 데 동의한 시각. 채팅이던 때의 이름을 그대로 쓴다.
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_chat_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_chat_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "talk_at")) db.exec("ALTER TABLE users ADD COLUMN talk_at INTEGER");
   const old = !all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "room");
   if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");

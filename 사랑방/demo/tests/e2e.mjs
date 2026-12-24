@@ -13,7 +13,7 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-"));
 const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-const ai = { asked: [], broken: false, talks: [], asleep: false, sorts: [] };
+const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [] };
 const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
@@ -35,6 +35,11 @@ const fake = http.createServer((req, res) => {
     if (asked.system.includes("짧은 댓글을 단다")) {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ id: "msg_4", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+    }
+    if (asked.system.includes("친구에게 보낼 편지")) {
+      ai.letters.push(asked);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ id: "msg_3", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "주말에 시장에 같이 가실래요" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
     }
     ai.asked.push(asked);
     res.writeHead(ai.broken ? 400 : 200, { "Content-Type": "application/json" });
@@ -220,15 +225,25 @@ try {
   await btn(b, "편지 쓰기").waitFor();
   // 말로 쓴 편지. 읽어주는 소리는 어떤 글을 읽었는지만 적어 둔다.
   const v = await open(2);
-  await listen(v, ["주말에 시장에 같이 가실래요"]);
+  await listen(v, ["어 그 주말에 주말에 시장에 같이 가실래요"]);
   await v.goto(box);
   await btn(v, "지난 편지 먼저 보기").click();
   await btn(v, "편지 쓰기").click();
   await btn(v, "눌러서 말로 쓰기").click();
+  await v.getByText("친구가 보낸 편지는 AI에 보내지 않아요").waitFor();
+  await shot(v, "letter-consent");
+  assert.equal(ai.letters.length, 0);
   await btn(v, "동의하고 말하기").click();
-  await v.getByText("주말에 시장에 같이 가실래요").waitFor();
+  await v.getByText("어 그 주말에").waitFor();
   await btn(v, "다 말했어요").click();
-  await v.getByText("이렇게 적었어요").waitFor();
+  // 말로 쓴 편지는 AI가 정리해 보여주고, 말한 그대로로 되돌릴 수 있다. 친구가 보낸 편지는 보내지 않는다
+  await v.getByText("AI가 이렇게 정리했어요").waitFor();
+  assert.equal(await v.getByRole("textbox").inputValue(), "주말에 시장에 같이 가실래요");
+  assert.ok(ai.letters.length === 1 && !JSON.stringify(ai.letters[0].messages).includes("두부"));
+  await shot(v, "letter-tidy");
+  await btn(v, "말한 그대로 보기").click();
+  assert.equal(await v.getByRole("textbox").inputValue(), "어 그 주말에 주말에 시장에 같이 가실래요");
+  await btn(v, "정리한 글로 보기").click();
   await btn(v, "편지 보내기").click();
   await btn(v, "네, 보낼게요").click();
   await v.getByText("편지가 박금자 님께 도착했어요.").waitFor();
@@ -298,7 +313,7 @@ try {
   await r.goBack();
   await r.getByText("내일 봬요.").waitFor();
   assert.equal(await seal.count(), 0);
-  assert.equal(ai.asked.length, 0); // 편지는 AI에 보내지 않는다
+  assert.deepEqual([ai.asked.length, ai.letters.length], [0, 1]); // 직접 쓴 편지는 AI에 보내지 않는다
   await r.context().close();
   await a.goto(box);
   await a.getByText("저는 어묵 가게요.").waitFor();

@@ -12,8 +12,8 @@ const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 노래잔치에는 쓰지 않는다(외부 전송 없음).
-// letter: 친구에게 보내는 편지. 글로만 보내고 AI에는 보내지 않는다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
-// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방의 내 고민에만 쓴다.
+// letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
+// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 고민방의 내 고민과 편지에 쓰며 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // auto: 여는 버튼을 누른 것으로 보고 바로 듣기 시작한다(고민방). 처음 한 번은 동의를 먼저 받는다. 들어 보기도 두지 않는다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
@@ -55,7 +55,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
     // AI가 정리한 글을 고치지 않았다면 처음 말씀에 이어 붙여 한꺼번에 다시 정리한다.
     const raw = `${again ? "" : neat && text === neat.ai ? neat.raw : text} ${said}`.trim().slice(0, 1000);
     setTidying(true);
-    const ai = await api<{ text: string | null }>("POST", "ai/tidy", { text: raw }).then((r) => r.text, () => null);
+    const ai = await api<{ text: string | null }>("POST", "ai/tidy", { text: raw, letter }).then((r) => r.text, () => null);
     if (!alive.current) return;
     setTidying(false);
     setNeat({ raw, ai });
@@ -71,13 +71,13 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
     setAgain(over);
     stopSound();
     setError("");
-    if (!me.speech || (tidy && !me.tidy)) return setAsking(true);
+    if (!me.speech || (tidy && !(letter ? me.tidyLetter : me.tidy))) return setAsking(true);
     speech.start();
   };
   const agree = () => {
     setAsking(false);
     speech.start();
-    api("POST", "me/speech", { on: true, tidy }).then(refresh, () => {});
+    api("POST", "me/speech", { on: true, tidy: tidy && !letter, tidyLetter: tidy && letter }).then(refresh, () => {});
   };
 
   useEffect(() => {
@@ -199,7 +199,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
       <div className="card">
         <h2>말씀을 글로 바꿔 드릴까요?</h2>
         <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. {brief || letter ? "상대에게는 글만 가요." : "사랑방에는 글만 남아요."}</p>
-        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. 올리기 전에 꼭 보여 드려요.</p> : null}
+        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. {letter ? "보내기 전에 꼭 보여 드려요. 친구가 보낸 편지는 AI에 보내지 않아요." : "올리기 전에 꼭 보여 드려요."}</p> : null}
         <button className="btn main" onClick={agree}>동의하고 말하기</button>
         <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
       </div>

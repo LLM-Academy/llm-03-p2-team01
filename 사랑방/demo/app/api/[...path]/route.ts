@@ -54,7 +54,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       const me = await currentUser();
       return Response.json(await chat(talkInput(db, me, body, me ? undefined : await guestId())));
     }
-    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body)) });
+    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);
   });

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ENVELOPE, Loading, useApi, useBackClose } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyLetter: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
 type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
 const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -32,7 +32,7 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: null, talkTime: null, gu: null, showGu: false, age: null, showAge: false, recommend: false, photo: null, speech: false, tidy: false, comment: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: null, talkTime: null, gu: null, showGu: false, age: null, showAge: false, recommend: false, photo: null, speech: false, tidy: false, tidyLetter: false, comment: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
 // 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 고민방, 자유소통방, 노래잔치 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/welfare", "/scam", "/onboarding"];
 

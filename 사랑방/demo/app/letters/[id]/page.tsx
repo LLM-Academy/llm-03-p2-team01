@@ -86,7 +86,7 @@ export default function Letters() {
     <div className="page">
       <h1>{user.nick} 님께 편지 쓰기</h1>
       <OpenNote />
-      <Composer dictate letter audience={`${user.nick} 님만 읽을 수 있어요.`} action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); setSent(true); }} />
+      <Composer dictate letter tidy audience={`${user.nick} 님만 읽을 수 있어요.`} action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); setSent(true); }} />
     </div>
   );
 
