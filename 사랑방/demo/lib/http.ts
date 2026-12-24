@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { ApiError, getUser } from "./api";
+import { ApiError, getUser, restore, snapshot } from "./api";
 import { getDb } from "./db";
 
 export const COOKIE = "sarangbang_demo_user";
@@ -11,8 +11,27 @@ export const DEMO = process.env.NODE_ENV !== "production" || OPEN;
 
 export async function currentUser() {
   if (!DEMO) return undefined;
-  const id = Number((await cookies()).get(COOKIE)?.value);
-  return id ? getUser(getDb(), id) : undefined;
+  const jar = await cookies();
+  const id = Number(jar.get(COOKIE)?.value);
+  if (!id) return undefined;
+  const kept = OPEN ? jar.get(KEPT)?.value : undefined;
+  if (kept) {
+    try {
+      return restore(getDb(), id, JSON.parse(Buffer.from(kept, "base64url").toString()));
+    } catch {
+      // 읽을 수 없는 쿠키는 없는 것으로 한다.
+    }
+  }
+  return getUser(getDb(), id);
+}
+// 가입하거나 내 설정, 동의를 바꾼 뒤에 부른다. 떠난 회원이면 지운다.
+const KEPT = "sarangbang_demo_kept";
+export async function keep(id: number) {
+  if (!OPEN || id < 1000) return;
+  const jar = await cookies();
+  const u = getUser(getDb(), id);
+  if (!u) { jar.delete(KEPT); jar.delete(COOKIE); return; }
+  jar.set(KEPT, Buffer.from(JSON.stringify(snapshot(u))).toString("base64url"), { httpOnly: true, sameSite: "lax", path: "/", secure: true });
 }
 // 가입하지 않은 손님의 브라우저를 구별하는 표시. 방이 대화 횟수를 세는 데만 쓴다.
 const GUEST = "sarangbang_guest";

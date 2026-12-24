@@ -6,7 +6,7 @@ import Composer from "@/components/composer";
 import Gate from "@/components/gate";
 import { Befriend } from "@/components/greet";
 import MemoryPicture from "@/components/memory-picture";
-import { OpenNote, useBack, useDraft, useMe } from "@/components/shell";
+import { useBack, useDraft, useMe } from "@/components/shell";
 import { api, Listen, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type PostView } from "@/components/ui";
 import { ROOMS } from "@/lib/options";
 import { shrink } from "@/lib/shrink";
@@ -15,11 +15,9 @@ type Story = { id: number; story: string };
 type Prompt = { id: number; topic: string; text: string };
 type Room = "free" | "hobby" | "old";
 type Data = { prompts: Prompt[]; posts: PostView[]; today: number; stories: Story[] };
-const KINDS = Object.entries(ROOMS) as [Room, string][];
 
 // 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
-function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => Promise<unknown>; onClose: () => void }) {
-  const [room, setRoom] = useState<Room>(first);
+function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: () => void }) {
   const [pic, setPic] = useState<{ blob: Blob; url: string }>();
   const { busy, error, act } = useAction();
   const sent = useRef<number | null>(null);
@@ -39,18 +37,14 @@ function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => 
   if (!me.verified) return <Gate />;
   return (
     <section aria-label="올리기" className="flex flex-col gap-4">
-      <div className="card">
-        <div role="group" aria-label="어떤 이야기인가요?" className="flex flex-wrap gap-2">{KINDS.map(([k, label]) => <button key={k} type="button" className="chip grow justify-center" aria-pressed={room === k} onClick={() => setRoom(k)}>{label}</button>)}</div>
-        <OpenNote />
-        {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" /> : <p>{room === "old" ? "종이 사진은 휴대전화로 찍어서 올리시면 돼요." : "사진은 없어도 괜찮아요. 보여 주고 싶은 것이 있으면 골라 주세요."}</p>}
-        <Problem text={error} />
-        <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
-          <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
-        </label>
-        {pic ? <><button className="btn plain" onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button><p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p></> : null}
-      </div>
-      <p>{room === "old" ? "언제, 어디서 있었던 일인지 들려주세요." : room === "hobby" ? "무엇을 좋아하시는지 들려주세요." : "오늘 드신 것, 손주 자랑, 무엇이든 좋아요."}</p>
-      <Composer dictate disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room, photoId: await upload() }); await onDone(room); }} />
+      {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-white object-contain" /> : null}
+      <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
+        <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
+      </label>
+      {/* 사진을 고른 뒤에만 조심할 점을 알린다 */}
+      {pic ? <><button className="btn plain" onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button><p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p></> : null}
+      <Problem text={error} />
+      <Composer dictate disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room: "free" satisfies Room, photoId: await upload() }); await onDone(); }} />
       <button className="btn plain" onClick={onClose}>그만두기</button>
     </section>
   );
@@ -84,20 +78,17 @@ function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown>
 export default function FreeRoom() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>("memory", 5000);
-  const [show, setShow] = useState<Room | "all">("all");
+  const [old, setOld] = useState(false);
   const [adding, setAdding] = useState(false);
   useBack(adding, () => { setAdding(false); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
   // 올리는 동안에는 올리기만 보여준다.
-  if (adding) return <div className="page"><h1>내 이야기 올리기</h1><Upload first={show === "all" ? "free" : show} onClose={() => setAdding(false)} onDone={async (r) => { await reload(); setShow(r); setAdding(false); scrollTo(0, 0); }} /></div>;
-  const posts = data.posts.filter((p) => show === "all" || p.room === show);
+  if (adding) return <div className="page"><h1>내 이야기 올리기</h1><Upload onClose={() => setAdding(false)} onDone={async () => { await reload(); setAdding(false); scrollTo(0, 0); }} /></div>;
+  const posts = data.posts;
   return (
     <div className="page">
-      <div className="flex flex-col gap-2"><h1>자유소통방</h1><p>고민이 아니어도 괜찮아요. 아무 이야기나 나눠요.</p></div>
-      {me.admin ? null : <button className="btn main" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>}
-      <div role="group" aria-label="골라 보기" className="flex flex-wrap gap-2">
-        {([["all", "모두"], ...KINDS] as [Room | "all", string][]).map(([k, label]) => <button key={k} className="chip grow justify-center" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}
-      </div>
+      <div className="flex flex-col gap-2"><h1>자유소통방</h1><p>어떤 이야기든 편하게 나눠요.</p></div>
+      {me.admin ? null : <button className="btn main big" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>}
       <section className="-mt-3">
         {posts.map((p) => (
           <article key={p.id} className="item">
@@ -111,7 +102,8 @@ export default function FreeRoom() {
         ))}
         {posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
-      {show === "old" ? <OldBusan data={data} onDone={reload} /> : null}
+      <button className="btn line" aria-expanded={old} onClick={() => setOld(!old)}>{old ? "옛 부산 이야기 접기" : "옛 부산 이야기 보기"}</button>
+      {old ? <OldBusan data={data} onDone={reload} /> : null}
     </div>
   );
 }

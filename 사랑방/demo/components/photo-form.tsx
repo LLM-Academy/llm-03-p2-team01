@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useState } from "react";
 import { shrink } from "@/lib/shrink";
-import { OpenNote, type Me } from "./shell";
+import type { Me } from "./shell";
 import { api, Confirm, Problem, useAction } from "./ui";
 
 export default function PhotoForm({ me, onSaved }: { me: Me; onSaved: () => void }) {
@@ -22,7 +22,6 @@ export default function PhotoForm({ me, onSaved }: { me: Me; onSaved: () => void
       <h2>내 사진 <span className="text-[1rem] font-normal text-soft">(올리지 않아도 돼요)</span></h2>
       {src ? <img src={src} alt={next ? "고른 사진" : "지금 올라가 있는 내 사진"} className="aspect-square w-full rounded-2xl object-cover" /> : null}
       <p>{me.recommend ? "이웃 소개를 켠 이웃에게만 보여요." : "이웃 소개를 켜야 이웃에게 보여요."}</p>
-      <OpenNote />
       <Problem text={error} />
       {next ? <button className="btn main" disabled={busy} onClick={save}>이 사진 올리기</button> : null}
       <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{src ? "다른 사진 고르기" : "사진 고르기"}

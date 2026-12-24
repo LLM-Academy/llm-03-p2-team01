@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { useDictation } from "@/components/speech";
-import { OpenNote, useMe } from "@/components/shell";
-import { api, Confirm, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
+import { useMe } from "@/components/shell";
+import { api, Confirm, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
 import { nickOf, over65Of } from "@/lib/answer";
 import { GUS, INTERESTS, RELATIONS } from "@/lib/options";
 import { regionOf } from "@/lib/region";
@@ -141,6 +141,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     act(async () => {
       try {
         await api("POST", "members", { ...f, over65: f.over65 === true });
+        markHere();
         location.assign(after);
       } catch (e) {
         const text = message(e);
@@ -176,7 +177,6 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
         {step < LAST ? (
           <>
             {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
-            {step ? null : <OpenNote />}
             {!f.speech && !typing ? (
               <div className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
                 <button type="button" className="btn main min-h-20! text-[1.2rem]" onClick={begin}>{mic}시작하기</button>
@@ -231,7 +231,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
         <div className="mt-auto flex flex-col gap-2">
           {step === LAST ? <><button type="button" className="btn line w-full" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
           {step && step < LAST && !sorting ? <button type="button" className="btn plain self-start" onClick={() => history.back()}>이전</button> : null}
-          {step ? null : <Link className="btn plain self-start" href="/">가입하지 않고 둘러보기</Link>}
+          {step ? null : <Link className="btn plain self-start" href="/" onClick={markHere}>가입하지 않고 둘러보기</Link>}
         </div>
         {step === 0 && users.length ? (
           // 시연용 가상 회원. 첫 화면에 있던 회원 고르기를 여기로 옮겼다.
@@ -239,7 +239,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
             <summary className="flex min-h-12 cursor-pointer items-center font-bold">시연용: 가상 회원으로 보기</summary>
             <div className="flex flex-col gap-2 pt-2">
               <Problem text={picking} />
-              {users.map((u) => <button key={u.id} type="button" className="btn line" onClick={() => api("POST", "demo/enter", { id: u.id }).then(() => location.assign(u.id === 9 ? "/admin" : after), (e) => setPicking(message(e)))}>{u.nick}</button>)}
+              {users.map((u) => <button key={u.id} type="button" className="btn line" onClick={() => api("POST", "demo/enter", { id: u.id }).then(markHere).then(() => location.assign(u.id === 9 ? "/admin" : after), (e) => setPicking(message(e)))}>{u.nick}</button>)}
               <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves />
             </div>
           </details>

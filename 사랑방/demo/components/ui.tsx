@@ -58,7 +58,11 @@ export async function api<T = { ok: boolean }>(method: string, path: string, bod
   return data as T;
 }
 // 회원을 바꾸면 이전 회원의 화면이 남지 않도록 새로 불러온다. 9번은 운영자다.
-export const enterAs = (id: number) => api("POST", "demo/enter", { id }).then(() => location.assign(id === 9 ? "/admin" : "/"));
+// 시연용 배포에서는 링크를 새로 열 때마다 가입 화면부터 보여준다. 이 탭에서 들어왔는지를 탭이 열려 있는 동안만 적어 둔다.
+const HERE = "sarangbang_here";
+export const markHere = () => { try { sessionStorage.setItem(HERE, "1"); } catch {} };
+export const isHere = () => { try { return !!sessionStorage.getItem(HERE); } catch { return true; } };
+export const enterAs = (id: number) => api("POST", "demo/enter", { id }).then(markHere).then(() => location.assign(id === 9 ? "/admin" : "/"));
 export const message = (e: unknown) => (e instanceof Error ? e.message : "잠시 문제가 생겼어요.");
 
 export function useApi<T>(path: string, poll = 0) {

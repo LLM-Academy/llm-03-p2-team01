@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ENVELOPE, Loading, useApi, useBackClose } from "./ui";
+import { ENVELOPE, isHere, Loading, useApi, useBackClose } from "./ui";
 
 export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyLetter: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
-type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
+type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean };
 const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
@@ -48,9 +48,6 @@ const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: 
 const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/lounge": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
 const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
 
-// 누구나 들어오는 시연용 배포에서만 보인다.
-export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
-
 // 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.
 const Bell = ({ count }: { count: number }) => (
   <Link href="/inbox" className="flex min-h-14 shrink-0 items-center gap-1 pl-3 font-bold">
@@ -59,17 +56,6 @@ const Bell = ({ count }: { count: number }) => (
     {count ? <span className="min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">개의 새 소식</span></span> : null}
   </Link>
 );
-
-export function SubTabs() {
-  const { me } = useMe();
-  const path = usePathname();
-  const tabs = [me.admin ? { href: "/admin", label: "운영 화면" } : { href: "/settings", label: "내 설정" }, { href: "/demo", label: "시연용" }];
-  return (
-    <nav aria-label="설정 메뉴" className="grid grid-cols-2 rounded-2xl bg-butter p-1">
-      {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined} className={`flex min-h-14 items-center justify-center rounded-xl px-2 text-center font-bold ${path === t.href ? "bg-bark text-white" : "text-bark"}`}>{t.label}</Link>)}
-    </nav>
-  );
-}
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -89,10 +75,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     document.addEventListener("click", buzz);
     return () => document.removeEventListener("click", buzz);
   }, []);
-  const gated = !!data && !data.me && !GUEST_PATHS.includes(path);
+  // 시연용 배포: 링크를 새로 열면 가입 화면부터 보여준다. 거기서 가입하거나, 가입하지 않고 둘러본다.
+  const first = !!data?.open && path !== "/onboarding" && !(data.me && path === "/demo") && !isHere();
+  const gated = !first && !!data && !data.me && !GUEST_PATHS.includes(path);
   // 손님이 사람과 만나는 화면을 누르면 가입 화면으로 보낸다. 가입을 마치면 그 화면으로 돌아온다.
-  useEffect(() => { if (gated) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [gated, path, router]);
-  if (!data || gated) return <Loading error={error} reload={reload} />;
+  useEffect(() => { if (first) router.replace("/onboarding"); else if (gated) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [first, gated, path, router]);
+  if (!data || first || gated) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
@@ -121,7 +109,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       )}
       <main className="flex grow flex-col">
-        <Ctx value={{ me: me ?? GUEST, guest: !me, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx>
+        <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx>
       </main>
       {!joining ? (
         <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>

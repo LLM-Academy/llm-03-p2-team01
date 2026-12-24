@@ -102,6 +102,7 @@ export function openDb(file: string): DB {
   if (!one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version) db.exec("UPDATE users SET talk_at=NULL; PRAGMA user_version = 1");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
+    addLetters(db);
     addMemories(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
     if (old) addHobbies(db);
@@ -137,6 +138,37 @@ const addHobbies = (db: DB) => {
   add(4, "복지관 가기 전에 혼자 장기판을 펴 놓고 수를 둡니다. 장기 좋아하시는 분 계세요?", "janggi", 16);
   add(3, "베란다 화분에 꽃이 피었어요. 아침마다 물 주면서 말을 겁니다. 다들 무슨 꽃 키우세요?", "flower", 4);
   add(2, "오늘 점심은 시래깃국을 끓였어요. 다들 점심은 뭐 드셨어요?", null, 2, "free");
+};
+
+// 편지함을 보여줄 가상 대화 세 개. 새 편지가 온 대화, 답장할 차례인 대화, 답장을 보내고 기다리는 대화다.
+// 추천 후보와 교류 지표가 달라지지 않도록 추천을 끄고 가입일을 최근으로 둔다.
+const addLetters = (db: DB) => {
+  if (one(db, "SELECT 1 FROM users WHERE id IN (6,7,8)") || !one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) return;
+  const now = Date.now();
+  const HOUR = 3_600_000;
+  // [누가 썼는지(true면 박금자), 글, 몇 시간 전]
+  const talk = (id: number, nick: string, interests: string[], gu: string, lines: [boolean, string, number][], unread = false) => {
+    const joined = now - 10 * DAY;
+    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
+    const connection_id = insert(db, "connections", { a: 1, b: id, requester: id, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: now - 6 * DAY, updated_at: now - 6 * DAY });
+    lines.forEach(([mine, text, hours], i) => {
+      const at = now - hours * HOUR;
+      insert(db, "messages", { connection_id, user_id: mine ? 1 : id, to_id: mine ? id : 1, text, created_at: at, read_at: unread && i === lines.length - 1 ? null : at, req_key: `seed-${id}-${i}` });
+    });
+  };
+  talk(6, "영길", ["시장 나들이", "산책"], "중구", [
+    [false, "금자 님, 어제 자갈치시장에 다녀왔습니다. 생선 굽는 냄새에 발이 절로 멈추더군요.", 50],
+    [true, "저도 그 냄새를 좋아해요. 다음에 가시면 어묵도 드셔 보세요.", 27],
+    [false, "말씀하신 어묵을 먹어 봤습니다. 국물이 참 시원했어요. 금자 님은 시장에 가시면 무엇부터 사세요?", 1],
+  ], true);
+  talk(7, "옥자", ["노래", "화초"], "수영구", [
+    [true, "옥자 님, 요즘은 무슨 노래를 자주 들으세요?", 74],
+    [false, "아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. 금자 님도 노래잔치에 한 곡 불러 주세요.", 24],
+  ]);
+  talk(8, "복순", ["요리", "옛날이야기"], "서구", [
+    [false, "김치가 너무 시어 버렸어요. 버리기는 아까운데 어떻게 하면 좋을까요?", 6],
+    [true, "들기름에 볶다가 두부를 넣어 보세요. 신맛이 한결 줄어요.", 0.1],
+  ]);
 };
 
 // 시연에서 고를 수 있는 계정은 박금자, 정호, 운영자다. 박금자와 정호로 둘이 주고받는 대화를 시험한다. 나머지는 사랑방을 채우는 예시 이웃이다.
@@ -220,4 +252,5 @@ function seed(db: DB) {
   entry(3, 3, "화분에게 불러 주는 노래", "우리 집 화분들은 제 노래를 듣고 컸어요. 새순이 나면 한 번 더 불러 줍니다.", "pending", now - DAY);
   insert(db, "claps", { entry_id: 1, user_id: 3 });
   insert(db, "claps", { entry_id: 1, user_id: 5 });
+  addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
 }

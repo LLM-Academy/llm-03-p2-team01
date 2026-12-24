@@ -2,7 +2,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
-import { OpenNote, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { api, Confirm, Envelope, House, letterDay, letterTime, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, useBackClose, wakeVoice, type Person, type Voice } from "@/components/ui";
 
 type Letter = { id: number; mine: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
@@ -91,7 +91,6 @@ export default function Letters() {
   if (writing) return (
     <div className="page">
       <h1>{user.nick} 님께 편지 쓰기</h1>
-      <OpenNote />
       <Composer dictate letter tidy audience={`${user.nick} 님만 읽을 수 있어요.`} action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); setSent(true); }} />
     </div>
   );

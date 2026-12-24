@@ -7,7 +7,9 @@
   },
   "scripts": {
     "postinstall": "node scripts/ocr.mjs",
+    "predev": "node scripts/presentation.mjs",
     "dev": "next dev -H 127.0.0.1",
+    "prebuild": "node scripts/presentation.mjs",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",

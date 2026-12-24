@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Buddy from "@/components/buddy";
 import { HelpCard } from "@/components/buddy-note";
-import { OpenNote, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { useDictation } from "@/components/speech";
 import { api, message, Problem, readAloud, stopSound } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
@@ -32,7 +32,7 @@ export default function BuddyTalk() {
     setWaiting(true);
     setError("");
     try {
-      const r = await api<{ text: string | null; help: Help }>("POST", "ai/buddy", guest ? { lines: now.current, agree: true } : { lines: now.current });
+      const r = await api<{ text: string | null; help: Help }>("POST", "ai/buddy", guest ? { lines: now.current, agree: agreed } : { lines: now.current });
       if (!alive.current) return;
       if (r.help) setHelp(r.help);
       if (r.text) {
@@ -55,7 +55,7 @@ export default function BuddyTalk() {
     speech.start();
   };
   // 처음 한 번 AI로 보내는 것과 음성 인식에 함께 동의를 받는다.
-  const go = () => { if (guest ? agreed : me.talk && me.speech) listen(); else { setError(""); setAsking(true); } };
+  const go = () => { if (guest ? agreed || me.idOff : me.talk && me.speech) listen(); else { setError(""); setAsking(true); } };
   const agree = () => {
     setAsking(false);
     listen();
@@ -72,7 +72,6 @@ export default function BuddyTalk() {
         <h1>{BUDDY.name}와 이야기하기</h1>
         <p className="text-soft">{BUDDY.name}는 사람이 아니라 AI예요.</p>
       </div>
-      <OpenNote />
       <ol className="flex flex-col gap-4">
         {[{ me: false, text: BUDDY.hello }, ...lines].map((l, i) => (
           <li key={i} className={`max-w-[92%] rounded-3xl p-4 ${l.me ? "self-end bg-bark text-white" : "self-start bg-white text-[1.1rem]"}`}><span className="sr-only">{l.me ? "나" : BUDDY.name}</span><p>{l.text}</p></li>

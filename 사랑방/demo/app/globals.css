@@ -7,7 +7,7 @@
 
 @theme {
   --font-sans: "NanumSquare Web", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  /* 색 참고: 사랑방/UI reference/color/컬러샘플3.png (#FFBC00 #FFCC00 #60584C #545045 #89734C).
+  /* 색 참고: 사랑방/design/ui_reference/color/컬러샘플3.png (#FFBC00 #FFCC00 #60584C #545045 #89734C).
      노랑 위에는 흰 글자가 보이지 않아 진한 글자(ink)를 쓴다. coral은 알림과 경고에만 쓰며 샘플에 없는 색이다. */
   --color-sun: #ffbc00;
   --color-gold: #ffcc00;
@@ -32,6 +32,8 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .btn { @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 py-2 text-center font-bold; min-height: max(56px, 2.8rem); }
   .btn:disabled { opacity: .55; }
   .main { @apply bg-sun text-ink; }
+  /* 화면에서 가장 중요한 말하기·올리기 버튼 */
+  .big { @apply w-full; min-height: 7rem; font-size: max(19px, min(1.6rem, 9vw)); }
   .line { @apply border-2 border-wheat bg-white text-umber; }
   .plain { @apply px-2 text-soft underline underline-offset-4; }
   .field { @apply w-full rounded-xl border-2 border-wheat bg-white px-4 py-3; min-height: 56px; }
