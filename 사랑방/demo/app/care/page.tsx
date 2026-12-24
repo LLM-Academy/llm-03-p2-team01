@@ -1,0 +1,59 @@
+"use client";
+import { useState } from "react";
+import { useMe } from "@/components/shell";
+import { api, Confirm, Loading, Problem, useAction, useApi } from "@/components/ui";
+
+type Care = { on: boolean; name: string; phone: string; steps: number | null; alert: { status: string; steps: number; message: string | null } | null };
+const FLOW = [["저녁 8시", "하루 걸음이 10보 이하이면 먼저 괜찮으신지 여쭤봐요."], ["밤 10시까지", "‘네, 괜찮아요’를 누르시면 자녀에게 알리지 않아요."], ["답이 없으면", "자녀에게 전화해 보라는 문자를 보내요."]];
+
+function Form({ onSaved }: { onSaved: () => Promise<unknown> }) {
+  const [f, setF] = useState({ name: "", phone: "", agree: false, told: false });
+  const { busy, error, act } = useAction();
+  const check = (k: "agree" | "told", label: string) => <label className="flex items-start gap-3"><input id={k} type="checkbox" className="mt-1 size-7 shrink-0 accent-sea" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} /><span>{label}</span></label>;
+  return (
+    <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "care", f); await onSaved(); }); }}>
+      <label className="flex flex-col gap-2 font-bold">누구에게 알릴까요?<input id="care-name" className="field font-normal" placeholder="예: 큰딸" maxLength={10} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      <label className="flex flex-col gap-2 font-bold">자녀의 휴대전화 번호<input id="care-phone" className="field font-normal" type="tel" inputMode="tel" placeholder="010-0000-0000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+      {check("agree", "하루 걸음 수를 안부 확인에만 쓰고, 답이 없으면 자녀에게 알리는 데 동의해요.")}
+      {check("told", "자녀에게 미리 이야기했어요.")}
+      <Problem text={error} />
+      <button className="btn main" disabled={busy}>안부 알림 켜기</button>
+    </form>
+  );
+}
+export default function CarePage() {
+  const { me } = useMe();
+  const { data, error, reload } = useApi<Care>("care");
+  const { busy, error: problem, act } = useAction();
+  if (!data) return <Loading error={error} reload={reload} />;
+  const demo = (step: string) => act(async () => { await api("POST", "care/demo", { step }); await reload(); });
+  return (
+    <div className="page">
+      <h1>자녀 안부 알림</h1>
+      <p>움직임이 거의 없는 날, 괜찮으신지 여쭤보고 답이 없으면 자녀에게 알려요.</p>
+      <ol className="flex flex-col rounded-3xl bg-foam px-5">{FLOW.map(([a, b]) => <li key={a} className="border-b border-line py-4 last:border-0"><p className="font-extrabold text-sea">{a}</p><p>{b}</p></li>)}</ol>
+      <p className="font-semibold">응급 신고 서비스가 아니에요. 몸이 많이 불편하시면 바로 119에 전화하세요.</p>
+      <p className="text-soft">나눈 이야기나 위치는 자녀에게 보내지 않아요. 휴대전화를 집에 두고 나가면 걸음이 기록되지 않아요.</p>
+      {data.on ? (
+        <>
+          <section className="flex flex-col gap-3 rounded-3xl border-2 border-sea p-5">
+            <h2>안부 알림이 켜져 있어요</h2>
+            <p>{data.name} · {data.phone.replace(/(\d{3})(\d{3,4})(\d{4})/, "$1-$2-$3")}</p>
+            <p className="font-bold">오늘 걸음: {data.steps === null ? "아직 기록이 없어요" : `${data.steps.toLocaleString()}보`}</p>
+            {data.alert?.status === "asked" ? <><p role="status" className="text-[1.2rem] font-extrabold text-camellia">{me.nick} 님, 오늘 괜찮으세요?</p><button className="btn main" disabled={busy} onClick={() => act(async () => { await api("POST", "care/ok", {}); await reload(); })}>네, 괜찮아요</button></> : null}
+            {data.alert?.status === "ok" ? <p role="status" className="font-bold text-sea">괜찮다고 답하셨어요. 자녀에게 알리지 않았어요.</p> : null}
+            <Confirm label="안부 알림 끄기" ask="자녀 번호와 걸음 기록도 함께 지워요. 끌까요?" yes="끌게요" onYes={async () => { await api("POST", "care", { on: false }); await reload(); }} />
+          </section>
+          {data.alert?.status === "sent" ? <section className="flex flex-col gap-2 rounded-3xl bg-deep p-5 text-white"><p className="font-bold text-stamen">{data.name}에게 보낼 문자</p><p>{data.alert.message}</p><p className="text-[.8rem]">시연 화면이라 실제로 보내지 않았어요.</p></section> : null}
+          <section className="flex flex-col gap-3 rounded-3xl bg-stamen p-5 text-deep">
+            <h2>시연용 · 시간 앞당기기</h2>
+            <p>가상 걸음 수입니다. 실제 걸음 수는 휴대전화 앱으로 만들 때 연결해요.</p>
+            <Problem text={problem} />
+            {[["still", "오늘 3걸음으로 두기"], ["walk", "오늘 2,140걸음으로 두기"], ["ask", "저녁 8시로 넘기기"], ["wait", "답 없이 밤 10시로 넘기기"]].map(([s, l]) => <button key={s} className="btn border-2 border-deep bg-white" disabled={busy} onClick={() => demo(s)}>{l}</button>)}
+            {data.steps !== null && data.steps > 10 ? <p role="status">충분히 걸은 날에는 여쭤보지 않아요.</p> : null}
+          </section>
+        </>
+      ) : <Form onSaved={reload} />}
+    </div>
+  );
+}

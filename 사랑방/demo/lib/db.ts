@@ -1,0 +1,152 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import fs from "node:fs";
+import path from "node:path";
+
+export type DB = DatabaseSync;
+export const DAY = 86_400_000;
+export const DATA_DIR = process.env.ONGI_DATA_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+export const MEDIA_DIR = path.join(DATA_DIR, "media");
+
+// 시각은 모두 UTC 밀리초로 저장하고, 날짜 계산만 한국 시간으로 한다.
+export const kstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
+
+export const all = <T>(db: DB, sql: string, ...args: SQLInputValue[]) => db.prepare(sql).all(...args) as T[];
+export const one = <T>(db: DB, sql: string, ...args: SQLInputValue[]) => db.prepare(sql).get(...args) as T | undefined;
+export const run = (db: DB, sql: string, ...args: SQLInputValue[]) => db.prepare(sql).run(...args);
+export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>) => {
+  const keys = Object.keys(row);
+  const r = run(db, `INSERT INTO ${table} (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`, ...Object.values(row));
+  return Number(r.lastInsertRowid);
+};
+
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "reports", "moderation_logs", "events", "care", "steps", "care_alerts"];
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
+  nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS media (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
+  ms INTEGER NOT NULL, purpose TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS posts (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), prompt_id INTEGER NOT NULL REFERENCES prompts(id),
+  text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
+  UNIQUE (user_id, req_key));
+CREATE TABLE IF NOT EXISTS replies (
+  id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts(id), user_id INTEGER NOT NULL REFERENCES users(id), to_id INTEGER NOT NULL REFERENCES users(id),
+  text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, read_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
+  UNIQUE (user_id, req_key));
+CREATE TABLE IF NOT EXISTS connections (
+  id INTEGER PRIMARY KEY, a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), requester INTEGER NOT NULL,
+  status TEXT NOT NULL, greeting TEXT, known TEXT NOT NULL DEFAULT 'unknown', updated_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+  UNIQUE (a, b), CHECK (a < b));
+CREATE TABLE IF NOT EXISTS blocks (id INTEGER PRIMARY KEY, blocker INTEGER NOT NULL, blocked INTEGER NOT NULL, created_at INTEGER NOT NULL, UNIQUE (blocker, blocked));
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY, connection_id INTEGER NOT NULL REFERENCES connections(id), user_id INTEGER NOT NULL, to_id INTEGER NOT NULL,
+  text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, read_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
+  UNIQUE (user_id, req_key));
+CREATE TABLE IF NOT EXISTS picks (user_id INTEGER NOT NULL, target INTEGER NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'shown', PRIMARY KEY (user_id, target, day));
+CREATE TABLE IF NOT EXISTS festivals (id INTEGER PRIMARY KEY, title TEXT NOT NULL, intro TEXT NOT NULL, closes_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS entries (
+  id INTEGER PRIMARY KEY, festival_id INTEGER NOT NULL REFERENCES festivals(id), user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL,
+  text TEXT, media_id INTEGER REFERENCES media(id), status TEXT NOT NULL DEFAULT 'pending', note TEXT, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
+  UNIQUE (user_id, req_key));
+CREATE TABLE IF NOT EXISTS claps (entry_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (entry_id, user_id));
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL, reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS moderation_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, target INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, target INTEGER, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS care (user_id INTEGER PRIMARY KEY REFERENCES users(id), on_ INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, consent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS steps (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS care_alerts (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, steps INTEGER NOT NULL, status TEXT NOT NULL,
+  asked_at INTEGER NOT NULL, sent_at INTEGER, message TEXT, UNIQUE (user_id, day));
+`;
+
+export function openDb(file: string): DB {
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
+  db.exec(SCHEMA);
+  if (!one(db, "SELECT 1 FROM users")) seed(db);
+  return db;
+}
+
+const store = globalThis as unknown as { ongiDb?: DB };
+export function getDb(): DB {
+  if (!store.ongiDb) {
+    fs.mkdirSync(MEDIA_DIR, { recursive: true });
+    store.ongiDb = openDb(path.join(DATA_DIR, "demo.sqlite"));
+  }
+  return store.ongiDb;
+}
+
+export function resetDb(db: DB) {
+  db.exec("PRAGMA foreign_keys = OFF");
+  for (const t of TABLES) db.exec(`DELETE FROM ${t}`);
+  db.exec("PRAGMA foreign_keys = ON");
+  fs.rmSync(MEDIA_DIR, { recursive: true, force: true });
+  fs.mkdirSync(MEDIA_DIR, { recursive: true });
+  seed(db);
+}
+
+// 모두 지어낸 가상 회원과 이야기다. 실제 사람이나 실증 결과가 아니다.
+// 지난 기록은 기획안의 검산 예시(반복 교류율 2/5 = 40%)와 같게 만들었다.
+function seed(db: DB) {
+  const now = Date.now();
+  const cohort = "demo";
+  const user = (id: number, nick: string, interests: string[], relation: string, talk_time: string, gu: string, daysAgo = 35) =>
+    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, recommend: 1, consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
+  user(1, "영숙", ["시장 나들이", "노래", "요리"], "말벗", "오전", "부산진구");
+  user(2, "정호", ["시장 나들이", "사진", "산책"], "말벗", "오전", "부산진구");
+  user(3, "말순", ["화초", "요리", "산책"], "동네 친구", "오후", "부산진구");
+  user(4, "동수", ["바둑·장기", "노래", "옛날이야기"], "취미 친구", "저녁", "동래구");
+  user(5, "순자", ["옛날이야기", "화초", "노래"], "말벗", "오후", "영도구");
+  insert(db, "users", { id: 9, cohort, role: "admin", nick: "온기마실 운영자", created_at: now - 60 * DAY });
+
+  const prompt = (id: number, topic: string, text: string, today = 0) => insert(db, "prompts", { id, topic, text, today, created_at: now - 40 * DAY });
+  prompt(1, "고부 사이", "고부 사이가 서먹할 때, 어떻게 풀어 가세요?", 1);
+  prompt(2, "자녀 연락", "자녀에게 전화하고 싶은데 망설인 적이 있으세요?");
+  prompt(3, "혼자 먹는 밥", "혼자 밥 먹기 싫은 날에는 어떻게 하세요?");
+  prompt(4, "손주 돌보기", "손주를 봐 달라는 부탁이 힘에 부칠 때, 어떻게 말씀하세요?");
+  prompt(5, "부부 사이", "하루 종일 부부가 함께 있다 보면 부딪칠 때, 어떻게 하세요?");
+
+  const post = (id: number, user_id: number, prompt_id: number, text: string, at: number) => insert(db, "posts", { id, user_id, prompt_id, text, created_at: at });
+  const reply = (post_id: number, user_id: number, to_id: number, text: string, at: number, read = true) =>
+    insert(db, "replies", { post_id, user_id, to_id, text, created_at: at, read_at: read ? at : null });
+
+  // 한 달 전 첫 글들
+  post(1, 2, 2, "바쁠까 봐 못 걸 때가 많지요. 저는 시장에서 찍은 사진을 먼저 보냅니다. 그러면 전화가 와요.", now - 33 * DAY);
+  post(2, 3, 2, "일요일 저녁에 통화하기로 정했어요. 기다리는 요일이 생기니 마음이 편해요.", now - 33 * DAY);
+  post(3, 4, 3, "라디오를 크게 틀고 먹습니다. 노래 한 곡 나오면 밥 한 그릇이 금방이에요.", now - 32 * DAY);
+  post(4, 5, 3, "혼자 먹으면 자꾸 대충 때우게 돼요. 그래서 국은 꼭 하나 끓여요.", now - 32 * DAY);
+  post(5, 1, 3, "입맛 없는 날은 시장에 나가서 죽 한 그릇 먹고 와요.", now - 31 * DAY);
+  reply(1, 3, 2, "사진을 먼저 보내는 방법, 저도 해 봐야겠어요.", now - 33 * DAY + 3_600_000);
+  reply(1, 2, 3, "화분 사진 보내시면 자녀분이 좋아하겠습니다.", now - 33 * DAY + 7_200_000);
+  reply(4, 4, 5, "국 하나 있으면 든든하지요. 무슨 국을 자주 드세요?", now - 32 * DAY + 3_600_000);
+  reply(4, 5, 4, "시래깃국이요. 한 솥 끓이면 사흘은 먹어요.", now - 32 * DAY + 7_200_000);
+  reply(5, 9, 1, "운영자입니다. 시장에 가시면 누구와 함께 드시나요?", now - 31 * DAY + 3_600_000);
+
+  const friends = (id: number, a: number, b: number, at: number) => insert(db, "connections", { id, a, b, requester: a, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: at, updated_at: at });
+  friends(1, 2, 3, now - 32 * DAY);
+  friends(2, 4, 5, now - 31 * DAY);
+  const msg = (connection_id: number, user_id: number, to_id: number, text: string, at: number) => insert(db, "messages", { connection_id, user_id, to_id, text, created_at: at, read_at: at });
+  msg(1, 2, 3, "오늘은 산책 다녀오셨어요?", now - 30 * DAY);
+  msg(1, 3, 2, "네, 시민공원 한 바퀴 돌았어요.", now - 30 * DAY + 60_000);
+
+  // 오늘의 고민에 올라온 이야기
+  post(6, 3, 1, "김장하러 오라는 말을 못 하겠어요. 서운한 티가 났는지 며느리도 말이 줄었어요.", now - 20 * 3_600_000);
+  post(7, 2, 1, "아내와 며느리 사이에서 저는 말을 전하지 않기로 했습니다. 전할수록 커지더라고요.", now - 9 * 3_600_000);
+  post(8, 5, 1, "저는 반찬을 보내기 전에 꼭 물어봐요. 물어보니까 며느리가 먼저 전화하던데요.", now - 50 * 3_600_000);
+  reply(6, 4, 3, "우리 집도 그랬습니다. 올해는 각자 담그기로 하니 오히려 편해졌어요.", now - 15 * 3_600_000, false);
+
+  insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: "이번 달은 노래에 얽힌 이야기를 짧게 들려주세요. 듣기만 하셔도 좋아요.", closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
+  const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });
+  entry(1, 4, "운동장에서 다 같이", "가을 운동회 날, 목청껏 부르고 나면 달리기도 잘됐습니다. 그 힘으로 지금도 흥얼거려요.", "approved", now - 3 * DAY);
+  entry(2, 5, "설거지하며 한 곡", "설거지할 때 부르면 접시가 금방 닦여요. 오늘도 한 곡 하고 왔습니다.", "approved", now - 2 * DAY);
+  entry(3, 3, "화분에게 불러 주는 노래", "우리 집 화분들은 제 노래를 듣고 컸어요. 새순이 나면 한 번 더 불러 줍니다.", "pending", now - DAY);
+  insert(db, "claps", { entry_id: 1, user_id: 3 });
+  insert(db, "claps", { entry_id: 1, user_id: 5 });
+}
