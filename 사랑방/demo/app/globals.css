@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+@theme {
+  --font-sans: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --color-sea: #0c4a60;
+  --color-deep: #08303f;
+  --color-foam: #e3f1f4;
+  --color-camellia: #c3203a;
+  --color-stamen: #ffd257;
+  --color-ink: #14262d;
+  --color-soft: #48606a;
+  --color-line: #b9cdd4;
+}
+
+/* 1rem = 20px. 브라우저 글자 크기 설정을 따라 함께 커진다. */
+html { font-size: 125%; }
+body { background: var(--color-foam); color: var(--color-ink); line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+:focus-visible { outline: 4px solid var(--color-stamen); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-deep); }
+
+@layer components {
+  .btn { @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 py-2 text-center font-bold; min-height: max(56px, 2.8rem); }
+  .btn:disabled { opacity: .55; }
+  .main { @apply bg-camellia text-white; }
+  .line { @apply border-2 border-sea bg-white text-sea; }
+  .plain { @apply px-2 text-soft underline underline-offset-4; }
+  .field { @apply w-full rounded-xl border-2 border-line bg-white px-4 py-3; min-height: 56px; }
+  .chip { @apply inline-flex cursor-pointer items-center rounded-full border-2 border-line bg-white px-4 py-2 font-semibold; min-height: 52px; }
+  .chip:has(:checked), .chip[aria-pressed="true"] { @apply border-sea bg-sea text-white; }
+  .chip:has(:focus-visible) { outline: 4px solid var(--color-stamen); outline-offset: 2px; }
+  .page { @apply flex flex-col gap-6 px-5 py-6; }
+  .item { @apply flex flex-col gap-3 border-b border-line py-5; }
+  h1 { @apply text-[1.5rem] leading-tight font-extrabold; }
+  h2 { @apply text-[1.2rem] leading-snug font-extrabold; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+}
