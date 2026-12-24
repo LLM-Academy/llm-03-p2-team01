@@ -46,6 +46,18 @@ export default function Onboarding() {
   }, setStop);
   const speak = () => { setStop(""); setHeard(""); if (f.speech) speech.start(); else setAsking(true); };
   const go = (n: number) => { setStop(""); setHeard(""); setAsking(false); setStep(n); };
+  // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 '이전'처럼 한 단계씩 돌아가게 한다.
+  const later = useRef("");
+  const forward = (n: number) => { history.pushState({ step: n }, ""); go(n); };
+  const back = (n: number) => history.go(-n);
+  useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const s = (e.state as { step?: number } | null)?.step ?? 0;
+      setStop(later.current); later.current = ""; setHeard(""); setAsking(false); setStep(s);
+    };
+    addEventListener("popstate", pop);
+    return () => removeEventListener("popstate", pop);
+  }, []);
   const missing = () =>
     step === 0 && !f.nick.trim() ? "불러 드릴 별명을 적어 주세요."
     : step === 0 && !f.over65 ? "사랑방은 만 65세 이상 어르신을 위한 곳이에요. 맞으시면 위를 눌러 주세요."
@@ -55,14 +67,14 @@ export default function Onboarding() {
   const next = () => {
     const m = missing();
     if (m) return setStop(m);
-    if (step < STEPS.length - 1) return go(step + 1);
+    if (step < STEPS.length - 1) return forward(step + 1);
     act(async () => {
       try {
         await api("POST", "members", f);
         location.assign("/");
       } catch (e) {
         const text = message(e);
-        if (text.includes("별명")) setStep(0);
+        if (text.includes("별명")) { later.current = text; return back(step); }
         setStop(text);
       }
     });
@@ -110,7 +122,7 @@ export default function Onboarding() {
         {one("talkTime", "이야기하기 좋은 때", TIMES)}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-2">{pick("age", "나이대", AGES)}{pick("gu", "사는 구·군", GUS)}</div>
         <div className="mt-auto grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-2 pt-1">
-          <button type="button" className="btn line" onClick={() => go(0)}>이전</button>
+          <button type="button" className="btn line" onClick={() => back(1)}>이전</button>
           <button className="btn main" disabled={speech.on}>다음</button>
         </div>
       </form>
@@ -145,7 +157,7 @@ export default function Onboarding() {
         <Problem text={stop} />
         <div className="mt-auto flex flex-col gap-2">
           <button className="btn main w-full" disabled={busy}>{step === STEPS.length - 1 ? "사랑방 들어가기" : "다음"}</button>
-          {step ? <button type="button" className="btn plain self-start" onClick={() => go(step - 1)}>이전</button> : null}
+          {step ? <button type="button" className="btn plain self-start" onClick={() => back(1)}>이전</button> : null}
         </div>
       </form>
     </>

@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Problem, useAction, type Person, type Tie } from "./ui";
+import { api, Problem, useAction, useBackClose, type Person, type Tie } from "./ui";
 
 export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: () => void; onCancel: () => void }) {
   const { data } = useGreeting(who.id);
   const [text, setText] = useState("");
   const [known, setKnown] = useState("");
   const { busy, error, act } = useAction();
+  // 인사말 칸이 떠 있는 동안 뒤로 가기를 누르면 칸만 닫는다.
+  const dismiss = useBackClose(true, onCancel);
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-butter p-5">
       <h2>{who.nick} 님께 첫 인사</h2>
@@ -23,8 +25,8 @@ export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: 
         {[["new", "처음이에요"], ["known", "아는 분이에요"]].map(([v, l]) => <button key={v} className="chip" aria-pressed={known === v} onClick={() => setKnown(known === v ? "" : v)}>{l}</button>)}
       </fieldset>
       <Problem text={error} />
-      <button className="btn main" disabled={busy || !text.trim()} onClick={() => act(async () => { await api("POST", "connections", { userId: who.id, greeting: text, known }); onDone(); })}>친구 요청 보내기</button>
-      <button className="btn plain" onClick={onCancel}>그만두기</button>
+      <button className="btn main" disabled={busy || !text.trim()} onClick={() => act(async () => { await api("POST", "connections", { userId: who.id, greeting: text, known }); dismiss(); onDone(); })}>친구 요청 보내기</button>
+      <button className="btn plain" onClick={dismiss}>그만두기</button>
     </div>
   );
 }

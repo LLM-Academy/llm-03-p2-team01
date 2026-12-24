@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { WeatherBadge } from "./daily";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
@@ -17,6 +17,20 @@ const NAV = [
 ];
 const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
+
+// 안쪽 화면의 뒤로 가기. 사랑방 안에서 옮겨 온 경우 바로 전 화면으로, 링크로 바로 들어온 경우 그 화면이 속한 탭으로 간다.
+// 휴대폰에 설치하면 브라우저 뒤로 버튼이 없어서 화면 안에 둔다.
+const trail: string[] = [];
+const parent = (path: string) => path.startsWith("/chats/") ? "/friends" : path.startsWith("/posts/") ? "/lounge" : ["/care", "/meds"].includes(path) ? "/settings" : "/";
+function BackButton({ path }: { path: string }) {
+  const router = useRouter();
+  return (
+    <button type="button" onClick={() => (trail.length > 1 ? router.back() : router.push(parent(path)))} className="flex min-h-14 min-w-14 items-center gap-1 pr-2 text-[1.2rem] font-extrabold">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 5 8 13l8 8" /></svg>
+      뒤로
+    </button>
+  );
+}
 
 // 누구나 들어오는 시연용 배포에서만 보인다.
 export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
@@ -37,6 +51,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { data, error, reload } = useApi<Session>("session", 5000);
   const [problem, setProblem] = useState("");
   useEffect(() => { reload(); }, [path, reload]);
+  // 지나온 화면을 적어 둔다. 바로 전 화면으로 돌아오면 한 칸 지운다.
+  useEffect(() => { if (trail.at(-2) === path) trail.pop(); else if (trail.at(-1) !== path) trail.push(path); }, [path]);
   // 누를 때 짧은 진동. 지원하지 않는 기기에서는 아무 일도 없다.
   useEffect(() => {
     const buzz = (e: MouseEvent) => { if ((e.target as Element).closest("button, a, summary, input[type=checkbox]")) navigator.vibrate?.(15); };
@@ -53,7 +69,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {/* 서비스 이름 줄은 홈과 안쪽 화면에만 둔다. 다른 탭은 화면 제목이 바로 나온다. */}
       {joining || (me && ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(path)) ? null : (
         <header className="flex items-center justify-between bg-cream pr-2 pl-5 text-umber">
-          <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
+          <div className="flex items-center gap-3">
+            {me && path !== "/" ? <BackButton path={path} /> : null}
+            <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
+          </div>
           {me && path === "/" ? <WeatherBadge /> : null}
         </header>
       )}
@@ -65,7 +84,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Problem text={problem} />
             {users.length ? null : <p>로그인 기능을 준비하고 있어요. 지금은 로컬 데모에서만 볼 수 있습니다.</p>}
             {users.map((u) => <button key={u.id} className="btn line" onClick={() => enter(u.id)}>{u.nick}</button>)}
-            {users.length ? <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} /> : null}
+            {users.length ? <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves /> : null}
           </div>
         )}
       </main>

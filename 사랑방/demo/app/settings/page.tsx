@@ -28,7 +28,7 @@ export default function Settings() {
           {/* 잘못 누르지 않도록 접어 둔다. 내 정보를 모두 지울 길은 항상 남긴다. */}
           <details className="mt-10 text-[.95rem] text-soft">
             <summary className="flex min-h-11 cursor-pointer items-center">계정 관리</summary>
-            <Confirm label="사랑방 떠나기" ask="내 이야기, 목소리, 사진, 대화, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); location.assign("/"); }} />
+            <Confirm label="사랑방 떠나기" ask="내 이야기, 목소리, 사진, 대화, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); location.assign("/"); }} leaves />
           </details>
         </>
       )}
