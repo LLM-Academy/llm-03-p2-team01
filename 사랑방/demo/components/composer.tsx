@@ -11,11 +11,12 @@ const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 개인 대화와 노래잔치에는 쓰지 않는다(외부 전송 없음).
+// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방에서만 쓴다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
-export default function Composer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, record = true }: {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; record?: boolean;
+export default function Composer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true }: {
+  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean;
 }) {
   const max = MAX_MS[purpose];
   const [mode, setMode] = useState<"idle" | "asking" | "recording" | "sending">("idle");
@@ -32,17 +33,29 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
   const url = clip?.url;
   const { me, refresh } = useMe();
   const [asking, setAsking] = useState(false);
-  const speech = useDictation((said) => { setText((t) => `${t} ${said}`.trim().slice(0, 500)); }, setError);
+  const [neat, setNeat] = useState<{ raw: string; ai: string | null }>();
+  const [tidying, setTidying] = useState(false);
+  const arrange = async (said: string) => {
+    // AI가 정리한 글을 고치지 않았다면 처음 말씀에 이어 붙여 한꺼번에 다시 정리한다.
+    const raw = `${neat && text === neat.ai ? neat.raw : text} ${said}`.trim().slice(0, 1000);
+    setTidying(true);
+    const ai = await api<{ text: string | null }>("POST", "ai/tidy", { text: raw }).then((r) => r.text, () => null);
+    if (!alive.current) return;
+    setTidying(false);
+    setNeat({ raw, ai });
+    setText(ai ?? raw.slice(0, 500));
+  };
+  const speech = useDictation((said) => { if (tidy) arrange(said); else setText((t) => `${t} ${said}`.trim().slice(0, 500)); }, setError);
   const speak = () => {
     stopSound();
     setError("");
-    if (!me.speech) return setAsking(true);
+    if (!me.speech || (tidy && !me.tidy)) return setAsking(true);
     speech.start();
   };
   const agree = () => {
     setAsking(false);
     speech.start();
-    api("POST", "me/speech", { on: true }).then(refresh, () => {});
+    api("POST", "me/speech", { on: true, tidy }).then(refresh, () => {});
   };
 
   useEffect(() => {
@@ -126,6 +139,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
       uploaded.current = null;
       setClip(undefined);
       setText("");
+      setNeat(undefined);
       setWriting(false);
     } catch (e) {
       setError(message(e));
@@ -136,18 +150,20 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
   const ready = !!clip || !!text.trim();
   if (speech.on) {
     return (
-      <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
-        <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-camellia"><span className="pulse size-4 rounded-full bg-camellia" />듣고 있어요</p>
-        <p className="min-h-24 rounded-xl bg-white px-4 py-3">{[text, speech.live].filter(Boolean).join(" ") || <span className="text-soft">천천히 말씀하시면 글자로 적어 드려요.</span>}</p>
+      <div className="card">
+        <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />듣고 있어요</p>
+        <p className="min-h-24 rounded-xl bg-cream px-4 py-3">{[text, speech.live].filter(Boolean).join(" ") || <span className="text-soft">천천히 말씀하시면 글자로 적어 드려요.</span>}</p>
         <button className="btn main" onClick={speech.stop}>다 말했어요</button>
       </div>
     );
   }
+  if (tidying) return <div className="card"><p role="status" className="flex items-center justify-center gap-3 py-6 text-[1.2rem] font-extrabold text-bark"><span className="pulse size-4 rounded-full bg-bark" />말씀을 정리하고 있어요</p></div>;
   if (asking) {
     return (
-      <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+      <div className="card">
         <h2>말씀을 글로 바꿔 드릴까요?</h2>
         <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 사랑방에는 글만 남아요.</p>
+        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. 올리기 전에 꼭 보여 드려요.</p> : null}
         <button className="btn main" onClick={agree}>동의하고 말하기</button>
         <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
       </div>
@@ -156,11 +172,18 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
   if (dictate && (mode === "idle" || mode === "sending") && !clip) {
     const sending = mode === "sending";
     return (
-      <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+      <div className="card">
         {writing || text ? (
-          <label className="flex flex-col gap-2 font-bold">{writing ? "직접 쓰기" : "이렇게 적었어요"}
+          <label className="flex flex-col gap-2 font-bold">{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}
             <textarea className="field font-normal" rows={4} maxLength={500} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
           </label>
+        ) : null}
+        {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
+        {neat?.ai && !writing && text ? (
+          <>
+            {text === neat.ai ? <p className="text-soft">뜻이 달라진 곳은 없는지 읽어 보세요.</p> : null}
+            <button className="btn plain self-start" disabled={sending} onClick={() => setText(text === neat.ai ? neat.raw.slice(0, 500) : neat.ai!)}>{text === neat.ai ? "말한 그대로 보기" : "정리한 글로 보기"}</button>
+          </>
         ) : null}
         <Problem text={error} />
         {text.trim() ? (
@@ -170,7 +193,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
             <div className="flex flex-wrap gap-3">
               <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={speak}>이어서 말하기</button>
-              <button className="btn plain" disabled={sending} onClick={() => { setText(""); setWriting(false); }}>지우고 다시</button>
+              <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>
           </>
         ) : <button className="btn main" onClick={speak}><Mic />눌러서 말로 쓰기</button>}
@@ -180,10 +203,10 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
     );
   }
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+    <div className="card">
       {mode === "recording" ? (
         <>
-          <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-camellia"><span className="pulse size-4 rounded-full bg-camellia" />녹음하고 있어요</p>
+          <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />녹음하고 있어요</p>
           <p className="text-center text-[2rem] leading-none font-extrabold tabular-nums">{clock(ms)}<span className="text-[1rem] font-semibold text-soft"> / {clock(max)}</span></p>
           <button className="btn main" onClick={() => stop(true)}>다 말했어요</button>
           <button className="btn plain" onClick={() => stop(false)}>취소</button>

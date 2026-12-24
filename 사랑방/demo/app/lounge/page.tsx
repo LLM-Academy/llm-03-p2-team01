@@ -15,7 +15,7 @@ export default function Lounge() {
       {me.admin ? null : (
         <section className="flex flex-col gap-3">
           <p>요즘 어떤 고민이 있으세요? 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
-          <Composer dictate record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); }} />
+          <Composer dictate tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); }} />
         </section>
       )}
       <section>

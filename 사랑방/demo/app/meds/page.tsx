@@ -23,7 +23,7 @@ export default function MedsPage() {
       ) : (
         <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "meds", { slots, agree }); await reload(); }); }}>
           <fieldset className="flex flex-wrap gap-2"><legend className="mb-2 font-bold">약을 언제 드세요?</legend>{SLOTS.map((s) => <button type="button" key={s} className="chip" aria-pressed={slots.includes(s)} onClick={() => setSlots(slots.includes(s) ? slots.filter((x) => x !== s) : [...slots, s])}>{s}</button>)}</fieldset>
-          <label className="flex items-start gap-3"><input id="meds-agree" type="checkbox" className="mt-1 size-7 shrink-0 accent-sea" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>약을 드신 시각을 보관하는 데 동의해요. 나에게만 보이고 언제든 지울 수 있어요.</span></label>
+          <label className="flex items-start gap-3"><input id="meds-agree" type="checkbox" className="mt-1 size-7 shrink-0 accent-bark" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>약을 드신 시각을 보관하는 데 동의해요. 나에게만 보이고 언제든 지울 수 있어요.</span></label>
           <Problem text={problem} />
           <button className="btn main" disabled={busy}>시작하기</button>
         </form>

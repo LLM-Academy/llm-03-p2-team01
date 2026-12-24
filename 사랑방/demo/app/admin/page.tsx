@@ -5,15 +5,15 @@ import { SubTabs } from "@/components/shell";
 import { api, Loading, Name, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
-type Item = { id: number; title?: string; reason?: string; author: Person; text: string | null; voice: Voice };
+type Item = { photo?: number | null; id: number; title?: string; reason?: string; author: Person; text: string | null; voice: Voice };
 type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; unanswered: PostView[]; entries: Item[]; reports: Item[] };
 const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number; note: string }) => {
   const v = r.den ? Math.round((r.num / r.den) * 100) : null;
   return (
     <div className="flex flex-col gap-2 border-b border-line py-5">
       <h3 className="font-bold">{title}</h3>
-      <p className="text-[2.4rem] leading-none font-extrabold text-sea">{v === null ? "측정 전" : `${v}%`} <span className="text-[1rem] font-semibold text-soft">{r.den}명 중 {r.num}명</span></p>
-      <div className="relative h-4 rounded-full bg-foam" aria-hidden="true"><div className="h-full rounded-full bg-sea" style={{ width: `${v ?? 0}%` }} /><div className="absolute -inset-y-1 w-1 bg-camellia" style={{ left: `${goal}%` }} /></div>
+      <p className="text-[2.4rem] leading-none font-extrabold text-bark">{v === null ? "측정 전" : `${v}%`} <span className="text-[1rem] font-semibold text-soft">{r.den}명 중 {r.num}명</span></p>
+      <div className="relative h-4 rounded-full bg-butter" aria-hidden="true"><div className="h-full rounded-full bg-bark" style={{ width: `${v ?? 0}%` }} /><div className="absolute -inset-y-1 w-1 bg-coral" style={{ left: `${goal}%` }} /></div>
       <p className="text-[.95rem] text-soft">빨간 선은 잠정 목표 {goal}%. {note}</p>
     </div>
   );
@@ -29,7 +29,7 @@ export default function AdminPage() {
   return (
     <div className="page">
       <h1>운영 화면</h1>
-      <p className="rounded-xl bg-stamen px-4 py-3 font-bold">가상 회원 {data.metrics.members}명으로 계산한 값입니다. 실증 결과가 아닙니다.</p>
+      <p className="rounded-xl bg-honey px-4 py-3 font-bold">가상 회원 {data.metrics.members}명으로 계산한 값입니다. 실증 결과가 아닙니다.</p>
       <Problem text={problem} />
       <section>
         <h2>관계가 이어지고 있나요?</h2>
@@ -43,7 +43,8 @@ export default function AdminPage() {
           <label className="flex flex-col gap-2 font-bold">보완할 내용<input id={`note-${e.id}`} className="field font-normal" value={notes[e.id] ?? ""} onChange={(x) => setNotes({ ...notes, [e.id]: x.target.value })} /></label>
           <button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/entries/${e.id}`, { action: "revise", note: notes[e.id] })}>보완 요청하기</button>
         </div>))}</section>
-      <section><h2>신고 {data.reports.length}개</h2>{none(data.reports, "처리할 신고가 없어요.")}{data.reports.map((r) => <div key={r.id} className="item"><p className="font-bold text-camellia">{r.reason}</p><Name who={r.author} /><Said text={r.text} voice={r.voice} /><button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "hide" })}>내용 숨기기</button><button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "dismiss" })}>문제없음</button></div>)}</section>
+      <section><h2>신고 {data.reports.length}개</h2>{none(data.reports, "처리할 신고가 없어요.")}{data.reports.map((r) => <div key={r.id} className="item"><p className="font-bold text-coral">{r.reason}</p><Name who={r.author} />{/* eslint-disable-next-line @next/next/no-img-element */}
+{r.photo ? <img src={`/api/media/${r.photo}`} alt="신고된 사진" className="max-h-72 rounded-2xl object-contain" /> : null}<Said text={r.text} voice={r.voice} /><button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "hide" })}>내용 숨기기</button><button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "dismiss" })}>문제없음</button></div>)}</section>
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "admin/prompts", q); setQ({ topic: "", text: "" }); await reload(); }); }}>
         <h2>오늘의 고민 바꾸기</h2>
         <label className="flex flex-col gap-2 font-bold">주제<input id="topic" className="field font-normal" maxLength={10} placeholder="예: 은퇴 후 하루" value={q.topic} onChange={(e) => setQ({ ...q, topic: e.target.value })} /></label>

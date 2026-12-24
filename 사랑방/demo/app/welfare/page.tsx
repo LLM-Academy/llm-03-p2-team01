@@ -13,7 +13,7 @@ export default function WelfarePage() {
         {data.items.map((w) => (
           <article key={w.id} className="item">
             <h2>{w.title}</h2>
-            <p className="font-bold text-sea">{w.who}</p>
+            <p className="font-bold text-bark">{w.who}</p>
             <p>{w.body}</p>
             <div className="flex flex-wrap gap-3"><Listen text={`${w.title}. ${w.who}. ${w.body}`} /><a className="btn main" href={`tel:${w.tel}`}>{w.telName} {w.tel}</a></div>
             <a className="text-[.95rem] text-soft underline" href={w.url} target="_blank" rel="noreferrer">출처: {w.source}</a>

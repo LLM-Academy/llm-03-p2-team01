@@ -63,18 +63,18 @@ export function useAction() {
   return { busy, error, act };
 }
 
-export const Problem = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-xl bg-camellia/10 px-4 py-3 font-semibold text-camellia">{text}</p> : null);
+export const Problem = ({ text }: { text: string }) => (text ? <p role="alert" className="rounded-xl bg-coral/10 px-4 py-3 font-semibold text-coral">{text}</p> : null);
 export const Loading = ({ error, reload }: { error: string; reload: () => void }) =>
   error ? <div className="page"><Problem text={error} /><button className="btn line" onClick={reload}>다시 불러오기</button></div> : <p className="page text-soft" role="status">불러오고 있어요…</p>;
 
-const WALLS = ["#2f8f9d", "#e2725b", "#7a5ea8", "#d99a1c", "#4c7fc4", "#c25b84"];
-export function House({ who, size = 52 }: { who: Person; size?: number }) {
+const FACES = ["#60584c", "#a0522d", "#5b6275", "#7d6212", "#4d6b66", "#8f5562"];
+// 지붕 아래 별명 첫 글자를 넣은 동그란 표시.
+export function House({ who, size = 56 }: { who: Person; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-      <path d="M7 24 26 8l19 16v22H7z" fill={who.admin ? "#48606a" : WALLS[who.id % WALLS.length]} />
-      <path d="M3 25 26 5l23 20" fill="none" stroke="#08303f" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="15" y="23" width="22" height="19" rx="2" fill="#ffe9a8" />
-      <text x="26" y="38" textAnchor="middle" fontSize="15" fontWeight="800" fill="#08303f">{who.nick[0]}</text>
+      <circle cx="26" cy="26" r="26" fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
+      <path d="M12 21 26 10l14 11" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="26" y="40" textAnchor="middle" fontSize="18" fontWeight="800" fill="#fff">{who.nick[0]}</text>
     </svg>
   );
 }
@@ -137,7 +137,7 @@ export function Listen({ text, voice, src, label = "듣기", className = "line" 
         <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">{on ? <path d="M5 4h4v14H5zM13 4h4v14h-4z" /> : <path d="M6 3.5v15L18.5 11z" />}</svg>
         {on ? "멈추기" : label}
       </button>
-      {error ? <p role="alert" className="font-semibold text-camellia">{error}</p> : null}
+      {error ? <p role="alert" className="font-semibold text-coral">{error}</p> : null}
     </>
   );
 }
@@ -155,7 +155,7 @@ export function Confirm({ label, ask, yes, onYes }: { label: string; ask: string
   const { busy, error, act } = useAction();
   if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>{label}</button>;
   return (
-    <div className="flex w-full flex-col gap-3 rounded-2xl bg-foam p-4">
+    <div className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       <p className="font-bold">{ask}</p>
       <div className="flex flex-wrap gap-3">
         <button className="btn main" disabled={busy} onClick={() => act(async () => { await onYes(); setOpen(false); })}>{yes}</button>
@@ -172,7 +172,7 @@ export function Safety({ who, kind, target, onBlocked }: { who: Person; kind?: s
   const { busy, error, act } = useAction();
   if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>신고·차단</button>;
   return (
-    <div className="flex w-full flex-col gap-3 rounded-2xl bg-foam p-4">
+    <div className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       {kind && !done ? (
         <>
           <p className="font-bold">어떤 점이 불편하셨어요?</p>

@@ -18,14 +18,14 @@ export default function Post() {
   const target = to?.author ?? (mine ? undefined : data.author);
   return (
     <div className="page">
-      {data.question ? <p className="font-bold text-sea">{data.question}</p> : null}
+      {data.question ? <p className="font-bold text-bark">{data.question}</p> : null}
       <article className="flex flex-col gap-4">
         <Name who={data.author} at={data.at} />
         <Said text={data.text} voice={data.voice} />
         <Befriend who={data.author} tie={data.tie} onDone={reload} />
         {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push("/lounge"); }} /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push("/lounge")} />}
       </article>
-      <section className="border-t-2 border-sea pt-5">
+      <section className="border-t-2 border-bark pt-5">
         <h2>답장 {data.list.length}개</h2>
         {data.list.map((r) => (
           <article key={r.id} className="item">

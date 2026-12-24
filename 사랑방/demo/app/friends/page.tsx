@@ -23,7 +23,7 @@ export default function FriendsPage() {
     <div className="page">
       <h1>친구</h1>
       <button className="btn line justify-between! text-left!" aria-expanded={open} aria-controls="finder" onClick={() => setOpen(!open)}>
-        <span>친구 요청{data.requests.length ? <span className="text-camellia"> · 받은 요청 {data.requests.length}개</span> : null}</span>
+        <span>친구 요청{data.requests.length ? <span className="text-coral"> · 받은 요청 {data.requests.length}개</span> : null}</span>
         <span className="shrink-0 underline underline-offset-4">{open ? "접기" : "펼치기"}</span>
       </button>
       <div id="finder" hidden={!open}>
@@ -31,7 +31,7 @@ export default function FriendsPage() {
       <h2>받은 요청</h2>
       {data.requests.length ? null : <p className="text-soft">지금은 받은 요청이 없어요.</p>}
       {data.requests.map((r) => (
-        <article key={r.id} className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+        <article key={r.id} className="card">
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
           <p>“{r.greeting}”</p>
           <Listen text={r.greeting} />
@@ -55,8 +55,8 @@ export default function FriendsPage() {
             </div>
           ) : (
             <article key={p.id} className="item gap-2!">
-              <div className="flex items-center gap-3"><House who={p} size={56} /><div className="min-w-0"><p className="font-extrabold">{p.nick} 님</p><p className="leading-snug"><span className="text-soft">나와 같은 점 </span>{p.same.join(", ")}</p></div></div>
-              <div className="flex flex-wrap gap-2"><button className="btn line flex-1" onClick={() => setGreet(p.id)}>친구 요청하기</button><button className="btn plain" disabled={busy} aria-label={`${p.nick} 님 숨기기`} onClick={() => hide(p.id)}>숨기기</button></div>
+              <div className="flex items-center gap-4"><span className="relative shrink-0 rounded-full border-4 border-sun p-1"><House who={p} size={64} /><span className="absolute -right-2 -bottom-2 min-w-8 rounded-full border-2 border-white bg-coral px-1.5 text-center text-[.95rem] leading-snug font-bold text-white" aria-hidden="true">{p.same.length}</span></span><div className="min-w-0"><p className="font-extrabold">{p.nick} 님</p><p className="leading-snug"><span className="block text-soft">나와 같은 점 {p.same.length}개</span>{p.same.join(", ")}</p></div></div>
+              <div className="flex flex-wrap gap-2"><button className="btn main flex-1" onClick={() => setGreet(p.id)}>친구 요청하기</button><button className="btn plain" disabled={busy} aria-label={`${p.nick} 님 숨기기`} onClick={() => hide(p.id)}>숨기기</button></div>
             </article>
           )) : <p className="pt-2 text-soft">{data.on ? "오늘은 소개할 이웃이 더 없어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
         </section>

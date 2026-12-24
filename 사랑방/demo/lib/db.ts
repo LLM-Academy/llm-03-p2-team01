@@ -26,7 +26,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -82,6 +82,8 @@ export function openDb(file: string): DB {
     db.exec("ALTER TABLE users ADD COLUMN age TEXT; ALTER TABLE users ADD COLUMN show_age INTEGER NOT NULL DEFAULT 0");
     for (const [id, age] of Object.entries(DEMO_AGES)) run(db, "UPDATE users SET age=?, show_age=1 WHERE id=? AND cohort='demo' AND status='active'", age, Number(id));
   }
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "photo_id")) db.exec("ALTER TABLE users ADD COLUMN photo_id INTEGER");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_at INTEGER");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else addMemories(db);
   run(db, "UPDATE users SET nick='사랑방 운영자' WHERE role='admin' AND nick='온기마실 운영자'"); // 서비스 이름이 바뀌기 전 자료

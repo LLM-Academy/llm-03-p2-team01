@@ -1,38 +1,53 @@
 @import "tailwindcss";
-@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+/* 나눔스퀘어 (네이버, OFL 1.1). 기기에 깔린 글꼴과 섞이지 않게 파일을 직접 쓴다. */
+@font-face { font-family: "NanumSquare Web"; font-weight: 400; font-display: swap; src: url("../node_modules/@kfonts/nanum-square/NanumSquareR.woff2") format("woff2"); }
+@font-face { font-family: "NanumSquare Web"; font-weight: 700; font-display: swap; src: url("../node_modules/@kfonts/nanum-square/NanumSquareB.woff2") format("woff2"); }
+@font-face { font-family: "NanumSquare Web"; font-weight: 800; font-display: swap; src: url("../node_modules/@kfonts/nanum-square/NanumSquareEB.woff2") format("woff2"); }
 
 @theme {
-  --font-sans: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --color-sea: #0c4a60;
-  --color-deep: #08303f;
-  --color-foam: #e3f1f4;
-  --color-camellia: #c3203a;
-  --color-stamen: #ffd257;
-  --color-ink: #14262d;
-  --color-soft: #48606a;
-  --color-line: #b9cdd4;
+  --font-sans: "NanumSquare Web", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 색 참고: 사랑방/UI reference/color/컬러샘플3.png (#FFBC00 #FFCC00 #60584C #545045 #89734C).
+     노랑 위에는 흰 글자가 보이지 않아 진한 글자(ink)를 쓴다. coral은 알림과 경고에만 쓰며 샘플에 없는 색이다. */
+  --color-sun: #ffbc00;
+  --color-gold: #ffcc00;
+  --color-bark: #60584c;
+  --color-umber: #545045;
+  --color-wheat: #89734c;
+  --color-cream: #faf8f3;
+  --color-butter: #fff1c4;
+  --color-honey: #ffe48a;
+  --color-coral: #bf3f17;
+  --color-ink: #2a2620;
+  --color-soft: #60584c;
+  --color-line: #d9cfbc;
 }
 
 /* 1rem = 20px. 브라우저 글자 크기 설정을 따라 함께 커진다. */
 html { font-size: 125%; }
-body { background: var(--color-foam); color: var(--color-ink); line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
-:focus-visible { outline: 4px solid var(--color-stamen); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-deep); }
+body { background: var(--color-butter); color: var(--color-ink); line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+:focus-visible { outline: 4px solid var(--color-coral); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 
 @layer components {
   .btn { @apply inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-5 py-2 text-center font-bold; min-height: max(56px, 2.8rem); }
   .btn:disabled { opacity: .55; }
-  .main { @apply bg-camellia text-white; }
-  .line { @apply border-2 border-sea bg-white text-sea; }
+  .main { @apply bg-sun text-ink; }
+  .line { @apply border-2 border-wheat bg-white text-umber; }
   .plain { @apply px-2 text-soft underline underline-offset-4; }
-  .field { @apply w-full rounded-xl border-2 border-line bg-white px-4 py-3; min-height: 56px; }
+  .field { @apply w-full rounded-xl border-2 border-wheat bg-white px-4 py-3; min-height: 56px; }
   .chip { @apply inline-flex cursor-pointer items-center rounded-full border-2 border-line bg-white px-4 py-2 font-semibold; min-height: 52px; }
-  .chip:has(:checked), .chip[aria-pressed="true"] { @apply border-sea bg-sea text-white; }
-  .chip:has(:focus-visible) { outline: 4px solid var(--color-stamen); outline-offset: 2px; }
+  .chip:has(:checked), .chip[aria-pressed="true"] { @apply border-bark bg-bark text-white; }
+  .chip:has(:focus-visible) { outline: 4px solid var(--color-coral); outline-offset: 2px; }
   .page { @apply flex flex-col gap-6 px-5 py-6; }
-  .item { @apply flex flex-col gap-3 border-b border-line py-5; }
-  h1 { @apply text-[1.5rem] leading-tight font-extrabold; }
-  h2 { @apply text-[1.2rem] leading-snug font-extrabold; }
+  .card { @apply flex flex-col gap-4 rounded-3xl bg-white p-5; box-shadow: 0 2px 10px rgb(84 80 69 / .08); }
+  .item { @apply mt-3 flex flex-col gap-3 rounded-3xl bg-white p-5; box-shadow: 0 2px 10px rgb(84 80 69 / .08); }
+  /* 색이 있는 머리 부분 위로 둥글게 올라오는 판 */
+  .head { @apply flex flex-col gap-1 bg-gold px-5 pt-6 pb-12 text-ink; }
+  .sheet { @apply -mt-7 rounded-t-[1.75rem] bg-cream; }
+  h1 { @apply text-umber text-[1.5rem] leading-tight font-extrabold; }
+  h2 { @apply text-umber text-[1.2rem] leading-snug font-extrabold; }
 }
+@layer components { .bg-bark :is(h1, h2), .bg-umber :is(h1, h2), .bg-coral :is(h1, h2), .bg-gold :is(h1, h2), .head h1 { color: inherit; } }
 @media (prefers-reduced-motion: no-preference) {
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }

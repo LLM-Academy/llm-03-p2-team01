@@ -9,7 +9,7 @@ export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: 
   const [known, setKnown] = useState("");
   const { busy, error, act } = useAction();
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+    <div className="flex flex-col gap-4 rounded-3xl bg-butter p-5">
       <h2>{who.nick} 님께 첫 인사</h2>
       {data?.length ? (
         <div className="flex flex-col gap-3">
@@ -40,7 +40,7 @@ function useGreeting(userId: number) {
 export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   if (tie.state === "off") return null;
-  if (tie.state === "sent") return <p className="px-1 font-bold text-sea">{who.nick} 님께 친구 요청을 보냈어요.</p>;
+  if (tie.state === "sent") return <p className="px-1 font-bold text-bark">{who.nick} 님께 친구 요청을 보냈어요.</p>;
   if (tie.state === "received") return <Link className="btn line" href="/friends">친구 요청이 와 있어요</Link>;
   if (tie.state === "friend") return <Link className="btn line" href={`/chats/${tie.chat}`}>친구와 이야기하기</Link>;
   if (open) return <Greet who={who} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onDone(); }} />;

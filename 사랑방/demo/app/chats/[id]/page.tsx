@@ -16,7 +16,7 @@ export default function ChatPage() {
       <p className="text-soft">두 분만 볼 수 있는 대화예요. 돈이나 인증번호를 달라고 하면 신고해 주세요.</p>
       <ol className="flex flex-col gap-4">
         {data.messages.map((m) => (
-          <li key={m.id} className={`flex max-w-[88%] flex-col gap-3 rounded-3xl p-4 ${m.mine ? "self-end bg-sea text-white" : "self-start bg-foam"}`}><span className="sr-only">{m.mine ? "나" : data.user.nick}</span><Said text={m.text} voice={m.voice} /></li>
+          <li key={m.id} className={`flex max-w-[88%] flex-col gap-3 rounded-3xl p-4 ${m.mine ? "self-end bg-bark text-white" : "self-start bg-white"}`}><span className="sr-only">{m.mine ? "나" : data.user.nick}</span><Said text={m.text} voice={m.voice} /></li>
         ))}
       </ol>
       <Composer audience={`${data.user.nick} 님만 들을 수 있어요.`} action="보내기" onSend={async (p) => { await api("POST", `chats/${id}/messages`, p); await reload(); }} />

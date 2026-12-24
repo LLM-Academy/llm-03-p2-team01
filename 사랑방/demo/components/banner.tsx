@@ -5,9 +5,9 @@ const BANNER = { badge: "예시 배너", title: "올겨울, 이웃과 따뜻한 
 
 export default function Banner() {
   return (
-    <section aria-label="배너" className="bg-sea text-white">
+    <section aria-label="배너" className="bg-gold text-ink">
       <div className="flex flex-col items-start gap-2 px-5 pt-4 pb-4">
-        <p className="rounded-full bg-stamen px-3 py-0.5 text-[.95rem] font-bold text-deep">{BANNER.badge}</p>
+        <p className="rounded-full bg-white px-3 py-0.5 text-[.95rem] font-bold text-umber">{BANNER.badge}</p>
         <h1 className="text-[1.3rem]! text-balance">{BANNER.title}</h1>
         <p>{BANNER.note}</p>
       </div>

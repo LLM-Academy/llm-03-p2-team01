@@ -15,7 +15,7 @@ export default function TodayTalk() {
   const posts = data.posts.filter((p) => p.prompt === prompt.topic);
   return (
     <div className="page">
-      <p className="font-bold text-sea">{prompt.today ? "오늘의 고민" : "지난 고민"} · {prompt.topic}</p>
+      <p className="font-bold text-bark">{prompt.today ? "오늘의 고민" : "지난 고민"} · {prompt.topic}</p>
       <section className="flex flex-col items-start gap-3">
         <h1>{prompt.text}</h1>
         <Listen text={prompt.text} label="고민 듣기" />

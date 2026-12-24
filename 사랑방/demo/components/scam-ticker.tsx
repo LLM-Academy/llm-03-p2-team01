@@ -13,7 +13,7 @@ export default function ScamTicker() {
     return () => clearInterval(t);
   }, [on]);
   return (
-    <section aria-label="사기 조심" className="flex flex-wrap items-center bg-stamen text-deep">
+    <section aria-label="사기 조심" className="flex flex-wrap items-center bg-butter text-umber">
       {/* 모든 문장을 같은 자리에 겹쳐 두어, 내용이 바뀌어도 높이가 그대로다. */}
       <Link href="/scam" className="grid min-w-0 flex-1 basis-[9rem] py-3 pl-5">
         {SCAMS.map((s, n) => (

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { ApiError, festivalOn, getUser, handle, join, readableMedia, session } from "../lib/api.ts";
+import { ApiError, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, tidyInput } from "../lib/api.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
 import { readWeather } from "../lib/weather.ts";
 import { DAY, insert, openDb, run, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
+import { usable } from "../lib/tidy.ts";
 
 let db: DB;
 let n = 0;
@@ -343,4 +345,96 @@ test("숨긴 이웃은 다시 소개하지 않는다", () => {
 test("떠나면 나이대도 지운다", () => {
   call(2, "DELETE me");
   assert.equal(db.prepare("SELECT age FROM users WHERE id=2").get()!.age, null);
+});
+
+test("새 이웃 만나기는 친구 탭과 같은 세 명이고 공개한 것만 담는다", () => {
+  const { picks } = call(1, "GET meet");
+  assert.deepEqual(picks.map((p: { id: number }) => p.id), call(1, "GET friends").picks.map((p: { id: number }) => p.id));
+  assert.deepEqual([picks[0].nick, picks[0].interests, picks[0].age, picks[0].gu, picks[0].photo], ["정호", ["시장 나들이", "사진", "산책"], "70~74세", "부산진구", null]);
+  run(db, "UPDATE users SET show_age=0, show_gu=0 WHERE id=2");
+  const p = call(1, "GET meet").picks.find((x: { id: number }) => x.id === 2);
+  assert.deepEqual([p.age, p.gu], [null, null]);
+  run(db, "UPDATE users SET recommend=0 WHERE id=1");
+  assert.deepEqual(call(1, "GET meet"), { on: false, picks: [] });
+  status(403, () => call(9, "GET meet"));
+});
+
+test("사진은 이웃 소개를 켠 사람끼리만 보이고 차단하면 막힌다", () => {
+  const u = (id: number) => getUser(db, id)!;
+  const { id } = setPhoto(db, u(2), "none");
+  assert.equal(call(1, "GET meet").picks.find((p: { id: number }) => p.id === 2).photo, id);
+  assert.equal(readableMedia(db, u(1), id).id, id);
+  status(403, () => readableMedia(db, u(9), id));
+  status(422, () => call(2, "POST posts", { mediaId: id })); // 사진을 글에 붙일 수 없다
+  for (const who of [1, 2]) {
+    run(db, "UPDATE users SET recommend=0 WHERE id=?", who);
+    status(403, () => readableMedia(db, u(1), id));
+    run(db, "UPDATE users SET recommend=1 WHERE id=?", who);
+  }
+  call(2, "POST blocks", { userId: 1 });
+  status(403, () => readableMedia(db, u(1), id));
+  status(403, () => setPhoto(db, u(9), "none"));
+});
+
+test("사진을 바꾸거나 지우거나 떠나면 이전 사진이 남지 않는다", () => {
+  const left = () => db.prepare("SELECT id FROM media WHERE purpose='photo'").all().map((m) => m.id);
+  setPhoto(db, getUser(db, 2)!, "none");
+  const { id } = setPhoto(db, getUser(db, 2)!, "none");
+  assert.deepEqual(left(), [id]);
+  call(2, "DELETE me/photo");
+  assert.deepEqual([left(), getUser(db, 2)!.photo_id], [[], null]);
+  setPhoto(db, getUser(db, 2)!, "none");
+  call(2, "DELETE me");
+  assert.deepEqual(left(), []);
+});
+
+test("신고된 사진은 운영자만 확인하고, 숨기면 지워진다", () => {
+  const { id } = setPhoto(db, getUser(db, 2)!, "none");
+  call(1, "POST reports", { kind: "photo", target: id, reason: "그 밖의 이유" });
+  const r = call(9, "GET admin").reports[0];
+  assert.deepEqual([r.photo, r.author.nick], [id, "정호"]);
+  assert.equal(readableMedia(db, getUser(db, 9)!, id).id, id);
+  call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
+  assert.equal(getUser(db, 2)!.photo_id, null);
+  status(404, () => readableMedia(db, getUser(db, 1)!, id));
+  run(db, "UPDATE users SET recommend=0 WHERE id=1");
+  const again = setPhoto(db, getUser(db, 2)!, "none").id;
+  status(404, () => call(1, "POST reports", { kind: "photo", target: again, reason: "그 밖의 이유" })); // 볼 수 없는 사진
+});
+
+test("AI 정리는 따로 동의한 회원만, 하루 서른 번까지 쓴다", () => {
+  const ask = (text = "어 그 잠이 안 와요") => tidyInput(db, getUser(db, 1), { text });
+  status(401, () => tidyInput(db, undefined, { text: "잠" }));
+  call(1, "POST me/speech", { on: true });
+  status(403, () => ask()); // 말로 쓰기만 동의한 상태
+  call(1, "POST me/speech", { on: true, tidy: true });
+  status(422, () => ask(" "));
+  for (let k = 0; k < 30; k++) assert.equal(ask(), "어 그 잠이 안 와요");
+  status(429, () => ask());
+  call(1, "POST me/speech", { on: false });
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy], [false, false]);
+});
+
+test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {
+  assert.equal(usable("어 요즘 잠이 잠이 안 와요", " 요즘 잠이 안 와요. "), "요즘 잠이 안 와요.");
+  for (const bad of ["", null, 3, "가".repeat(80)]) assert.equal(usable("요즘 잠이 안 와요", bad), null);
+});
+
+test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
+  const none = { interests: [], relation: "", talkTime: "", age: "", gu: "" };
+  const said = (t: string, now = {}) => choose(t, { ...none, ...now });
+  assert.deepEqual(said("나는 산책하고 노래 좋아하고, 오전이 좋아요. 일흔두 살이고 부산진구 살아요. 말동무 찾아요").next, { interests: ["산책", "노래"], relation: "말벗", talkTime: "오전", age: "70~74세", gu: "부산진구" });
+  assert.deepEqual(said("꽃 키우고 장 보는 거 좋아해요 동네 친구 저녁에").next, { ...none, interests: ["화초", "시장 나들이"], relation: "동네 친구", talkTime: "저녁" });
+  // 겹치는 이름과 다른 뜻
+  for (const [t, gu] of [["강서구요", "강서구"], ["저는 서구 살아요", "서구"], ["동래 살아요", "동래구"], ["동구 살아요", "동구"], ["기장에 살아요", "기장군"], ["해운대 살지", "해운대구"], ["수영 좋아해요", ""], ["부산진 쪽이에요", "부산진구"]]) assert.equal(said(t).next.gu, gu, t);
+  assert.deepEqual(said("부산진구 살고 장기 둬요").next.interests, ["바둑·장기"]);
+  for (const [t, age] of [["78살", "75~79세"], ["67세예요", "65~69세"], ["여든 살", "80세 이상"], ["칠십오 세", "75~79세"], ["예순아홉 살", "65~69세"], ["칠십대", ""], ["50살", ""], ["3세", ""]]) assert.equal(said(t).next.age, age, t);
+  // 빼기, 세 개 넘김, 못 알아들음
+  const now = { interests: ["노래", "요리"], talkTime: "오전" };
+  assert.deepEqual(said("노래는 빼 주세요 사진 좋아요", now).next.interests, ["요리", "사진"]);
+  assert.deepEqual(said("오전 말고 오후요", now).next.talkTime, "오후");
+  const many = said("산책 노래 요리 사진");
+  assert.deepEqual([many.next.interests, many.full], [["산책", "노래", "요리"], true]);
+  const miss = said("글쎄 잘 모르겠네", now);
+  assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });

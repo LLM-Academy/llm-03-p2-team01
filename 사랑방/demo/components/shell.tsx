@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { WeatherBadge } from "./daily";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; speech: boolean };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean };
 type Session = { me: Me | null; unread: { news: number; requests: number }; users: { id: number; nick: string }[] };
 const Ctx = createContext<{ me: Me; users: Session["users"]; refresh: () => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -24,8 +24,8 @@ export function SubTabs() {
   const path = usePathname();
   const tabs = [me.admin ? { href: "/admin", label: "운영 화면" } : { href: "/settings", label: "내 설정" }, { href: "/demo", label: "시연용" }];
   return (
-    <nav aria-label="설정 메뉴" className="grid grid-cols-2 rounded-2xl bg-foam p-1">
-      {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined} className={`flex min-h-14 items-center justify-center rounded-xl px-2 text-center font-bold ${path === t.href ? "bg-sea text-white" : "text-sea"}`}>{t.label}</Link>)}
+    <nav aria-label="설정 메뉴" className="grid grid-cols-2 rounded-2xl bg-butter p-1">
+      {tabs.map((t) => <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined} className={`flex min-h-14 items-center justify-center rounded-xl px-2 text-center font-bold ${path === t.href ? "bg-bark text-white" : "text-bark"}`}>{t.label}</Link>)}
     </nav>
   );
 }
@@ -35,16 +35,22 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { data, error, reload } = useApi<Session>("session", 5000);
   const [problem, setProblem] = useState("");
   useEffect(() => { reload(); }, [path, reload]);
+  // 누를 때 짧은 진동. 지원하지 않는 기기에서는 아무 일도 없다.
+  useEffect(() => {
+    const buzz = (e: MouseEvent) => { if ((e.target as Element).closest("button, a, summary, input[type=checkbox]")) navigator.vibrate?.(15); };
+    document.addEventListener("click", buzz);
+    return () => document.removeEventListener("click", buzz);
+  }, []);
   const enter = (id: number) => enterAs(id).catch((e) => setProblem(message(e)));
   if (!data) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-white shadow-xl">
+    <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
       {/* 서비스 이름 줄은 홈과 안쪽 화면에만 둔다. 다른 탭은 화면 제목이 바로 나온다. */}
-      {me && ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(path) ? null : (
-        <header className="flex items-center justify-between bg-white pr-2 pl-5 text-sea">
+      {joining || (me && ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(path)) ? null : (
+        <header className="flex items-center justify-between bg-cream pr-2 pl-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
           {me && path === "/" ? <WeatherBadge /> : null}
         </header>
@@ -62,15 +68,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         )}
       </main>
       {me && !joining ? (
-        <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-5 border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-5 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
-            const on = n.href === "/" ? ["/", "/today", "/memory", "/welfare", "/scam"].includes(path) : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/meet", "/today", "/memory", "/welfare", "/scam"].includes(path) : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/inbox" ? data.unread.news : n.href === "/friends" ? data.unread.requests : 0;
             return (
-              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-foam text-sea" : "text-soft"}`}>
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-camellia px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 소식"}</span></span> : null}
+                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 소식"}</span></span> : null}
               </Link>
             );
           })}
