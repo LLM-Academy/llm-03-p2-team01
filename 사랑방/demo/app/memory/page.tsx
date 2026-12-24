@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
+import Gate from "@/components/gate";
 import { Befriend } from "@/components/greet";
 import MemoryPicture from "@/components/memory-picture";
 import { OpenNote, useBack, useDraft, useMe } from "@/components/shell";
@@ -24,6 +25,7 @@ function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => 
   const sent = useRef<number | null>(null);
   useDraft(!!pic);
   const url = pic?.url;
+  const { me } = useMe();
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   const choose = (f: File) => act(async () => { const blob = await shrink(f); sent.current = null; setPic({ blob, url: URL.createObjectURL(blob) }); });
   const upload = async () => {
@@ -34,6 +36,7 @@ function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => 
     if (!res?.ok) throw new Error(out?.error ?? "사진을 올리지 못했어요. 다시 눌러 주세요.");
     return (sent.current = out.id as number);
   };
+  if (!me.verified) return <Gate />;
   return (
     <section aria-label="올리기" className="flex flex-col gap-4">
       <div className="card">

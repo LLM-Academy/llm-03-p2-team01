@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
-import { ApiError, getUser, handle, join, session, talkInput, tidyInput } from "@/lib/api";
+import { ApiError, getUser, handle, join, session, sortInput, talkInput, tidyInput } from "@/lib/api";
 import { chat } from "@/lib/buddy";
 import { hurry, runComments } from "@/lib/comment";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
+import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
 import { COOKIE, currentUser, DEMO, guard, OPEN } from "@/lib/http";
 
@@ -43,6 +44,11 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       if (!id) throw new ApiError(404, "없는 회원이에요.");
       await enter(id);
       return Response.json({ id });
+    }
+    if (key === "POST ai/sort") {
+      if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
+      const { kind, said, known } = sortInput(db, body);
+      return Response.json({ items: await sort(kind, said, known) });
     }
     if (key === "POST ai/buddy") return Response.json(await chat(talkInput(db, await currentUser(), body)));
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.chat === true) });

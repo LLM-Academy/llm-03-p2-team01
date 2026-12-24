@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import Gate from "@/components/gate";
 import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
 import { api, House, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
@@ -48,7 +49,7 @@ export default function FriendsPage() {
         <article key={r.id} className="card">
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
           <p>“{r.greeting}”</p>
-          <button className="btn main" disabled={busy} onClick={() => answer(r.id, "accept")}>친구 할래요</button>
+          <button className="btn main" disabled={busy} onClick={() => (me.verified ? answer(r.id, "accept") : router.push("/verify?back=/friends"))}>친구 할래요</button>
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, "reject")}>다음에요</button>
         </article>
       ))}
@@ -58,9 +59,9 @@ export default function FriendsPage() {
       <Problem text={problem} />
       {me.admin ? null : (
         <>
-          <Fold id="picks" title="추천 친구" note={data.picks.length ? `오늘 ${data.picks.length}명` : data.on ? "오늘은 없어요" : "꺼져 있어요"} d={PEOPLE} open={picking} onClick={() => setPicking(!picking)} />
+          <Fold id="picks" title="추천 친구" note={data.picks.length ? `오늘 ${data.picks.length}명` : !me.verified ? "본인 확인이 필요해요" : data.on ? "오늘은 없어요" : "꺼져 있어요"} d={PEOPLE} open={picking} onClick={() => setPicking(!picking)} />
           <section id="picks" aria-label="추천 친구" hidden={!picking}>
-          {data.picks.length ? data.picks.map((p) => greet === p.id ? (
+          {!me.verified ? <Gate /> : data.picks.length ? data.picks.map((p) => greet === p.id ? (
             <div key={p.id} className="flex flex-col gap-2 py-3">
               <Greet who={p} onCancel={() => setGreet(0)} onDone={() => { setGreet(0); reload(); }} />
               <Safety who={p} onBlocked={() => { setGreet(0); reload(); }} />

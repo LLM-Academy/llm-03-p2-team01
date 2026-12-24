@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi, useBackClose } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
 type Session = { me: Me | null; unread: { news: number; chats: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
 const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -41,7 +41,7 @@ const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: 
 
 // 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글과 대화는 바로 앞에 보던 화면으로 간다.
 const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/lounge": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
-const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/chats/") ? (before ?? "/chats") : undefined);
+const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/chats/") ? (before ?? "/chats") : path === "/verify" ? (before ?? "/") : undefined);
 
 // 누구나 들어오는 시연용 배포에서만 보인다.
 export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
@@ -128,7 +128,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {me && !joining ? (
         <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/chats" ? data.unread.chats : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>

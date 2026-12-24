@@ -20,15 +20,15 @@ export default function ProfileForm({ me, action, onSave }: { me: Me; action: st
       <label className="flex flex-col gap-2 font-bold">불러 드릴 별명<input id="nick" className="field font-normal" maxLength={10} value={f.nick} onChange={(e) => set({ nick: e.target.value })} /></label>
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-2 font-bold">좋아하는 것 <span className="font-normal text-soft">(세 개까지)</span></legend>
-        {INTERESTS.map((t) => { const on = f.interests.includes(t); return <button type="button" key={t} className="chip disabled:opacity-50" aria-pressed={on} disabled={!on && f.interests.length >= 3} onClick={() => set({ interests: on ? f.interests.filter((x) => x !== t) : [...f.interests, t] })}>{t}</button>; })}
+        {[...new Set([...INTERESTS, ...(me.interests ?? [])])].map((t) => { const on = f.interests.includes(t); return <button type="button" key={t} className="chip disabled:opacity-50" aria-pressed={on} disabled={!on && f.interests.length >= 3} onClick={() => set({ interests: on ? f.interests.filter((x) => x !== t) : [...f.interests, t] })}>{t}</button>; })}
       </fieldset>
       {one("relation", "어떤 이웃을 만나고 싶으세요?", RELATIONS)}
       {one("talkTime", "언제 이야기하기 좋으세요?", TIMES)}
-      <label className="flex flex-col gap-2 font-bold">사는 구·군 <select id="gu" className="field font-normal" value={f.gu} onChange={(e) => set({ gu: e.target.value })}><option value="">알리지 않을래요</option>{GUS.map((g) => <option key={g}>{g}</option>)}</select></label>
+      <label className="flex flex-col gap-2 font-bold">사는 시·군·구 <select id="gu" className="field font-normal" value={f.gu} onChange={(e) => set({ gu: e.target.value })}><option value="">알리지 않을래요</option>{[...new Set([...GUS, ...(me.gu ? [me.gu] : [])])].map((g) => <option key={g}>{g}</option>)}</select></label>
       <label className="flex flex-col gap-2 font-bold">나이대 <select id="age" className="field font-normal" value={f.age} onChange={(e) => set({ age: e.target.value })}><option value="">알리지 않을래요</option>{AGES.map((a) => <option key={a}>{a}</option>)}</select></label>
       <div>
         {f.age ? check("showAge", "나이대를 이웃 소개에 써도 돼요.") : null}
-        {f.gu ? check("showGu", "사는 구·군을 이웃 소개에 써도 돼요.") : null}
+        {f.gu ? check("showGu", "사는 시·군·구를 이웃 소개에 써도 돼요.") : null}
         {check("recommend", "비슷한 이웃을 서로 소개받을래요. 내 별명과 관심사, 올린 사진이 이웃에게 보여요.")}
       </div>
       <Problem text={error} />

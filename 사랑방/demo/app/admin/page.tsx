@@ -6,7 +6,7 @@ import { api, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type P
 
 type Rate = { num: number; den: number; unknown?: number };
 type Item = { photo?: number | null; id: number; title?: string; reason?: string; author: Person; text: string | null; voice: Voice };
-type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; unanswered: PostView[]; entries: Item[]; reports: Item[] };
+type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; ids: Item[]; unanswered: PostView[]; entries: Item[]; reports: Item[] };
 const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number; note: string }) => {
   const v = r.den ? Math.round((r.num / r.den) * 100) : null;
   return (
@@ -31,6 +31,14 @@ export default function AdminPage() {
       <h1>운영 화면</h1>
       <p className="rounded-xl bg-honey px-4 py-3 font-bold">가상 회원 {data.metrics.members}명으로 계산한 값입니다. 실증 결과가 아닙니다.</p>
       <Problem text={problem} />
+      <section><h2>본인 확인 {data.ids.length}개</h2>{none(data.ids, "확인할 신분증이 없어요.")}{data.ids.map((u) => (
+        <div key={u.id} className="item"><Name who={u.author} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/media/${u.photo}`} alt="뒷자리를 가린 신분증" className="w-full rounded-2xl object-contain" />
+          <p>생년월일이 만 65세 이상인지 봐 주세요. 뒷자리가 보이면 다시 찍어 달라고 해 주세요. 그 사진은 바로 지워져요.</p>
+          <button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/ids/${u.id}`, { action: "approve" })}>확인했어요</button>
+          <button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/ids/${u.id}`, { action: "retry" })}>다시 찍어 달라고 하기</button>
+        </div>))}</section>
       <section>
         <h2>관계가 이어지고 있나요?</h2>
         <Gauge title="4주 반복 교류율" r={data.metrics.repeat} goal={30} note={`새 이웃과 서로 다른 2일 이상 대화를 주고받은 회원입니다. 가입한 지 28일이 지난 회원만 셉니다. 지인 여부를 모르는 ${data.metrics.repeat.unknown}명은 뺐습니다.`} />

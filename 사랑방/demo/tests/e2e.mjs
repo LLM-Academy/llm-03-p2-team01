@@ -13,13 +13,20 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-"));
 const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-const ai = { asked: [], broken: false, talks: [], asleep: false, chats: [] };
+const ai = { asked: [], broken: false, talks: [], asleep: false, chats: [], sorts: [] };
 const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
     const asked = JSON.parse(body);
     // 말동무는 Gemini
     if (req.url.endsWith(":generateContent")) {
+      // 가입 때 말씀 나누기
+      const rule = asked.systemInstruction.parts[0].text;
+      if (/분류 이름으로 바꾼다|가장 가까운 하나로 나눈다/.test(rule)) {
+        ai.sorts.push(asked);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ items: rule.includes("분류 이름") ? ["등산", "노래", "<b>"] : ["말벗"] }) }] }, finishReason: "STOP" }] }));
+      }
       ai.talks.push(asked);
       res.writeHead(ai.asleep ? 503 : 200, { "Content-Type": "application/json" });
       const said = asked.contents.at(-1).parts[0].text;
@@ -41,7 +48,7 @@ const fake = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, ANTHROPIC_API_KEY: "test", ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, ANTHROPIC_API_KEY: "test", ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
 let out = "";
 server.stdout.on("data", (d) => (out += d));
 server.stderr.on("data", (d) => (out += d));
@@ -124,19 +131,23 @@ try {
   assert.equal(await a.getByRole("heading", { name: "이웃들의 생각" }).isVisible(), false);
   assert.equal(await btn(a, "말로 쓰기").count(), 0);
   assert.equal(await a.getByRole("navigation", { name: "주요 메뉴" }).locator("[aria-current=page]").textContent(), "오늘");
-  await btn(a, "내 생각 말하기").click();
+  // 듣기 버튼은 없고, 목소리만 올린 글에만 남는다
+  await btn(a, "이웃들의 생각").click();
+  assert.equal(await a.locator("main").getByRole("button", { name: /듣기|들어/ }).count(), 0);
+  await shot(a, "lounge-open");
+  await a.goto("/memory");
+  await btn(a, "옛날 사진").click();
+  await btn(a, "내 추억 말하기").click();
   await btn(a, "목소리 그대로 올리기").click();
   await btn(a, "다 말했어요").waitFor();
   await a.waitForTimeout(1500);
   await btn(a, "다 말했어요").click();
   await btn(a, "내 목소리 듣기").waitFor();
-  await btn(a, "내 생각 올리기").dblclick();
-  await a.getByRole("link", { name: /내 이야기 보기/ }).first().waitFor();
-  await shot(a, "lounge-open");
+  await btn(a, "내 추억 올리기").dblclick();
+  await btn(a, "내 추억 말하기").waitFor();
   await a.reload();
-  await btn(a, "이웃들의 생각").click();
-  await a.getByRole("link", { name: /내 이야기 보기/ }).first().waitFor();
-  const posts = (await (await a.request.get("/api/today")).json()).posts.filter((p) => p.author.id === 1 && p.prompt === "고부 사이");
+  await a.locator("h1").waitFor();
+  const posts = (await (await a.request.get("/api/memory")).json()).posts.filter((p) => p.author.id === 1);
   assert.equal(posts.length, 1);
   const { id: postId, voice } = posts[0];
   const seconds = await b.goto("/").then(() => b.evaluate(async (u) => (await new AudioContext().decodeAudioData(await (await fetch(u)).arrayBuffer())).duration, `/api/media/${voice.id}`));
@@ -243,7 +254,20 @@ try {
     await btn(a, "박수 보내기").click();
     await btn(a, "박수 보냈어요").waitFor();
     await shot(a, "festival");
-    ok("노래잔치 박수");
+    // 맨 위에서 바로 노래를 부르고, 글자를 치는 칸은 없다
+    assert.equal(await a.locator("main").getByRole("textbox").count(), 0);
+    const sing = await btn(a, "노래 부르기").boundingBox();
+    assert.ok(sing.y < (await a.getByRole("heading", { name: "이웃의 무대" }).boundingBox()).y);
+    await btn(a, "노래 부르기").click();
+    await btn(a, "다 불렀어요").waitFor();
+    await a.waitForTimeout(1200);
+    await btn(a, "다 불렀어요").click();
+    await btn(a, "내 노래 듣기").waitFor();
+    await shot(a, "festival-sung");
+    await btn(a, "동의하고 잔치에 내기").click();
+    await a.getByText("박금자 님의 노래").waitFor();
+    await a.getByText("운영자가 확인하고 있어요").waitFor();
+    ok("노래잔치 박수, 노래 불러 내기");
     await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
     await a.getByRole("link", { name: "자녀 안부 알림" }).click();
     await a.locator("#care-name").fill("큰딸");
@@ -277,53 +301,165 @@ try {
     await op.getByText("40%").first().waitFor();
     await shot(op, "admin");
     await btn(op, "승인하기").click();
-    await op.getByText("검토할 작품이 없어요.").waitFor();
+    await op.getByText("화분에게 불러 주는 노래").waitFor({ state: "detached" });
     ok("운영 화면 반복 교류율 40%, 작품 승인");
   };
   const joinFlow = async () => {
     const n = await open(0);
-    await listen(n, ["산책하고 노래 좋아하고 오전이 좋아요", "일흔두 살"]);
+    // 질문을 읽으면 곧 끝난 것으로 하고, 말은 window.say에 넣을 때 들린다
+    await n.addInitScript(() => {
+      window.read = []; window.say = [];
+      speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 60); };
+      window.SpeechRecognition = window.webkitSpeechRecognition = class {
+        start() { this.t = setInterval(() => { const t = window.say.shift(); if (t) { clearInterval(this.t); this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); } }, 30); }
+        stop() { clearInterval(this.t); this.onend(); }
+        abort() { clearInterval(this.t); }
+      };
+    });
     await n.goto("/onboarding");
-    await n.locator("#nick").fill("박금자");
-    await btn(n, "다음").click();
-    await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
-    await n.locator("#over65").click();
+    const tell = (said) => n.evaluate((t) => window.say.push(t), said);
+    const reply = async (said) => { await tell(said); await n.getByText(said, { exact: true }).waitFor(); await btn(n, "다 말했어요").click(); };
+    const asks = (k) => n.getByText(`질문 ${k} / 5`).waitFor();
+    const spoken = () => n.evaluate(() => window.read);
+    await btn(n, "시작하기", true).waitFor();
+    assert.equal(await n.getByText("동의").count(), 0); // 가입할 때는 동의를 묻지 않는다
     await shot(n, "onboarding");
-    await btn(n, "다음").click();
-    // 선택지가 스크롤 없이 한 화면에 모두 보인다
-    const fits = async () => assert.ok((await n.evaluate(() => document.documentElement.scrollHeight)) <= 844, "가입 선택지가 한 화면에 들어와야 한다");
-    await fits();
-    await shot(n, "onboarding-2");
-    await btn(n, "말로 고르기").click();
-    await n.getByText("브라우저 회사의 서버로").waitFor();
-    await btn(n, "동의하고 말하기").click();
-    await n.getByText("산책하고 노래 좋아하고").waitFor();
-    await n.getByText("일흔두 살").waitFor();
+    assert.deepEqual(await spoken(), []); // 누르기 전에는 읽지도 듣지도 않는다
+    await btn(n, "시작하기", true).click();
+    // 한 번 누르면 묻고, 듣고, 3초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
+    await tell("박금자라고 불러 주세요");
+    await n.getByText("박금자라고 불러 주세요", { exact: true }).waitFor();
+    const from = Date.now();
     await shot(n, "onboarding-say");
-    await btn(n, "말벗").click(); // 듣는 동안 눌러도 남는다
-    await btn(n, "다 말했어요").click();
-    await n.getByText("산책, 노래, 오전, 70~74세 골랐어요.").waitFor();
-    assert.deepEqual(await n.locator("[aria-pressed=true]").allTextContents(), ["산책", "노래", "말벗", "오전"]);
-    assert.equal(await n.locator("#age").inputValue(), "70~74세");
-    await fits(); // 말로 고른 뒤에도
-    await shot(n, "onboarding-3");
-    await btn(n, "오후").click(); // 눌러서 고칠 수 있다
-    await btn(n, "다음").click();
-    await btn(n, "나이대(70~74세)").click();
-    await shot(n, "onboarding-4");
+    await asks(2);
+    assert.ok(Date.now() - from > 2000 && Date.now() - from < 5000, `조용한 시간 ${Date.now() - from}ms`);
+    assert.ok((await spoken())[0].includes("어떻게 불러 드릴까요"));
+    await reply("몰라");
+    await n.getByText("만으로 예순다섯이 넘으셨으면").waitFor(); // 못 알아들으면 다시 여쭙고 또 듣는다
+    await reply("아니요 아직이요");
+    await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
+    await btn(n, "다시 말하기").click();
+    await reply("네 일흔두 살이에요");
+    await asks(3);
+    assert.ok((await spoken()).at(-1).includes("어떤 것을 좋아하세요"));
+    // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다
+    assert.equal(ai.sorts.length, 0);
+    await reply("일요일마다 산에 가고 저녁에는 노래를 따라 불러요");
+    await asks(4);
+    assert.ok((await spoken()).at(-1).startsWith("등산, 노래, 적어 두었어요.")); // 어떻게 적었는지 소리로 알려 드린다
+    assert.ok(ai.sorts[0].systemInstruction.parts[0].text.includes("화초"));
+    // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 멈추고 버튼을 보여준다
+    for (let k = 0; k < 3; k++) await reply("우리 집에 살지");
+    await btn(n, "눌러서 말하기").click();
+    await reply("해운대구 우동 1408번지 살아요");
+    await asks(5);
+    assert.equal(ai.sorts.length, 1);
+    // 휴대폰 뒤로 가기는 앞 질문으로 돌아가고 답은 남아 있다
+    await n.evaluate(() => history.back());
+    await asks(4);
+    await n.getByText("해운대구", { exact: true }).waitFor();
+    await shot(n, "onboarding-2");
+    await btn(n, "맞아요").click();
+    await asks(5);
+    await reply("적적해서 이야기 나눌 사람이요");
+    await n.getByText("마지막 확인").waitFor();
+    assert.deepEqual(await n.locator("dl dd.break-all").allTextContents(), ["박금자", "만 65세 이상 (70~74세)", "등산, 노래", "해운대구", "말벗"]);
+    // 버튼은 둘뿐이고, 별명만 바꾸면 바로 마지막 화면으로 돌아온다
+    assert.deepEqual(await n.locator("form button").allTextContents(), ["별명을 바꿀래요", "사랑방 들어가기"]);
+    assert.equal(await n.getByText("동의").count(), 0);
+    await shot(n, "onboarding-5");
+    await btn(n, "별명을 바꿀래요").click();
+    await asks(1);
+    await reply("박금자라고 불러 주세요");
+    await n.getByText("마지막 확인").waitFor();
     await btn(n, "사랑방 들어가기").click();
-    await n.getByText("보관에 동의하셔야").waitFor();
-    await n.locator("#agree").click();
-    await btn(n, "사랑방 들어가기").click();
-    // 별명이 겹치면 첫 단계로 돌아가 고치고, 고른 답은 남아 있다
+    // 별명이 겹치면 별명만 다시 여쭙는다
     await n.getByText("이미 있는 별명이에요").waitFor();
-    await n.locator("#nick").fill("해운대댁");
-    for (let k = 0; k < 2; k++) await btn(n, "다음").click();
+    await reply("해운대댁이라고 해 주세요");
+    await n.getByText("마지막 확인").waitFor();
     await btn(n, "사랑방 들어가기").click();
     await n.getByRole("link", { name: "고민방" }).waitFor();
     const { me } = await (await n.request.get("/api/session")).json();
-    assert.deepEqual([me.nick, me.interests, me.relation, me.talkTime, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["산책", "노래"], "말벗", "오후", "70~74세", true, false, true]);
-    ok("만 65세 이상 확인, 한 화면에서 말로 고르기, 가입");
+    assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], "말벗", "해운대구", false, "70~74세", false, false, false]);
+    // 새 분류는 설정에서도 보이고 저장된다
+    await n.goto("/settings");
+    assert.equal(await btn(n, "등산").getAttribute("aria-pressed"), "true");
+    ok("묻고 듣고 저절로 넘어가는 다섯 질문, 분류와 시·군·구, 가입");
+    // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
+    await n.goto("/lounge");
+    await btn(n, "내 고민 말하기").click();
+    await n.getByText("본인 확인이 한 번 필요해요").waitFor();
+    await shot(n, "gate");
+    await n.getByRole("link", { name: "본인 확인하기" }).click();
+    await btn(n, "동의하고 계속하기").click();
+    await n.getByText("두 가지에 동의하셔야").waitFor();
+    await n.locator("#share").click();
+    await n.locator("#card").click();
+    await shot(n, "verify-agree");
+    await btn(n, "동의하고 계속하기").click();
+    await btn(n, "신분증 찍기").waitFor();
+    await shot(n, "verify-guide");
+    for (const size of ["", "250%"]) {
+      await n.setViewportSize({ width: size ? 390 : 320, height: 700 });
+      await n.evaluate((v) => { document.documentElement.style.fontSize = v; }, size);
+      assert.ok(await n.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `본인 확인 화면 넘침 ${size}`);
+    }
+    await n.evaluate(() => { document.documentElement.style.fontSize = ""; });
+    await n.setViewportSize({ width: 390, height: 844 });
+    await btn(n, "신분증 찍기").click();
+    await btn(n, "사진 찍기", true).click();
+    // 가짜 카메라에는 시계 숫자가 떠서 번호로 볼 때도 있다. 어느 쪽이든 본인에게 보여주고 멈춘다
+    await n.getByText(/번호를 찾지 못했어요|까맣게 가렸어요/).waitFor({ timeout: 30_000 });
+    await btn(n, "다시 찍기").click();
+    // 번호가 없는 사진은 직접 가리기 전에는 보낼 수 없다
+    const art = await browser.newPage({ viewport: { width: 1200, height: 757 } });
+    await art.setContent("<body style='background:#eef3ea'></body>");
+    await n.locator("#id-photo").setInputFiles({ name: "blank.jpg", mimeType: "image/jpeg", buffer: await art.screenshot({ type: "jpeg" }) });
+    await n.getByText("번호를 찾지 못했어요").waitFor({ timeout: 30_000 });
+    assert.equal(await btn(n, "뒷자리가 안 보여요, 보내기").isDisabled(), true);
+    await n.locator("canvas").click();
+    assert.equal(await btn(n, "뒷자리가 안 보여요, 보내기").isDisabled(), false);
+    await btn(n, "다시 찍기").click();
+    // 뒷자리를 가리지 않은 사진은 기기에서 까맣게 지워서 보낸다
+    await art.setContent(`<body style="margin:0;background:#eef3ea;font:54px sans-serif;color:#222"><div style="position:absolute;left:80px;top:60px"><b>주민등록증 견본</b><p>홍견본</p><p id="n" style="margin:0"><span>520101-</span><span id="back">2000000</span></p><p>부산광역시 견본구</p></div></body>`);
+    const at = await art.locator("#back").boundingBox();
+    const picture = await art.screenshot({ type: "jpeg" });
+    await n.locator("#id-photo").setInputFiles({ name: "id.jpg", mimeType: "image/jpeg", buffer: picture });
+    await n.getByText("뒷자리를 까맣게 가렸어요").waitFor({ timeout: 30_000 });
+    await shot(n, "verify-look");
+    await btn(n, "뒷자리가 안 보여요, 보내기").click();
+    await n.getByText("신분증을 확인하고 있어요").first().waitFor();
+    const boss = await open(9);
+    await boss.goto("/admin");
+    const row = boss.locator(".item").filter({ has: boss.getByAltText("뒷자리를 가린 신분증") });
+    await row.waitFor();
+    await shot(boss, "admin-id");
+    const jpeg = await (await boss.request.get(await row.getByRole("img", { name: "뒷자리를 가린 신분증" }).getAttribute("src"))).body();
+    // 서버에 저장된 사진에서 뒷자리 칸은 모두 까맣고 앞자리는 남아 있다
+    const seen = await art.evaluate(async ({ b64, at }) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      const light = (x, y, w, h) => { const d = g.getImageData(x, y, w, h).data; let most = 0; for (let k = 0; k < d.length; k += 4) most = Math.max(most, d[k]); return most; };
+      return { back: light(at.x + 2, at.y + 10, at.width - 2, at.height - 20), front: light(at.x - 190, at.y + 10, 150, at.height - 20) };
+    }, { b64: jpeg.toString("base64"), at });
+    assert.ok(seen.back < 60 && seen.front > 180, JSON.stringify(seen));
+    await art.close();
+    await row.getByRole("button", { name: "확인했어요" }).click();
+    await n.getByText("본인 확인을 마쳤어요").waitFor({ timeout: 15_000 });
+    await btn(n, "이어서 하기").click();
+    await btn(n, "내 고민 말하기").click();
+    await btn(n, "직접 작성할게요").waitFor();
+    // 견본으로 해 보면 저장하지 않고 바로 확인된다
+    await n.request.delete("/api/me/id");
+    await n.goto("/verify");
+    await n.locator("#share").click(); await n.locator("#card").click(); await n.locator("#meet").click();
+    await btn(n, "동의하고 계속하기").click();
+    await btn(n, "견본 신분증으로 해 보기").click();
+    await n.getByText("뒷자리를 까맣게 가렸어요").waitFor({ timeout: 30_000 });
+    await btn(n, "뒷자리가 안 보여요, 보내기").click();
+    await n.getByText("본인 확인을 마쳤어요").waitFor();
+    ok("이웃과 이야기할 때만 동의와 신분증 확인, 뒷자리 지우기, 운영자 확인");
   };
   const daily = async () => {
     const d = await open(5);
@@ -419,7 +555,7 @@ try {
     await shot(v, "lounge");
     await btn(v, "내 고민 말하기").click();
     assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
-    await btn(v, "말로 쓰기").click();
+    // 다른 버튼을 더 누르지 않아도 된다. 처음 한 번만 동의를 여쭙는다
     await v.getByText("브라우저 회사의 서버로").waitFor();
     await v.getByText("AI 회사(미국 앤트로픽)").waitFor();
     assert.equal((await v.request.post("/api/ai/tidy", { data: { text: "잠" } })).status(), 403);
@@ -470,13 +606,30 @@ try {
     ok("고민방 글에서 글쓴이에게 친구 요청");
     // AI가 안 될 때는 말씀하신 그대로 적는다
     ai.broken = true;
-    await btn(v, "내 고민 말하기").click();
     await v.evaluate(() => window.say.push("무릎이 시려요"));
-    await btn(v, "말로 쓰기").click();
+    await btn(v, "내 고민 말하기").click();
     await v.getByText("무릎이 시려요").waitFor();
     await btn(v, "다 말했어요").click();
     await v.getByText("말씀하신 그대로 적었어요").waitFor();
     assert.equal(await box.inputValue(), "무릎이 시려요");
+    // 내 생각 말하기는 누르자마자 듣고, 듣는 도중에 글로 바꿔도 하신 말씀이 남는다
+    await v.reload();
+    await v.evaluate(() => window.say.splice(0, 9, "먼저 전화해요"));
+    await btn(v, "내 생각 말하기").click();
+    await v.getByText("듣고 있어요").waitFor();
+    await v.getByText("먼저 전화해요").waitFor();
+    await shot(v, "answer-live");
+    await btn(v, "직접 작성할게요").click();
+    assert.equal(await box.inputValue(), "먼저 전화해요");
+    await box.fill("먼저 전화해요. 그러면 풀려요.");
+    await btn(v, "내 생각 올리기").click();
+    await v.getByText("그러면 풀려요.").waitFor();
+    await v.evaluate(() => window.say.splice(0, 9));
+    await btn(v, "내 생각 말하기").click();
+    await v.getByText("듣고 있어요").waitFor();
+    await btn(v, "직접 작성할게요").click();
+    await box.waitFor();
+    assert.equal(await v.getByRole("alert").filter({ hasText: "듣지 못했어요" }).count(), 0);
     ok("말로 쓴 고민을 AI가 정리, 원래 말 보기, 안 되면 그대로 적기");
     await v.goto("/posts/11");
     await btn(v, "직접 작성할게요").waitFor();
@@ -489,9 +642,12 @@ try {
   };
   // 사진을 올린 두 회원이 서로를 넘겨 보며 친구 요청을 보낸다
   const meetFlow = async () => {
-    const who = (nick) => ({ nick, over65: true, agree: true, recommend: true, interests: ["화초", "사진"], age: "80세 이상", showAge: true, gu: "기장군", showGu: true });
+    const who = (nick) => ({ nick, over65: true, recommend: true, interests: ["화초", "사진"], age: "80세 이상", showAge: true, gu: "기장군", showGu: true });
     const [m, w, boss] = await Promise.all([open(0), open(0), open(9)]);
-    for (const [p, nick] of [[m, "기장댁"], [w, "대변항"]]) assert.equal((await p.request.post("/api/members", { data: who(nick) })).status(), 200);
+    for (const [p, nick] of [[m, "기장댁"], [w, "대변항"]]) {
+      assert.equal((await p.request.post("/api/members", { data: who(nick) })).status(), 200);
+      for (const [url, data] of [["agree", { share: true, card: true, meet: true }], ["id-sample", {}]]) assert.equal((await p.request.post(`/api/me/${url}`, { data })).status(), 200);
+    }
     await m.goto("/settings");
     const png = await m.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#6dae69"; g.fillRect(0, 0, 1600, 1200); g.fillStyle = "#fb8a5c"; g.arc(800, 600, 300, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
     await m.locator("#photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
@@ -718,7 +874,7 @@ try {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/chats", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/chats", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
@@ -734,7 +890,7 @@ try {
         await pg.getByText("계정 관리").click();
         await btn(pg, "사랑방 떠나기").waitFor();
       }
-      if (url === "/onboarding") { await pg.locator("#nick").fill("가"); await pg.locator("#over65").click(); await btn(pg, "다음").click(); await btn(pg, "말로 고르기").waitFor(); }
+      if (url === "/onboarding") { await btn(pg, "직접 작성할게요").click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); for (const v of ["네", "바둑·장기"]) { await btn(pg, v, true).click(); await btn(pg, "다음").click(); } await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); await btn(pg, "동네 친구").click(); await btn(pg, "다음").click(); await pg.getByText("마지막 확인").waitFor(); }
       if (css) await pg.addStyleTag({ content: css });
       const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 56).length }));
       // 팀 규칙: 글자는 최소 14pt(약 19px)

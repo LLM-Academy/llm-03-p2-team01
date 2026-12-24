@@ -7,7 +7,9 @@ import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } fr
 import { metrics } from "./metrics.ts";
 import { helpFor } from "./buddy.ts";
 import { COMMENT_AFTER } from "./comment.ts";
-import { AGES, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { AGES, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { isRegion } from "./region.ts";
+import { isTag, type Kind } from "./sort.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -22,7 +24,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null; ai_due: number | null; ai_text: string | null; ai_ready: number; ai_at: number | null; ai_read_at: number | null };
@@ -78,6 +80,7 @@ export function dropMedia(db: DB, id: number | null) {
   if (!m) return;
   for (const t of ["posts", "replies", "messages", "entries"]) run(db, `UPDATE ${t} SET media_id=NULL WHERE media_id=?`, m.id);
   for (const t of ["users", "posts"]) run(db, `UPDATE ${t} SET photo_id=NULL WHERE photo_id=?`, m.id);
+  run(db, "UPDATE users SET id_photo=NULL WHERE id_photo=?", m.id);
   run(db, "DELETE FROM media WHERE id=?", m.id);
   fs.rmSync(path.join(MEDIA_DIR, m.file), { force: true });
 }
@@ -145,7 +148,7 @@ export function score(me: User, u: User) {
 }
 function candidates(db: DB, me: User) {
   const now = Date.now();
-  return all<User>(db, "SELECT * FROM users WHERE cohort=? AND role='member' AND status='active' AND recommend=1 AND id<>?", me.cohort, me.id).filter((u) => {
+  return all<User>(db, "SELECT * FROM users WHERE cohort=? AND role='member' AND status='active' AND recommend=1 AND id_state='verified' AND id<>?", me.cohort, me.id).filter((u) => {
     if (blocked(db, me.id, u.id) || one(db, "SELECT 1 FROM picks WHERE user_id=? AND target=? AND state='hidden'", me.id, u.id)) return false;
     const c = conn(db, me.id, u.id);
     if (!c) return true;
@@ -153,7 +156,7 @@ function candidates(db: DB, me: User) {
   });
 }
 export function recommend(db: DB, me: User) {
-  if (me.role !== "member" || !me.recommend) return [];
+  if (me.role !== "member" || !me.recommend || !verified(me)) return [];
   const day = kstDay(Date.now());
   const pool = candidates(db, me).map((u) => ({ u, ...score(me, u) })).filter((x) => x.points > 0).sort((x, y) => y.points - x.points || x.u.id - y.u.id);
   const seen = all<{ target: number; state: string }>(db, "SELECT target, state FROM picks WHERE user_id=? AND day=? ORDER BY rowid", me.id, day);
@@ -172,7 +175,7 @@ export function recommend(db: DB, me: User) {
 }
 
 // 사진은 이웃 소개를 켠 사람끼리만 서로 볼 수 있다.
-const photoFor = (me: User, u: User) => (u.photo_id && u.recommend && me.recommend ? u.photo_id : null);
+const photoFor = (me: User, u: User) => (u.photo_id && u.recommend && me.recommend && verified(u) && verified(me) ? u.photo_id : null);
 export function setPhoto(db: DB, me: User, file: string) {
   member(me);
   const old = me.photo_id;
@@ -182,9 +185,21 @@ export function setPhoto(db: DB, me: User, file: string) {
   return { id };
 }
 
+// 신분증 사진. 뒷자리는 휴대전화에서 지운 뒤에 온다. 서버는 지우기 전 사진을 받지 않으므로 다시 확인하지 못한다. 운영자가 눈으로 본다.
+export function addId(db: DB, me: User, file: string) {
+  member(me);
+  if (!me.consent_at) fail(403, "신분증 사진을 보관하는 데 먼저 동의해 주세요.");
+  if (verified(me)) fail(409, "이미 본인 확인을 마치셨어요.");
+  dropMedia(db, me.id_photo);
+  const id = insert(db, "media", { user_id: me.id, file, mime: "image/jpeg", ms: 0, purpose: "id", used: 1, created_at: Date.now() });
+  run(db, "UPDATE users SET id_state='pending', id_photo=? WHERE id=?", id, me.id);
+  return { id };
+}
+
 // 자유소통방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
 export function addSnap(db: DB, me: User, file: string) {
   member(me);
+  outward(me);
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM media WHERE user_id=? AND purpose='snap'", me.id).filter((m) => kstDay(m.created_at) === kstDay(Date.now()));
   if (today.length >= 20) fail(409, "사진은 하루에 스무 장까지 올릴 수 있어요. 내일 다시 올려 주세요.");
   return { id: insert(db, "media", { user_id: me.id, file, mime: "image/jpeg", ms: 0, purpose: "snap", created_at: Date.now() }) };
@@ -192,26 +207,26 @@ export function addSnap(db: DB, me: User, file: string) {
 
 function profile(b: Body) {
   const nick = str(b.nick, 10) || fail(422, "불러 드릴 별명을 적어 주세요.");
-  const interests = Array.isArray(b.interests) ? [...new Set(b.interests)].filter((t): t is string => INTERESTS.includes(t as string)) : [];
+  const interests = Array.isArray(b.interests) ? [...new Set(b.interests)].filter(isTag) : [];
   if (interests.length < 1 || interests.length > 3) fail(422, "관심사를 한 개에서 세 개까지 골라 주세요.");
   const pick = (v: unknown, list: string[]) => (list.includes(v as string) ? (v as string) : null);
   return {
     nick, interests: JSON.stringify(interests), relation: pick(b.relation, RELATIONS), talk_time: pick(b.talkTime, TIMES),
-    gu: pick(b.gu, GUS), show_gu: b.showGu ? 1 : 0, recommend: b.recommend ? 1 : 0,
+    gu: isRegion(b.gu) ? b.gu : null, show_gu: b.showGu ? 1 : 0, recommend: b.recommend ? 1 : 0,
     age: pick(b.age, AGES), show_age: b.showAge ? 1 : 0,
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyChat: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyChat: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
 });
 
 export function join(db: DB, b: Body) {
   if (b.over65 !== true) fail(422, "사랑방은 만 65세 이상 어르신을 위한 곳이에요.");
-  if (b.agree !== true) fail(422, "이용 안내를 읽고 동의해 주세요.");
   const p = profile(b);
   if (one(db, "SELECT 1 FROM users WHERE nick=? AND status='active'", p.nick)) fail(409, "이미 있는 별명이에요. 다른 별명을 적어 주세요.");
+  // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
-  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, speech_at: b.speech === true ? Date.now() : null, consent_at: Date.now(), created_at: Date.now() });
+  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), created_at: Date.now() });
 }
 
 function festival(db: DB) {
@@ -255,6 +270,8 @@ export function readableMedia(db: DB, me: User, id: number): Media {
     const reported = me.role === "admin" && one(db, "SELECT 1 FROM reports WHERE kind='photo' AND target=? AND status='open'", id);
     return reported || (u && u.cohort === me.cohort && !blocked(db, me.id, u.id) && photoFor(me, u) === id) ? m : fail(403, "볼 수 없는 사진이에요.");
   }
+  // 신분증은 확인을 기다리는 동안 운영자만 본다.
+  if (m.purpose === "id") return me.role === "admin" && one(db, "SELECT 1 FROM users WHERE id_photo=? AND id_state='pending'", id) ? m : fail(403, "볼 수 없는 사진이에요.");
   if (m.purpose === "snap") {
     const p = one<Post>(db, "SELECT * FROM posts WHERE photo_id=?", id);
     const reported = p && me.role === "admin" && one(db, "SELECT 1 FROM reports WHERE kind='post' AND target=? AND status='open'", p.id);
@@ -294,6 +311,18 @@ export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   return said;
 }
 
+// 가입할 때 하신 말씀을 분류하기 전에 확인한다. 아직 회원이 아니라서 하루 전체 횟수로 막는다. 말씀은 저장하지 않는다.
+export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: string[] } {
+  const kind = b.kind === "likes" || b.kind === "friend" ? b.kind : fail(422, "질문을 다시 골라 주세요.");
+  const said = str(b.text, 1000) || fail(422, "말씀을 다시 들려주세요.");
+  const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=0 AND name='sort'").filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
+  if (today.length >= 300) fail(429, "오늘은 말씀을 나눠 정리하지 못해요. 직접 골라 주세요.");
+  log(db, 0, "sort", null);
+  // 다른 회원이 만든 분류도 함께 써야 같은 취미끼리 이어진다.
+  const known = [...new Set(all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").flatMap(tags))].filter(isTag).slice(0, 60);
+  return { kind, said, known };
+}
+
 // AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
 export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
@@ -311,6 +340,13 @@ export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
   log(db, me.id, "talk", null);
   return lines;
 }
+
+// 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
+// 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
+const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
+const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
+export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
+const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST chats/:id/messages", "POST festivals/:id/entries", "POST entries/:id/clap"];
 
 type Ctx = { db: DB; me: User; id: number; b: Body };
 const admin = (me: User) => (me.role === "admin" ? undefined : fail(403, "운영자만 볼 수 있어요."));
@@ -335,10 +371,30 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
     for (const t of ["claps", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
-    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0 WHERE id=?", me.id);
+    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL WHERE id=?", me.id);
     return { ok: true };
   },
 
+  "POST me/agree": ({ db, me, b }) => {
+    member(me);
+    if (b.share !== true || b.card !== true) fail(422, "두 가지에 모두 동의해 주세요.");
+    run(db, "UPDATE users SET consent_at=?, recommend=? WHERE id=?", Date.now(), b.meet === true || me.recommend ? 1 : 0, me.id);
+    return { ok: true };
+  },
+  // 시연용: 견본 신분증은 보관하지 않고 바로 확인된 것으로 한다. 실제 서비스에서는 뺀다.
+  "POST me/id-sample": ({ db, me }) => {
+    member(me);
+    if (!me.consent_at) fail(403, "신분증 사진을 보관하는 데 먼저 동의해 주세요.");
+    dropMedia(db, me.id_photo);
+    run(db, "UPDATE users SET id_state='verified' WHERE id=?", me.id);
+    return { ok: true };
+  },
+  "DELETE me/id": ({ db, me }) => {
+    member(me);
+    dropMedia(db, me.id_photo);
+    run(db, "UPDATE users SET id_state=NULL, consent_at=NULL, recommend=0 WHERE id=?", me.id);
+    return { ok: true };
+  },
   "DELETE me/photo": ({ db, me }) => {
     dropMedia(db, me.photo_id);
     return { ok: true };
@@ -555,7 +611,9 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const dup = one<Content>(db, "SELECT * FROM entries WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
     if (b.agree !== true) fail(422, "잔치 기간에 공개하는 데 동의해 주세요.");
-    const title = str(b.title, 30) || fail(422, "제목을 적어 주세요.");
+    if (!b.mediaId) fail(422, "노래를 불러 녹음해 주세요.");
+    // 글자를 치지 않아도 되게 제목은 저절로 붙인다.
+    const title = `${me.nick} 님의 노래`;
     return { id: insert(db, "entries", { festival_id: id, user_id: me.id, title, ...content(db, me, b, "festival"), req_key, created_at: Date.now() }) };
   },
   "DELETE entries/:id": ({ db, me, id }) => {
@@ -661,6 +719,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     admin(me);
     return {
       metrics: metrics(db),
+      ids: all<User>(db, "SELECT * FROM users WHERE id_state='pending' AND status='active' ORDER BY id_photo").map((u) => ({ id: u.id, author: card(db, u.id), photo: u.id_photo })),
       unanswered: all<Post>(db, "SELECT * FROM posts p WHERE NOT EXISTS (SELECT 1 FROM replies r WHERE r.post_id=p.id AND r.user_id<>p.user_id AND r.deleted_at IS NULL) ORDER BY created_at").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
       entries: all<Entry>(db, "SELECT * FROM entries WHERE status='pending' AND deleted_at IS NULL ORDER BY id").map((e) => ({ id: e.id, title: e.title, author: card(db, e.user_id), text: e.text, voice: voice(db, e.media_id) })),
       reports: all<{ id: number; kind: string; target: number; reason: string }>(db, "SELECT * FROM reports WHERE status='open' ORDER BY id").map((r) => {
@@ -678,6 +737,17 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (b.action === "revise" && !note) fail(422, "보완할 내용을 적어 주세요.");
     run(db, "UPDATE entries SET status=?, note=? WHERE id=?", b.action === "approve" ? "approved" : "revise", note || null, id);
     insert(db, "moderation_logs", { user_id: me.id, action: `entry:${b.action}`, target: id, created_at: Date.now() });
+    return { ok: true };
+  },
+  // 확인하면 사진을 보관하고, 다시 찍어야 하면 바로 지운다.
+  "PATCH admin/ids/:id": ({ db, me, id, b }) => {
+    admin(me);
+    const u = getUser(db, id);
+    if (u?.id_state !== "pending") return fail(409, "이미 확인한 신분증이에요.");
+    if (b.action !== "approve" && b.action !== "retry") fail(422, "확인이나 다시 찍기를 골라 주세요.");
+    if (b.action === "retry") dropMedia(db, u.id_photo);
+    run(db, "UPDATE users SET id_state=? WHERE id=?", b.action === "approve" ? "verified" : "retry", id);
+    insert(db, "moderation_logs", { user_id: me.id, action: `id:${b.action}`, target: id, created_at: Date.now() });
     return { ok: true };
   },
   "PATCH admin/reports/:id": ({ db, me, id, b }) => {
@@ -723,6 +793,7 @@ export function handle(db: DB, me: User | undefined, method: string, parts: stri
   const key = `${method} ${parts.map((p, i) => (i === at ? ":id" : p)).join("/")}`;
   const route = Object.hasOwn(routes, key) ? routes[key] : fail(404, "없는 주소예요.");
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
+  if (OUTWARD.includes(key) && !(key === "PATCH connections/:id" && b.action !== "accept")) outward(me);
   // 한 요청의 변경은 모두 저장되거나 모두 취소된다.
   db.exec("BEGIN IMMEDIATE");
   try {

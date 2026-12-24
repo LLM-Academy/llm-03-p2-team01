@@ -28,7 +28,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS care_alerts (
   asked_at INTEGER NOT NULL, sent_at INTEGER, message TEXT, UNIQUE (user_id, day));
 `;
 
+const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
 // 가상 회원의 나이대
 const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
 
@@ -94,11 +95,14 @@ export function openDb(file: string): DB {
   if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "comment_at")) db.exec("ALTER TABLE users ADD COLUMN comment_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "ai_due")) db.exec("ALTER TABLE posts ADD COLUMN ai_due INTEGER; ALTER TABLE posts ADD COLUMN ai_text TEXT; ALTER TABLE posts ADD COLUMN ai_ready INTEGER NOT NULL DEFAULT 0; ALTER TABLE posts ADD COLUMN ai_at INTEGER; ALTER TABLE posts ADD COLUMN ai_read_at INTEGER");
+  // 가입 때 받던 동의를 이웃과 이야기하기 전으로 옮겼다. 예시 이웃만 확인을 마친 것으로 하고, 나머지 회원에게는 다시 여쭙는다.
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "id_state")) db.exec("ALTER TABLE users ADD COLUMN id_state TEXT; ALTER TABLE users ADD COLUMN id_photo INTEGER; UPDATE users SET id_state='verified' WHERE id<=5; UPDATE users SET consent_at=NULL WHERE id>9");
   // 말동무의 AI 회사가 앤트로픽에서 구글로 바뀌었다. 예전 동의는 거두고 다시 여쭙는다.
   if (!one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version) db.exec("UPDATE users SET talk_at=NULL; PRAGMA user_version = 1");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
     addMemories(db);
+    run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
     if (old) addHobbies(db);
   }
   return db;
@@ -143,7 +147,7 @@ function seed(db: DB) {
   const now = Date.now();
   const cohort = "demo";
   const user = (id: number, nick: string, interests: string[], relation: string, talk_time: string, gu: string, daysAgo = 35) =>
-    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, age: DEMO_AGES[id], show_age: 1, recommend: 1, consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
+    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, age: DEMO_AGES[id], show_age: 1, recommend: 1, id_state: "verified", consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
   user(1, "박금자", ["시장 나들이", "노래", "요리"], "말벗", "오전", "부산진구");
   user(2, "정호", ["시장 나들이", "사진", "산책"], "말벗", "오전", "부산진구");
   user(3, "말순", ["화초", "요리", "산책"], "동네 친구", "오후", "부산진구");
@@ -208,7 +212,7 @@ function seed(db: DB) {
   insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
   insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
 
-  insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: "이번 달은 노래에 얽힌 이야기를 짧게 들려주세요. 듣기만 하셔도 좋아요.", closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
+  insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: SING, closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
   const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });
   entry(1, 4, "운동장에서 다 같이", "가을 운동회 날, 목청껏 부르고 나면 달리기도 잘됐습니다. 그 힘으로 지금도 흥얼거려요.", "approved", now - 3 * DAY);
   entry(2, 5, "설거지하며 한 곡", "설거지할 때 부르면 접시가 금방 닦여요. 오늘도 한 곡 하고 왔습니다.", "approved", now - 2 * DAY);

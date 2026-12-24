@@ -1,10 +1,7 @@
+import { gemini } from "./gemini.ts";
 import { BUDDY, type Help, type Line } from "./options.ts";
 
-// 말동무만 Gemini를 쓴다. 글 정리(lib/tidy.ts)와 고민방 댓글(lib/comment.ts)은 Claude다.
-// 2026-12-24에 시험했을 때 1~2초 안에 대답한 모델이다. 바꾸려면 GEMINI_MODEL을 넣는다.
-const MODEL = "gemini-3.5-flash-lite";
 const SCHEMA = { type: "object", properties: { text: { type: "string", description: "어르신께 드리는 말" }, help: { type: "string", enum: ["none", "109", "119"] } }, required: ["text", "help"] };
-type Reply = { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
 
 const SYSTEM = `당신은 부산의 만 65세 이상 어르신을 위한 서비스 "사랑방"의 AI 캐릭터 "${BUDDY.name}"다. 찻잔을 든 할머니 모습의 그림 캐릭터이고 다정하고 밝다. 사람이나 회원인 척하지 않는다. 어르신이 심심하실 때 말동무가 되어 드리고, 이웃과 이야기를 시작하실 수 있게 돕는다.
 
@@ -40,35 +37,8 @@ export type Answer = { text: string | null; help: Help };
 // 답을 만들지 못하면 text가 null이다. 화면은 지어낸 대답을 보여주지 않고 쉬고 있다고 알린다.
 export async function chat(lines: Line[]): Promise<Answer> {
   const help = helpFor(lines.at(-1)!.text);
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return { text: null, help };
-  try {
-    const today = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Seoul" }).format(Date.now());
-    // 자동 검사는 GEMINI_BASE_URL로 가짜 서버에 보낸다.
-    const url = `${process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${process.env.GEMINI_MODEL || MODEL}:generateContent`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(20_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${SYSTEM}\n\n지금은 ${today}이다. 당신이 먼저 "${BUDDY.hello}"라고 인사했고, 어르신이 이어서 말씀하신다.` }] },
-        contents: lines.map((l) => ({ role: l.me ? "user" : "model", parts: [{ text: l.text }] })),
-        generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: "LOW" }, responseMimeType: "application/json", responseJsonSchema: SCHEMA },
-      }),
-    });
-    if (!res.ok) {
-      console.error("AI 대화 실패:", res.status);
-      return { text: null, help };
-    }
-    // 안전 기준에 걸리거나 말이 잘리면 STOP이 아니다.
-    const c = ((await res.json()) as Reply).candidates?.[0];
-    if (c?.finishReason !== "STOP") return { text: null, help };
-    const out = JSON.parse((c.content?.parts ?? []).map((x) => (x.thought ? "" : (x.text ?? ""))).join("")) as { text?: unknown; help?: unknown };
-    const text = typeof out.text === "string" ? out.text.trim() : "";
-    return { text: text && text.length <= 600 ? text : null, help: help ?? (out.help === "109" || out.help === "119" ? out.help : null) };
-  } catch (e) {
-    // 말씀하신 내용은 기록에 남기지 않는다.
-    console.error("AI 대화 실패:", e instanceof Error ? e.name : "알 수 없음");
-    return { text: null, help };
-  }
+  const today = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Seoul" }).format(Date.now());
+  const out = await gemini(`${SYSTEM}\n\n지금은 ${today}이다. 당신이 먼저 "${BUDDY.hello}"라고 인사했고, 어르신이 이어서 말씀하신다.`, lines, SCHEMA);
+  const text = typeof out?.text === "string" ? out.text.trim() : "";
+  return { text: text && text.length <= 600 ? text : null, help: help ?? (out?.help === "109" || out?.help === "119" ? out.help : null) };
 }
