@@ -21,7 +21,7 @@ const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: 
 // 안쪽 화면의 뒤로 가기. 사랑방 안에서 옮겨 온 경우 바로 전 화면으로, 링크로 바로 들어온 경우 그 화면이 속한 탭으로 간다.
 // 휴대폰에 설치하면 브라우저 뒤로 버튼이 없어서 화면 안에 둔다.
 const trail: string[] = [];
-const parent = (path: string) => path.startsWith("/chats/") ? "/friends" : path.startsWith("/posts/") ? "/lounge" : ["/care", "/meds"].includes(path) ? "/settings" : "/";
+const parent = (path: string) => path.startsWith("/chats/") ? "/friends" : path.startsWith("/posts/") ? "/lounge" : path.startsWith("/buddy/") ? "/buddy" : ["/care", "/meds"].includes(path) ? "/settings" : "/";
 function BackButton({ path }: { path: string }) {
   const router = useRouter();
   return (
@@ -91,7 +91,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {me && !joining ? (
         <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam"].includes(path) || path.startsWith("/posts/") || path.startsWith("/buddy/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/inbox" ? data.unread.news : n.href === "/friends" ? data.unread.requests : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>

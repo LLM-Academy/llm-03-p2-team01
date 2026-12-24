@@ -87,7 +87,7 @@ export default function PhotoRoom() {
   const posts = data.posts.filter((p) => show === "all" || p.room === show);
   return (
     <div className="page">
-      <h1>사진 이야기방</h1>
+      <h1>소통방</h1>
       {me.admin ? null : <button className="btn main" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 사진·이야기 올리기</button>}
       <div role="group" aria-label="골라 보기" className="flex flex-wrap gap-2">
         {([["all", "모두"], ...KINDS] as [Room | "all", string][]).map(([k, label]) => <button key={k} className="chip grow justify-center" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}

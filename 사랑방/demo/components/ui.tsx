@@ -132,12 +132,13 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
 let stopCurrent: (() => void) | undefined;
 export const stopSound = () => stopCurrent?.();
 // AI 캐릭터의 대답처럼 말로 주고받을 때만 바로 읽는다. 읽지 못하는 기기에서는 글만 보인다.
-export function readAloud(text: string) {
+export function readAloud(text: string, pitch = 1) {
   stopSound();
   if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "ko-KR";
   u.rate = 0.9;
+  u.pitch = pitch;
   const done = () => { speechSynthesis.cancel(); if (stopCurrent === done) stopCurrent = undefined; };
   u.onend = () => { if (stopCurrent === done) stopCurrent = undefined; };
   stopCurrent = done;

@@ -5,7 +5,7 @@ import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
-import { AGES, GREETING_DEFAULT, GREETINGS, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { AGES, GREETING_DEFAULT, GREETINGS, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, isBuddy, type Line } from "./options.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -174,7 +174,7 @@ export function setPhoto(db: DB, me: User, file: string) {
   return { id };
 }
 
-// 사진 이야기방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
+// 소통방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
 export function addSnap(db: DB, me: User, file: string) {
   member(me);
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM media WHERE user_id=? AND purpose='snap'", me.id).filter((m) => kstDay(m.created_at) === kstDay(Date.now()));
@@ -290,6 +290,7 @@ export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
   member(me);
   if (!me.talk_at) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  if (!isBuddy(b.who)) fail(422, "누구와 이야기할지 골라 주세요.");
   const all_ = Array.isArray(b.lines) ? (b.lines as unknown[]) : [];
   const lines = all_.slice(-20).map((x): Line => {
     const l = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
@@ -355,7 +356,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     posts: all<Post>(db, "SELECT * FROM posts WHERE prompt_id IS NULL AND room IS NULL ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
   }),
   "GET today": ({ db, me }) => talk(db, me, "worry"),
-  // 사진 이야기방: 회원이 올린 취미와 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
+  // 소통방: 회원이 올린 취미와 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
     prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),

@@ -443,7 +443,7 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });
 
-test("사진 이야기방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
+test("소통방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
   const u = (id: number) => getUser(db, id)!;
   const snap = addSnap(db, u(1), "none").id;
   status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전
@@ -474,12 +474,12 @@ test("사진 이야기방의 글은 고민방과 섞이지 않고, 사진은 글
   status(403, () => addSnap(db, u(9), "none"));
 });
 
-test("이야기방 사진은 하루 스무 장까지다", () => {
+test("소통방 사진은 하루 스무 장까지다", () => {
   for (let k = 0; k < 20; k++) addSnap(db, getUser(db, 1)!, "none");
   status(409, () => addSnap(db, getUser(db, 1)!, "none"));
 });
 
-test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진다", () => {
+test("예전 자료를 열어도 글은 그대로고 소통방만 더해진다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-")), "old.sqlite");
   const before = openDb(file);
   before.exec("DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
@@ -496,13 +496,14 @@ test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진�
 
 test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, 최근 스무 마디만 보낸다", () => {
   const u = (id: number) => getUser(db, id);
-  const ask = (lines: unknown = [{ me: true, text: "심심해요" }], id = 1) => talkInput(db, u(id), { lines });
+  const ask = (lines: unknown = [{ me: true, text: "심심해요" }], id = 1) => talkInput(db, u(id), { who: "warm_f", lines });
   status(401, () => talkInput(db, undefined, {}));
   status(403, () => ask());
   status(403, () => ask(undefined, 9));
   call(1, "POST me/talk", { on: true });
   assert.deepEqual([!!u(1)!.talk_at, !!u(1)!.speech_at], [true, false]);
   for (const bad of [null, [], [null], [{ me: false, text: "안녕하세요" }], [{ me: true, text: " " }], [{ me: true, text: "가".repeat(501) }]]) status(422, () => ask(bad));
+  for (const who of [undefined, "grandma", "toString"]) status(422, () => talkInput(db, u(1), { who, lines: [{ me: true, text: "심심해요" }] }));
   const long = Array.from({ length: 41 }, (_, i) => ({ me: i % 2 === 0, text: `말 ${i}` }));
   const sent = ask(long);
   assert.deepEqual([sent.length, sent[0], sent.at(-1)], [19, { me: true, text: "말 22" }, { me: true, text: "말 40" }]);

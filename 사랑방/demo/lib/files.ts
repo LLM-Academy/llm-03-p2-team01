@@ -56,7 +56,7 @@ export async function savePhoto(req: NextRequest) {
   const file = randomUUID();
   await fs.writeFile(path.join(MEDIA_DIR, file), buf);
   try {
-    // for=story: 사진 이야기방에 올릴 사진. 없으면 내 얼굴 사진이다.
+    // for=story: 소통방에 올릴 사진. 없으면 내 얼굴 사진이다.
     return Response.json((req.nextUrl.searchParams.get("for") === "story" ? addSnap : setPhoto)(getDb(), me, file));
   } catch (e) {
     await fs.rm(path.join(MEDIA_DIR, file), { force: true });

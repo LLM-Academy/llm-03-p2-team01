@@ -50,7 +50,7 @@ async function open(uid, opts = {}) {
   return page;
 }
 const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).first();
-const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }) : null);
+const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: !name.startsWith("buddy") }) : null);
 // 정해 둔 말을 차례로 알아듣는 가짜 음성 인식기
 const listen = (p, said) => p.addInitScript((lines) => {
   window.say = lines;
@@ -80,7 +80,7 @@ try {
   assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "친구", "내 소식", "설정"]);
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
-  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "고민방", "노래잔치", "사진 이야기방"]);
+  assert.deepEqual(await four.allTextContents(), ["AI와 이야기하기AI 할머니, 할아버지", "새 이웃 만나기사진 보며 친구 찾기", "고민방", "노래잔치", "소통방"]);
   const tabs = await Promise.all((await four.all()).map((t) => t.boundingBox()));
   const top = tabs.shift(); // 맨 위 한 칸은 두 칸 너비
   assert.ok(top.y + top.height < tabs[0].y && top.x === tabs[0].x && Math.abs(top.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2, "맨 위는 넓은 한 칸이어야 한다");
@@ -305,7 +305,7 @@ try {
     await btn(d, "아침 약").click();
     await d.getByText("에 드셨어요").waitFor();
     await d.goto("/");
-    await d.getByRole("link", { name: "사진 이야기방" }).click();
+    await d.getByRole("link", { name: "소통방" }).click();
     await d.waitForURL(/memory/);
     await d.getByText("다들 무슨 꽃 키우세요?").waitFor();
     await shot(d, "memory");
@@ -338,7 +338,7 @@ try {
     await peer.goto("/memory");
     await peer.getByAltText("순자 님이 올린 사진").waitFor();
     await mine.getByRole("link", { name: /내 이야기 보기/ }).click();
-    await d.getByText("사진 이야기방 · 옛날 사진").waitFor();
+    await d.getByText("소통방 · 옛날 사진").waitFor();
     await d.getByAltText("순자 님이 올린 사진").waitFor();
     await btn(d, "이 이야기 지우기").click();
     await btn(d, "지울게요", true).click();
@@ -346,7 +346,7 @@ try {
     await d.goto("/welfare");
     await d.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
     await shot(d, "welfare");
-    ok("날씨, 약 챙기기, 사진 이야기방에 사진 올리고 지우기, 그때 그 부산, 복지 소식, 사기 조심");
+    ok("날씨, 약 챙기기, 소통방에 사진 올리고 지우기, 그때 그 부산, 복지 소식, 사기 조심");
   };
   // 실제 인식 서버 대신, 정해진 말을 돌려주는 가짜 인식기로 화면 흐름을 확인한다.
   const dictation = async () => {
@@ -489,12 +489,24 @@ try {
       await btn(g, "다 말했어요").click();
     };
     await g.goto("/");
-    await g.getByRole("link", { name: /방이와 이야기하기/ }).click();
-    await g.getByText("방이는 사람이 아니라 AI예요.").waitFor();
+    await g.getByRole("link", { name: /AI와 이야기하기/ }).click();
+    await g.getByText("모두 사람이 아니라 AI예요.").waitFor();
+    await shot(g, "buddy-pick");
+    // 할머니를 골랐다가 뒤로 가서 할아버지로 바꾼다
+    await g.getByRole("link", { name: "AI 할머니" }).click();
+    await g.getByRole("heading", { name: "어떤 할머니가 좋으세요?" }).waitFor();
+    assert.equal(await g.locator("main a").count(), 5);
+    await shot(g, "buddy-grandma");
+    await btn(g, "뒤로").click();
+    await g.getByRole("link", { name: "AI 할아버지" }).click();
+    await g.getByRole("heading", { name: "어떤 할아버지가 좋으세요?" }).waitFor();
+    await shot(g, "buddy-grandpa");
+    await g.getByRole("link", { name: /AI 유머 할아버지/ }).click();
+    await g.getByText("AI 유머 할아버지는 사람이 아니라 AI예요.").waitFor();
     // 말하기 말고는 누를 것도 쓸 것도 없다
     assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["눌러서 말하기"]);
     await shot(g, "buddy");
-    assert.equal((await g.request.post("/api/ai/buddy", { data: { lines: [{ me: true, text: "안녕" }] } })).status(), 403);
+    assert.equal((await g.request.post("/api/ai/buddy", { data: { who: "fun_m", lines: [{ me: true, text: "안녕" }] } })).status(), 403);
     await btn(g, "눌러서 말하기").click();
     await g.getByText("AI 회사(미국 앤트로픽)").waitFor();
     await g.getByText("브라우저 회사의 서버로").waitFor();
@@ -503,13 +515,22 @@ try {
     await btn(g, "동의하고 이야기하기").click();
     await g.getByText("오늘 시장에 다녀왔어요").waitFor();
     await btn(g, "다 말했어요").click();
-    await g.getByText("방이가 생각하고 있어요").waitFor();
+    await g.getByText("AI 유머 할아버지가 생각하고 있어요").waitFor();
     await g.getByText("조금 더 들려주시겠어요?").waitFor();
     await talk("두부를 샀지요.");
     await g.getByText("두부를 샀지요. 그러셨군요.").waitFor();
+    assert.ok(ai.talks.at(-1).system.includes('AI 캐릭터 "AI 유머 할아버지"'));
     assert.deepEqual(ai.talks.at(-1).messages.map((m) => m.role), ["user", "assistant", "user"]);
     assert.equal(await g.evaluate(() => window.read.at(-1)), "두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?"); // 대답을 소리로 읽는다
     await shot(g, "buddy-talk");
+    // 대화가 길어져도 얼굴이 위에 크게 떠 있고 움직인다
+    const face = g.locator("main canvas");
+    const spot = await face.boundingBox();
+    assert.ok(spot.y >= 0 && spot.y < 60 && spot.width >= 250, "얼굴이 위에 크게 떠 있어야 한다");
+    assert.equal(await face.evaluate((c) => c.style.opacity), "1");
+    const before = await face.screenshot();
+    await g.waitForTimeout(700);
+    assert.ok(!before.equals(await face.screenshot()), "얼굴이 움직여야 한다");
     // '다 말했어요'를 누르지 않아도 4초 조용하면 대답한다. 그 전에는 끊지 않는다
     await g.evaluate(() => window.say.push("국을 끓였어요."));
     await btn(g, "눌러서 말하기").click();
@@ -522,14 +543,16 @@ try {
     // AI가 안 될 때는 지어낸 대답 없이 알리고, 급한 말씀에는 도움 전화를 보여준다
     ai.asleep = true;
     await talk("살기 싫어요");
-    await g.getByText("방이가 쉬고 있어요").waitFor();
+    await g.getByText("AI 유머 할아버지가 쉬고 있어요").waitFor();
     assert.equal(await g.getByRole("link", { name: "109에 전화하기" }).getAttribute("href"), "tel:109");
+    const [call, seen] = await Promise.all([g.getByText("혼자 견디지 않으셔도 돼요").boundingBox(), g.locator("main canvas").boundingBox()]);
+    assert.ok(seen.y + seen.height <= call.y, "도움 전화 안내를 얼굴이 가리지 않아야 한다");
     await shot(g, "buddy-help");
     ai.asleep = false;
     await btn(g, "다시 물어보기").click();
     await g.getByText("살기 싫어요 그러셨군요.").waitFor();
     await g.reload();
-    await g.getByText("오늘은 어떻게 지내셨어요?").waitFor();
+    await g.getByText("오늘 한 번이라도 웃으셨어요?").waitFor();
     assert.equal(await g.getByText("두부를 샀지요.").count(), 0); // 남기지 않는다
     ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
   };
@@ -540,7 +563,7 @@ try {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/buddy/grandpa", "/buddy/fun_m", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
@@ -577,7 +600,7 @@ try {
       const broken = await pg.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((x) => x.decode().catch(() => {}))); return all.filter((x) => !x.naturalWidth).map((x) => x.src); });
       if (broken.length) problems.push(`${url}: 깨진 그림 ${broken.join(", ")}`);
       if (spill) problems.push(`${i ? "200%" : "320px"} ${url}: 버튼 밖으로 나온 그림 ${spill}개`);
-      if (["/", "/buddy", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
+      if (["/", "/buddy", "/buddy/grandpa", "/buddy/fun_m", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1).replace("/", "-")}-${i ? "200" : "320"}`);
     }
   }));
   assert.deepEqual(problems, []);

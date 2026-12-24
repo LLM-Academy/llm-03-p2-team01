@@ -20,7 +20,7 @@ export default function Post() {
   const target = to?.author ?? (mine ? undefined : data.author);
   return (
     <div className="page">
-      {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">사진 이야기방 · {ROOMS[data.room]}</p> : null}
+      {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">소통방 · {ROOMS[data.room]}</p> : null}
       <article className="flex flex-col gap-4">
         <Name who={data.author} at={data.at} />
         <PostPhoto post={data} />
