@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { House, letterWhen, Loading, useApi, type Person } from "@/components/ui";
+import { House, letterWhen, Loading, useApi, wakeVoice, type Person } from "@/components/ui";
 
 type Mailbox = { boxes: { id: number; user: Person; last: string; at: number | null; unread: number }[] };
 // 메신저의 대화 목록처럼 한 줄에 한 사람씩: 그림, 별명, 마지막 편지, 시각.
@@ -14,7 +14,7 @@ export default function MailboxPage() {
         <ul className="-mx-5 border-y border-line bg-white">
           {data.boxes.map((c) => (
             <li key={c.id} className="border-b border-line last:border-0">
-              <Link href={`/letters/${c.id}`} className="flex items-start gap-4 px-5 py-4">
+              <Link href={`/letters/${c.id}`} onClick={wakeVoice} className="flex items-start gap-4 px-5 py-4">
                 <House who={c.user} size={64} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline justify-between gap-x-3">

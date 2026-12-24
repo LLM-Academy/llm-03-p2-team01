@@ -1,12 +1,13 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Envelope, House, letterDay, letterTime, Listen, Loading, Problem, readAloud, Safety, stopSound, useAction, useApi, useBackClose, type Person, type Voice } from "@/components/ui";
+import { api, Confirm, Envelope, House, letterDay, letterTime, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, useBackClose, wakeVoice, type Person, type Voice } from "@/components/ui";
 
 type Letter = { id: number; mine: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
 type Box = { user: Person; wait: boolean; letters: Letter[] };
+const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
 const UNFOLD = 1300; // 편지지가 다 펼쳐진 뒤에 읽기 시작한다
 const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 
@@ -24,8 +25,8 @@ const Opened = () => (
   </svg>
 );
 
-// 새 편지가 있으면 큰 봉투부터 보여주고, 누르면 편지지가 펼쳐져 읽어 준 뒤 대화창에 글로 남는다.
-// 새 편지가 없으면 바로 대화창이 열린다. 대화창을 보는 중에 온 편지는 말풍선 자리에 봉투로 온다.
+// 새 편지가 있는 대화에 들어오면 편지가 저절로 펼쳐져 읽어 준 뒤 대화창에 글로 남는다. 여러 통이면 먼저 온 것부터 이어서 연다.
+// 새 편지가 없으면 바로 대화창이 열린다. 대화창을 보는 중에 온 편지는 말풍선 자리에 봉투로 오고, 눌러야 열린다.
 export default function Letters() {
   const { id } = useParams<{ id: string }>();
   const { refresh, setStep } = useMe();
@@ -53,34 +54,39 @@ export default function Letters() {
     return () => clearTimeout(t);
   }, [finished, closeLetter]);
   const sealed = data?.letters.filter((l) => l.sealed) ?? [];
-  if (data && fresh && !reading && !sealed.length) setFresh(false);
+  if (data && fresh && !reading && !busy && !sealed.length) setFresh(false);
+  const open = (l: Letter) => act(async () => {
+    await api("POST", `letters/${l.id}/open`, {});
+    await reload();
+    refresh();
+    setSent(false);
+    setLast(l.id);
+    setReading(l.id);
+  });
+  // 열지 못하면 저절로 다시 하지 않고 봉투를 눌러 열게 한다.
+  const next = fresh && !reading && !busy && !problem ? sealed.at(-1) : undefined;
+  const openNext = useRef(() => {});
+  useEffect(() => { openNext.current = () => { if (next) open(next); }; });
+  useEffect(() => {
+    if (!next?.id) return;
+    const t = setTimeout(() => openNext.current(), PEEK);
+    return () => clearTimeout(t);
+  }, [next?.id]);
+  const spotId = sealed[0]?.id ?? last; // 새로 온 봉투가 있으면 그 자리를 먼저 보여준다
   const count = data?.letters.length ?? 0;
   useEffect(() => {
     // 뒤로 가기로 닫으면 브라우저가 예전 위치로 되돌리므로 그 뒤에 옮긴다.
     const t = setTimeout(() => {
-      const spot = document.getElementById(`letter-${last}`);
+      const spot = document.getElementById(`letter-${spotId}`);
       if (reading || writing) scrollTo(0, 0);
       else if (spot) spot.scrollIntoView({ block: "center" });
       else scrollTo(0, document.body.scrollHeight);
     }, 60);
     return () => clearTimeout(t);
-  }, [reading, writing, last, count, sent, fresh]);
+  }, [reading, writing, spotId, count, sent, fresh]);
   if (!data || error) return <Loading error={error} reload={reload} />;
   const { user } = data;
   const letters = [...data.letters].reverse(); // 새 편지가 맨 아래에 온다
-  const open = (l: Letter) => {
-    // 아이폰은 누를 때 소리를 한 번 열어 두어야 편지를 연 뒤에 읽을 수 있다.
-    readAloud(" ");
-    stopSound();
-    act(async () => {
-      await api("POST", `letters/${l.id}/open`, {});
-      await reload();
-      refresh();
-      setSent(false);
-      setLast(l.id);
-      setReading(l.id);
-    });
-  };
 
   if (writing) return (
     <div className="page">
@@ -114,13 +120,12 @@ export default function Letters() {
     </div>
   );
 
-  if (fresh && sealed.length) return (
+  if (fresh && (sealed.length || busy)) return (
     <div className="page grow">
       <h1>{user.nick} 님의 편지가 왔어요</h1>
-      {sealed.length > 1 ? <p className="text-soft">새 편지가 {sealed.length}통 있어요. 먼저 온 편지부터 보여 드려요.</p> : null}
-      <button className="flex grow flex-col items-center justify-center gap-5 rounded-3xl border-2 border-sun bg-white px-5 py-10 text-[1.3rem] font-extrabold" disabled={busy} onClick={() => open(sealed.at(-1)!)}><Sealed width={250} />편지를 눌러보세요!</button>
+      <button className="flex grow flex-col items-center justify-center gap-5 rounded-3xl border-2 border-sun bg-white px-5 py-10 text-[1.3rem] font-extrabold" disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Sealed width={250} />{problem ? "편지를 눌러보세요!" : "편지를 열고 있어요…"}</button>
       <Problem text={problem} />
-      <button className="btn plain" onClick={() => setFresh(false)}>지난 편지 먼저 보기</button>
+      {problem ? <button className="btn plain" onClick={() => setFresh(false)}>지난 편지 먼저 보기</button> : null}
     </div>
   );
 
@@ -141,7 +146,7 @@ export default function Letters() {
                 {l.mine ? <span className="sr-only">내가 보낸 편지</span> : <div className="flex items-center gap-2"><House who={user} size={48} /><b>{user.nick} 님</b></div>}
                 {l.sealed ? (
                   <div className="grid grid-cols-[minmax(0,max-content)_auto] items-end gap-2">
-                    <button className="flex flex-col items-center gap-2 rounded-2xl rounded-tl-sm border-2 border-sun bg-white px-5 py-4 font-bold" disabled={busy} onClick={() => open(l)}><Sealed />편지를 눌러보세요!</button>
+                    <button className="flex flex-col items-center gap-2 rounded-2xl rounded-tl-sm border-2 border-sun bg-white px-5 py-4 font-bold" disabled={busy} onClick={() => { wakeVoice(); open(l); }}><Sealed />편지를 눌러보세요!</button>
                     {side}
                   </div>
                 ) : (

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import Composer from "./composer";
 import { useBack } from "./shell";
-import { api, Envelope, type Person, type Tie } from "./ui";
+import { api, Envelope, wakeVoice, type Person, type Tie } from "./ui";
 
 // 친구 요청에 담을 인사. 말로 쓰거나 직접 쓴다. 글로 바꾸기만 하고 AI에는 보내지 않는다.
 export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: () => void; onCancel: () => void }) {
@@ -24,7 +24,7 @@ export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: 
   if (tie.state === "off") return null;
   if (tie.state === "sent") return <p className="px-1 font-bold text-bark">{who.nick} 님께 친구 요청을 보냈어요.</p>;
   if (tie.state === "received") return <Link className="btn line" href="/friends">친구 요청이 와 있어요</Link>;
-  if (tie.state === "friend") return <Link className="btn line" href={`/letters/${tie.box}`}><Envelope />편지함 열기</Link>;
+  if (tie.state === "friend") return <Link className="btn line" href={`/letters/${tie.box}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>;
   if (open) return <Greet who={who} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onDone(); }} />;
   return <button className="btn line" onClick={() => setOpen(true)}>친구 요청하기</button>;
 }

@@ -167,6 +167,8 @@ export function readAloud(text: string, then?: () => void) {
   u.onend = u.onerror = () => finish(true);
   speechSynthesis.speak(u);
 }
+// 아이폰은 누를 때 소리를 한 번 열어 두어야 화면이 바뀐 뒤에 저절로 읽을 수 있다. 편지로 가는 링크와 봉투를 누를 때 부른다.
+export const wakeVoice = () => { readAloud(" "); stopSound(); };
 // 긴 글을 한 번에 읽으면 중간에 멎는 브라우저가 있어 문장이나 낱말 사이에서 나눠 읽는다.
 const pieces = (text: string) => (text.match(/[\s\S]{1,120}[.!?\n](?=\s|$)|[\s\S]{1,120}(?=\s|$)|[\s\S]{1,120}/g) ?? []).map((t) => t.trim()).filter(Boolean);
 // auto: 화면이 열리고 그 시간(ms)이 지나면 바로 읽는다. 편지를 눌러 펼쳤을 때만 쓴다.

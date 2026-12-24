@@ -227,7 +227,7 @@ try {
   const v = await open(2);
   await listen(v, ["어 그 주말에 주말에 시장에 같이 가실래요"]);
   await v.goto(box);
-  await btn(v, "지난 편지 먼저 보기").click();
+  await btn(v, "다 봤어요").click(); // 저절로 열린 편지를 닫는다
   await btn(v, "편지 쓰기").click();
   await btn(v, "눌러서 말로 쓰기").click();
   await v.getByText("친구가 보낸 편지는 AI에 보내지 않아요").waitFor();
@@ -250,6 +250,8 @@ try {
   await v.context().close();
   const r = await open(1);
   await r.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); window.now = u; }; });
+  let broken = true; // 처음 한 번은 편지를 열지 못한다
+  await r.route("**/api/letters/*/open", (x) => { if (!broken) return x.continue(); broken = false; return x.fulfill({ status: 409, json: { error: "잠시 뒤에 다시 눌러 주세요." } }); });
   // 새 편지는 편지함 탭의 숫자로 알리고, 목록에서 골라 들어간다
   await r.goto("/");
   await r.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함.*3\s*통의 새 편지/ }).click();
@@ -259,13 +261,13 @@ try {
   await shot(r, "mailbox");
   await row.click();
   await r.waitForURL(/letters\/\d/);
-  // 새 편지가 있으면 대화창보다 큰 봉투가 먼저 나온다
+  // 저절로 열지 못하면 큰 봉투를 눌러 연다
   const seal = r.getByRole("button", { name: "편지를 눌러보세요!" });
-  await r.getByText("새 편지가 2통 있어요.").waitFor();
+  await seal.waitFor();
   assert.equal(await seal.count(), 1);
   assert.equal(await r.getByText("주말에 시장에").count() + await r.getByText("저는 어묵 가게요.").count() + await r.getByText("저는 두부가 좋아요.").count(), 0); // 열기 전에는 내용이 없다
   await shot(r, "letter-new");
-  // 누르면 편지지가 펼쳐지고 읽어 준다. 끝까지 읽으면 다음 봉투가 나온다
+  // 누르면 편지지가 펼쳐지고 읽어 준다. 끝까지 읽으면 다음 편지가 저절로 열린다
   const sheet = r.getByRole("heading", { name: "정호 님이 보낸 편지" });
   await seal.click();
   await sheet.waitFor();
@@ -274,8 +276,6 @@ try {
   await r.evaluate(() => window.now.onend());
   await r.getByText("다음 편지를 보여 드릴게요.").waitFor();
   // 마지막 편지까지 읽으면 저절로 대화창으로 돌아와 글로 남는다
-  await seal.click();
-  await sheet.waitFor();
   await r.waitForFunction(() => window.read.filter((t) => t.includes("주말에 시장에")).length === 1);
   await r.evaluate(() => window.now.onend());
   await r.getByText("대화 화면으로 돌아갈게요.").waitFor();
@@ -307,12 +307,25 @@ try {
   // 대화창을 보는 중에 온 편지는 말풍선 자리에 봉투로 오고, 읽다가 뒤로 가면 대화창으로 돌아온다
   await b.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text: "내일 봬요.", key: "late" } });
   await r.getByRole("listitem").filter({ has: seal }).waitFor();
+  await r.waitForTimeout(1500);
+  assert.equal(await sheet.count() + await r.getByText("내일 봬요.").count(), 0); // 누르기 전에는 열리지 않는다
+  const sealBox = await seal.boundingBox(), navBox = await r.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
+  assert.ok(sealBox.y >= 0 && sealBox.y + sealBox.height <= navBox.y, "새 봉투가 화면에 보여야 한다");
   await shot(r, "letters");
   await seal.click();
   await sheet.waitFor();
   await r.goBack();
   await r.getByText("내일 봬요.").waitFor();
   assert.equal(await seal.count(), 0);
+  // 새 편지가 있는 대화를 누르면 아무것도 더 누르지 않아도 편지가 열리고 읽어 준다
+  for (const [who, text, key] of [[r, "몇 시에 갈까요?", "ask"], [b, "장바구니 챙길게요.", "later"]]) assert.ok((await who.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text, key } })).ok());
+  await r.goto("/letters");
+  await row.click();
+  await sheet.waitFor();
+  await r.waitForFunction(() => window.read.some((t) => t.includes("장바구니 챙길게요.")));
+  await shot(r, "letter-auto");
+  await btn(r, "다 봤어요").click();
+  await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
   assert.deepEqual([ai.asked.length, ai.letters.length], [0, 1]); // 직접 쓴 편지는 AI에 보내지 않는다
   await r.context().close();
   await a.goto(box);
