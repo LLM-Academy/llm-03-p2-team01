@@ -14,7 +14,7 @@ function Form({ onSaved }: { onSaved: () => Promise<unknown> }) {
     <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "care", f); await onSaved(); }); }}>
       <label className="flex flex-col gap-2 font-bold">누구에게 알릴까요?<input id="care-name" className="field font-normal" placeholder="예: 큰딸" maxLength={10} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       <label className="flex flex-col gap-2 font-bold">자녀의 휴대전화 번호<input id="care-phone" className="field font-normal" type="tel" inputMode="tel" placeholder="010-0000-0000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
-      {check("agree", "하루 걸음 수를 안부 확인에만 쓰고, 답이 없으면 자녀에게 알리는 데 동의해요.")}
+      {check("agree", "하루 걸음 수를 안부 확인에 쓰고, 답이 없으면 자녀에게 알리는 데 동의해요.")}
       {check("told", "자녀에게 미리 이야기했어요.")}
       <Problem text={error} />
       <button className="btn main" disabled={busy}>안부 알림 켜기</button>
@@ -42,7 +42,7 @@ export default function CarePage() {
             <p className="font-bold">오늘 걸음: {data.steps === null ? "아직 기록이 없어요" : `${data.steps.toLocaleString()}보`}</p>
             {data.alert?.status === "asked" ? <><p role="status" className="text-[1.2rem] font-extrabold text-camellia">{me.nick} 님, 오늘 괜찮으세요?</p><button className="btn main" disabled={busy} onClick={() => act(async () => { await api("POST", "care/ok", {}); await reload(); })}>네, 괜찮아요</button></> : null}
             {data.alert?.status === "ok" ? <p role="status" className="font-bold text-sea">괜찮다고 답하셨어요. 자녀에게 알리지 않았어요.</p> : null}
-            <Confirm label="안부 알림 끄기" ask="자녀 번호와 걸음 기록도 함께 지워요. 끌까요?" yes="끌게요" onYes={async () => { await api("POST", "care", { on: false }); await reload(); }} />
+            <Confirm label="안부 알림 끄기" ask="자녀 번호와 알림 기록을 지워요. 걸음 수는 내 소식에서 계속 볼 수 있어요. 끌까요?" yes="끌게요" onYes={async () => { await api("POST", "care", { on: false }); await reload(); }} />
           </section>
           {data.alert?.status === "sent" ? <section className="flex flex-col gap-2 rounded-3xl bg-deep p-5 text-white"><p className="font-bold text-stamen">{data.name}에게 보낼 문자</p><p>{data.alert.message}</p><p className="text-[.8rem]">시연 화면이라 실제로 보내지 않았어요.</p></section> : null}
           <section className="flex flex-col gap-3 rounded-3xl bg-stamen p-5 text-deep">

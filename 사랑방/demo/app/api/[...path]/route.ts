@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { ApiError, getUser, handle, join, session } from "@/lib/api";
 import { getDb, resetDb } from "@/lib/db";
+import { weather } from "@/lib/weather";
 import { COOKIE, currentUser, DEMO, guard } from "@/lib/http";
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -16,7 +17,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/" });
     const key = `${req.method} ${path.join("/")}`;
-    if (key === "GET session") return Response.json(DEMO ? session(db, await currentUser()) : { me: null, unread: 0, users: [] });
+    if (key === "GET session") return Response.json(DEMO ? session(db, await currentUser()) : { me: null, unread: { news: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "로컬 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
@@ -29,7 +30,8 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       await enter(id);
       return Response.json({ id });
     }
-    const out = handle(db, await currentUser(), req.method, path, body, req.nextUrl.searchParams);
+    if (key === "GET weather") return Response.json({ weather: await weather() });
+    const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);
   });
 }

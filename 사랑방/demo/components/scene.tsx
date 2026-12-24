@@ -7,7 +7,7 @@ const ROWS = [
 ];
 export default function Scene() {
   return (
-    <svg viewBox="0 0 400 200" className="block w-full" aria-hidden="true">
+    <svg viewBox="0 62 400 84" className="block w-full" aria-hidden="true">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0c4a60" /><stop offset="1" stopColor="#e98f6f" /></linearGradient></defs>
       <rect width="400" height="200" fill="url(#sky)" />
       <circle cx="70" cy="108" r="24" fill="#ffd257" />

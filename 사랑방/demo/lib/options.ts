@@ -1,6 +1,7 @@
 export const INTERESTS = ["시장 나들이", "산책", "노래", "요리", "화초", "사진", "바둑·장기", "옛날이야기"];
 export const RELATIONS = ["말벗", "취미 친구", "동네 친구"];
 export const TIMES = ["오전", "오후", "저녁"];
+export const AGES = ["65~69세", "70~74세", "75~79세", "80세 이상"];
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];
 export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "그 밖의 이유"];
 export const MAX_MS: Record<string, number> = { talk: 60_000, festival: 90_000 };

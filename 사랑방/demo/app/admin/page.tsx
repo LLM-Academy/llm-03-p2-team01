@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { SubTabs } from "@/components/shell";
 import { api, Loading, Name, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
@@ -27,6 +28,7 @@ export default function AdminPage() {
   const none = (list: unknown[], text: string) => (list.length ? null : <p className="pt-2 text-soft">{text}</p>);
   return (
     <div className="page">
+      <SubTabs />
       <h1>운영 화면</h1>
       <p className="rounded-xl bg-stamen px-4 py-3 font-bold">가상 회원 {data.metrics.members}명으로 계산한 값입니다. 실증 결과가 아닙니다.</p>
       <Problem text={problem} />

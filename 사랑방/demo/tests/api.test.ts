@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { ApiError, getUser, handle, join, readableMedia } from "../lib/api.ts";
+import { ApiError, festivalOn, getUser, handle, join, readableMedia, session } from "../lib/api.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { pickDay, welfareNow } from "../lib/daily.ts";
+import { readWeather } from "../lib/weather.ts";
 import { DAY, insert, openDb, run, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
 
@@ -17,9 +19,10 @@ const call = (uid: number, route: string, b: Record<string, unknown> = {}): any 
 };
 const status = (code: number, fn: () => unknown) => assert.throws(fn, (e) => e instanceof ApiError && e.status === code);
 const media = (uid: number, purpose = "talk") => insert(db, "media", { user_id: uid, file: "none", mime: "audio/webm", ms: 1000, purpose, created_at: Date.now() });
+const unreadReplies = () => call(1, "GET inbox").replies.filter((r: { unread: boolean }) => r.unread).length;
 const befriend = () => {
   call(1, "POST connections", { userId: 2, greeting: "반갑습니다", known: "new" });
-  const id = call(2, "GET inbox").requests[0].id;
+  const id = call(2, "GET friends").requests[0].id;
   return { id, accept: () => call(2, `PATCH connections/${id}`, { action: "accept" }) };
 };
 
@@ -51,16 +54,18 @@ test("남의 글은 지울 수 없고, 지운 글의 음성은 들을 수 없다
 
 test("답장은 글쓴이의 새 소식이 되고 열면 읽음이 된다", () => {
   const { id } = call(1, "POST posts", { promptId: 1, text: "동생 교복을 샀어요" });
-  const before = call(1, "GET home").unread.replies;
+  const before = unreadReplies();
   call(2, `POST posts/${id}/replies`, { text: "동생이 좋아했겠네요" });
-  assert.equal(call(1, "GET home").unread.replies, before + 1);
+  assert.equal(unreadReplies(), before + 1);
   call(1, `GET posts/${id}`);
-  assert.equal(call(1, "GET home").unread.replies, before);
+  assert.equal(unreadReplies(), before);
 });
 
 test("추천은 점수순이며 하루 세 명까지, 친구와 차단한 사람은 빠진다", () => {
   const picks = call(1, "GET friends").picks;
-  assert.equal(picks[0].nick, "정호"); // 관심사 20 + 관계 30 + 시간 20 + 구 10
+  assert.equal(picks[0].nick, "정호"); // 관심사 20 + 나이대 20 + 구 20 + 관계 10 + 시간 10
+  assert.deepEqual(picks[0].same, ["시장 나들이", "70~74세", "부산진구", "말벗", "오전 대화"]);
+  assert.equal(picks.length, 3);
   assert.ok(picks.length <= 3);
   assert.ok(!call(2, "GET friends").picks.some((p: { id: number }) => p.id === 3));
   call(1, "POST blocks", { userId: 2 });
@@ -96,7 +101,7 @@ test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 �
 
 test("인사는 하루 세 번까지", () => {
   const extra = join(db, { nick: "새이웃", interests: ["노래"], recommend: true, agree: true, over65: true });
-  for (const userId of [2, 3, 4]) call(1, "POST connections", { userId, greeting: "안녕하세요" });
+  for (const userId of [2, 4, 5]) call(1, "POST connections", { userId, greeting: "안녕하세요" });
   status(409, () => call(1, "POST connections", { userId: extra, greeting: "안녕하세요" }));
 });
 
@@ -109,7 +114,7 @@ test("차단하면 글, 대화, 음성이 양쪽 모두에게 막힌다", () => 
   status(403, () => call(1, `POST chats/${id}/messages`, { text: "여보세요" }));
   status(404, () => call(2, `GET posts/${post.id}`));
   status(403, () => readableMedia(db, getUser(db, 2)!, m));
-  assert.ok(!call(1, "GET home").posts.some((p: { author: { id: number } }) => p.author.id === 2));
+  assert.ok(!call(1, "GET today").posts.some((p: { author: { id: number } }) => p.author.id === 2));
 });
 
 test("승인 전 작품은 남에게 보이지 않고, 운영자만 승인하며, 박수는 한 번이다", () => {
@@ -157,7 +162,7 @@ test("가입은 만 65세 이상, 별명, 관심사, 동의가 필요하다", ()
   status(422, () => join(db, { nick: "새이웃", interests: ["노래"], agree: true }));
   status(422, () => join(db, { nick: "새이웃", interests: ["노래"], over65: true }));
   status(422, () => join(db, { nick: "새이웃", interests: [], agree: true, over65: true }));
-  status(409, () => join(db, { nick: "영숙", interests: ["노래"], agree: true, over65: true }));
+  status(409, () => join(db, { nick: "박금자", interests: ["노래"], agree: true, over65: true }));
 });
 
 test("반복 교류율은 기획안 검산 예시와 같은 2/5다", () => {
@@ -168,7 +173,7 @@ test("반복 교류율은 기획안 검산 예시와 같은 2/5다", () => {
   assert.deepEqual(metrics(db).repeat, { num: 0, den: 5, unknown: 2 });
 });
 
-const TODAY = "2027-01-10";
+const TODAY = "2035-01-10";
 const careOn = () => call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true, told: true });
 const alerts = () => db.prepare("SELECT status, message FROM care_alerts WHERE user_id=1").all() as { status: string; message: string | null }[];
 
@@ -183,7 +188,7 @@ test("안부 알림: 10보 이하이면 본인에게 먼저 묻고 2시간 답�
   assert.equal(alerts()[0].status, "asked");
   checkCare(db, 1, kstTime(TODAY, 22));
   assert.equal(alerts()[0].status, "sent");
-  assert.match(alerts()[0].message!, /영숙님.*10보/);
+  assert.match(alerts()[0].message!, /박금자님.*10보/);
 });
 
 test("안부 알림: 괜찮다고 답하면 자녀에게 알리지 않는다", () => {
@@ -201,11 +206,11 @@ test("안부 알림: 11보 이상, 기록 없음, 꺼 둔 경우에는 묻지 �
   careOn();
   saveSteps(db, 1, TODAY, 11);
   checkCare(db, 1, kstTime(TODAY, 20));
-  checkCare(db, 1, kstTime("2027-01-11", 20));
+  checkCare(db, 1, kstTime("2035-01-11", 20));
   assert.equal(alerts().length, 0);
 });
 
-test("안부 알림: 자정을 넘겨도 보내고, 끄면 번호와 걸음 기록을 지운다", () => {
+test("안부 알림: 자정을 넘겨도 보내고, 끄면 자녀 번호와 알림을 지운다", () => {
   careOn();
   saveSteps(db, 1, TODAY, 2);
   checkCare(db, 1, kstTime(TODAY, 23));
@@ -219,4 +224,123 @@ test("안부 알림: 자정을 넘겨도 보내고, 끄면 번호와 걸음 기�
 test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
   status(422, () => call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true }));
   status(422, () => call(1, "POST care", { name: "큰딸", phone: "123", agree: true, told: true }));
+});
+
+test("고를 수 있는 계정은 박금자와 운영자뿐이고, 박금자는 받은 답장과 친구 요청으로 시작한다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "사랑방 운영자"]);
+  assert.equal(unreadReplies(), 1);
+  const [r] = call(1, "GET friends").requests;
+  call(1, `PATCH connections/${r.id}`, { action: "accept" });
+  assert.equal(call(1, `GET chats/${r.id}`).messages.length, 1);
+});
+
+test("내 소식에 본인의 걸음 수가 보이고, 안부 알림을 꺼도 남으며, 기록이 없으면 0과 구분한다", () => {
+  assert.deepEqual(call(1, "GET inbox").steps, { today: 2140, yesterday: 1820 });
+  careOn();
+  call(1, "POST care", { on: false });
+  assert.equal(call(1, "GET inbox").steps.today, 2140);
+  assert.deepEqual(call(2, "GET inbox").steps, { today: null, yesterday: null });
+  assert.equal(call(9, "GET inbox").steps, null);
+});
+
+test("고민방에는 회원이 직접 올린 고민만 보이고 오늘의 고민 답과 섞이지 않는다", () => {
+  const own = call(1, "POST posts", { text: "잠이 잘 안 와요" }).id;
+  const answer = call(1, "POST posts", { promptId: 1, text: "먼저 전화해요" }).id;
+  const ids = (route: string) => call(2, route).posts.map((p: { id: number }) => p.id);
+  assert.ok(ids("GET posts").includes(own) && !ids("GET posts").includes(answer));
+  assert.ok(ids("GET today").includes(answer) && !ids("GET today").includes(own));
+  status(422, () => call(1, "POST posts", { promptId: 999, text: "없는 주제" }));
+});
+
+test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
+  const speech = () => session(db, getUser(db, 1)).me!.speech;
+  assert.equal(speech(), false);
+  call(1, "POST me/speech", { on: true });
+  assert.equal(speech(), true);
+  call(1, "POST me/speech", { on: false });
+  assert.equal(speech(), false);
+});
+
+test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, requests: 1 });
+  assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
+  assert.equal("requests" in call(1, "GET inbox"), false);
+});
+
+test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계에 따라 상태가 바뀐다", () => {
+  run(db, "UPDATE users SET recommend=0 WHERE id=4"); // 이웃 소개를 꺼도 글을 보고 보내는 요청은 받는다
+  const state = (uid: number) => call(uid, "GET posts/10").tie.state;
+  assert.equal(state(1), "none");
+  assert.equal(state(4), "off");
+  assert.equal(state(9), "off");
+  assert.equal(call(1, "GET posts/11").tie.state, "received");
+  call(1, "POST connections", { userId: 4, greeting: "저도 낮이 길어요" });
+  assert.equal(state(1), "sent");
+  const { id } = call(4, "GET friends").requests[0];
+  call(4, `PATCH connections/${id}`, { action: "reject" });
+  assert.equal(state(1), "sent"); // 거절한 사실은 드러나지 않는다
+  run(db, "UPDATE connections SET status='accepted' WHERE id=?", id);
+  assert.deepEqual(call(1, "GET posts/10").tie, { state: "friend", chat: id });
+});
+
+test("노래잔치 칸은 접수와 감상 기간에 보이고 행사가 끝나면 사라진다", () => {
+  const now = Date.now();
+  assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, false]);
+  assert.equal(call(1, "GET home").festival, true);
+});
+
+test("약 챙기기는 동의가 필요하고 처음 누른 시각을 지키며, 그만두면 지운다", () => {
+  status(422, () => call(1, "POST meds", { slots: ["아침"] }));
+  status(422, () => call(1, "POST meds", { slots: [], agree: true }));
+  call(1, "POST meds", { slots: ["저녁", "아침"], agree: true });
+  assert.deepEqual(call(1, "GET meds").slots.map((s: { slot: string }) => s.slot), ["아침", "저녁"]);
+  status(422, () => call(1, "POST meds/take", { slot: "점심", on: true }));
+  call(1, "POST meds/take", { slot: "아침", on: true });
+  const { at } = call(1, "GET meds").slots[0];
+  call(1, "POST meds/take", { slot: "아침", on: true });
+  assert.equal(call(1, "GET meds").slots[0].at, at);
+  assert.equal(call(2, "GET meds").on, false);
+  status(403, () => call(9, "GET meds"));
+  call(1, "POST meds", { slots: [] });
+  assert.equal(call(1, "GET meds").on, false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM med_logs").get()!.n, 0);
+});
+
+test("추억 이야기는 오늘의 고민과 섞이지 않는다", () => {
+  const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
+  const has = (route: string) => call(2, route).posts.some((p: { id: number }) => p.id === id);
+  assert.deepEqual([has("GET memory"), has("GET today"), has("GET posts")], [true, false, false]);
+});
+
+test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소식은 빠진다", () => {
+  const midnight = Date.parse("2027-01-10T00:00:00+09:00");
+  assert.notEqual(pickDay([1, 2, 3], midnight - 1), pickDay([1, 2, 3], midnight));
+  assert.equal(pickDay([1, 2, 3], midnight), pickDay([1, 2, 3], midnight + DAY - 1));
+  const ids = (d: string) => welfareNow(Date.parse(d)).map((w) => w.id);
+  assert.ok(ids("2027-04-30T12:00:00+09:00").includes("flu"));
+  assert.ok(!ids("2027-05-01T00:00:00+09:00").includes("flu"));
+});
+
+test("날씨 번호를 맑음, 흐림, 비, 눈으로 바꾼다", () => {
+  const sky = (code: number) => readWeather({ current: { temperature_2m: 7.4, weather_code: code } });
+  assert.deepEqual([1, 3, 45, 61, 73, 80, 86].map((c) => sky(c).sky), ["맑음", "흐림", "흐림", "비", "눈", "비", "눈"]);
+  assert.equal(sky(1).now, 7);
+});
+
+test("나이대와 사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
+  const same = () => call(1, "GET friends").picks.find((p: { id: number }) => p.id === 2).same;
+  assert.ok(same().includes("70~74세") && same().includes("부산진구"));
+  run(db, "UPDATE users SET show_age=0, show_gu=0 WHERE id=2");
+  assert.ok(!same().includes("70~74세") && !same().includes("부산진구"));
+});
+
+test("숨긴 이웃은 다시 소개하지 않는다", () => {
+  call(1, "GET friends");
+  call(1, "POST picks/2", { action: "hide" });
+  assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
+});
+
+test("떠나면 나이대도 지운다", () => {
+  call(2, "DELETE me");
+  assert.equal(db.prepare("SELECT age FROM users WHERE id=2").get()!.age, null);
 });
