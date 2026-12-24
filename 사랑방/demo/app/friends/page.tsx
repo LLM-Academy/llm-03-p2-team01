@@ -1,69 +1,66 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, House, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
+import { api, House, Listen, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
-type Pick = Person & { interests: string[]; reasons: string[] };
-type Friends = { on: boolean; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
-
-function Greet({ who, onDone, onCancel }: { who: Pick; onDone: () => void; onCancel: () => void }) {
-  const { data } = useGreeting(who.id);
-  const [text, setText] = useState("");
-  const [known, setKnown] = useState("");
-  const { busy, error, act } = useAction();
-  return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
-      <h2>{who.nick} 님께 첫 인사</h2>
-      {data?.length ? (
-        <div className="flex flex-col gap-3">
-          <p className="font-semibold text-soft">예시 추천이에요. 누르면 아래에 들어가고, 고쳐 쓸 수 있어요.</p>
-          {data.map((t) => <button key={t} className="btn line justify-start! text-left!" onClick={() => setText(t)}>{t}</button>)}
-        </div>
-      ) : null}
-      <label className="flex flex-col gap-2 font-bold">보낼 인사<textarea id="greeting" className="field font-normal" rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="mb-2 font-bold">전부터 아는 분이세요? <span className="font-normal text-soft">(고르지 않아도 돼요)</span></legend>
-        {[["new", "처음이에요"], ["known", "아는 분이에요"]].map(([v, l]) => <button key={v} className="chip" aria-pressed={known === v} onClick={() => setKnown(known === v ? "" : v)}>{l}</button>)}
-      </fieldset>
-      <Problem text={error} />
-      <button className="btn main" disabled={busy || !text.trim()} onClick={() => act(async () => { await api("POST", "connections", { userId: who.id, greeting: text, known }); onDone(); })}>인사 보내기</button>
-      <button className="btn plain" onClick={onCancel}>그만두기</button>
-    </div>
-  );
-}
-function useGreeting(userId: number) {
-  const [data, setData] = useState<string[]>();
-  useEffect(() => {
-    api<{ texts: string[] }>("POST", "ai/greetings", { userId }).then((r) => setData(r.texts), () => setData([]));
-  }, [userId]);
-  return { data };
-}
+type Pick = Person & { same: string[] };
+type Friends = { on: boolean; requests: { id: number; user: Person; greeting: string }[]; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 export default function FriendsPage() {
-  const { me } = useMe();
-  const { data, error, reload } = useApi<Friends>("friends");
+  const { me, refresh } = useMe();
+  const router = useRouter();
+  const { data, error, reload } = useApi<Friends>("friends", 5000);
   const [greet, setGreet] = useState(0);
+  const [open, setOpen] = useState(false);
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
-  const who = data.picks[0];
-  const skip = (action: string) => act(async () => { await api("POST", `picks/${who.id}`, { action }); await reload(); });
+  const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); await reload(); });
+  const answer = (id: number, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); refresh(); if (action === "accept") router.push(`/chats/${id}`); else await reload(); });
   return (
     <div className="page">
-      <h1>친구 찾기</h1>
-      {who ? (
-        greet === who.id ? <Greet key={who.id} who={who} onCancel={() => setGreet(0)} onDone={() => { setGreet(0); reload(); }} /> : (
-          <article className="flex flex-col gap-4 rounded-3xl border-2 border-sea p-5">
-            <div className="flex items-center gap-4"><House who={who} size={92} /><div><p className="text-[1.5rem] font-extrabold">{who.nick} 님</p><p className="text-soft">{who.interests.join(", ")}</p></div></div>
-            <ul className="flex flex-col gap-2">{who.reasons.map((r) => <li key={r} className="rounded-xl bg-foam px-4 py-3 font-semibold">{r}</li>)}</ul>
-            <button className="btn main" onClick={() => setGreet(who.id)}>인사하고 싶어요</button>
-            <button className="btn line" disabled={busy} onClick={() => skip("later")}>다음에 볼게요</button>
-            <div className="flex flex-wrap justify-between"><button className="btn plain" disabled={busy} onClick={() => skip("hide")}>숨기기</button><Safety who={who} onBlocked={reload} /></div>
-            <Problem text={problem} />
-          </article>
-        )
-      ) : <p>{me.admin ? "운영자 계정에는 이웃을 소개하지 않아요." : data.on ? "오늘 소개할 이웃을 모두 보셨어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
-      {data.sent.length ? <section><h2>인사를 보낸 이웃</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
+      <h1>친구</h1>
+      <button className="btn line justify-between! text-left!" aria-expanded={open} aria-controls="finder" onClick={() => setOpen(!open)}>
+        <span>친구 요청{data.requests.length ? <span className="text-camellia"> · 받은 요청 {data.requests.length}개</span> : null}</span>
+        <span className="shrink-0 underline underline-offset-4">{open ? "접기" : "펼치기"}</span>
+      </button>
+      <div id="finder" hidden={!open}>
+      <div className="flex flex-col gap-4">
+      <h2>받은 요청</h2>
+      {data.requests.length ? null : <p className="text-soft">지금은 받은 요청이 없어요.</p>}
+      {data.requests.map((r) => (
+        <article key={r.id} className="flex flex-col gap-4 rounded-3xl bg-foam p-5">
+          <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
+          <p>“{r.greeting}”</p>
+          <Listen text={r.greeting} />
+          <button className="btn main" disabled={busy} onClick={() => answer(r.id, "accept")}>친구 할래요</button>
+          <button className="btn line" disabled={busy} onClick={() => answer(r.id, "reject")}>다음에요</button>
+          <p className="text-soft">거절해도 상대에게 알리지 않아요.</p>
+          <Safety who={r.user} onBlocked={reload} />
+        </article>
+      ))}
+      {data.sent.length ? <section><h2>보낸 요청</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
+      </div>
+      </div>
+      <Problem text={problem} />
+      {me.admin ? null : (
+        <section>
+          <h2>나와 비슷한 이웃</h2>
+          {data.picks.length ? data.picks.map((p) => greet === p.id ? (
+            <div key={p.id} className="flex flex-col gap-2 py-3">
+              <Greet who={p} onCancel={() => setGreet(0)} onDone={() => { setGreet(0); reload(); }} />
+              <Safety who={p} onBlocked={() => { setGreet(0); reload(); }} />
+            </div>
+          ) : (
+            <article key={p.id} className="item gap-2!">
+              <div className="flex items-center gap-3"><House who={p} size={56} /><div className="min-w-0"><p className="font-extrabold">{p.nick} 님</p><p className="leading-snug"><span className="text-soft">나와 같은 점 </span>{p.same.join(", ")}</p></div></div>
+              <div className="flex flex-wrap gap-2"><button className="btn line flex-1" onClick={() => setGreet(p.id)}>친구 요청하기</button><button className="btn plain" disabled={busy} aria-label={`${p.nick} 님 숨기기`} onClick={() => hide(p.id)}>숨기기</button></div>
+            </article>
+          )) : <p className="pt-2 text-soft">{data.on ? "오늘은 소개할 이웃이 더 없어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
+        </section>
+      )}
       <section>
         <h2>내 친구</h2>
         {data.friends.length ? data.friends.map((c) => <div key={c.id} className="item"><Name who={c.user} /><Link className="btn line" href={`/chats/${c.id}`}>이야기하기</Link></div>) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { SubTabs } from "@/components/shell";
 import { api, Loading, Name, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
@@ -13,7 +14,7 @@ const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number;
       <h3 className="font-bold">{title}</h3>
       <p className="text-[2.4rem] leading-none font-extrabold text-sea">{v === null ? "측정 전" : `${v}%`} <span className="text-[1rem] font-semibold text-soft">{r.den}명 중 {r.num}명</span></p>
       <div className="relative h-4 rounded-full bg-foam" aria-hidden="true"><div className="h-full rounded-full bg-sea" style={{ width: `${v ?? 0}%` }} /><div className="absolute -inset-y-1 w-1 bg-camellia" style={{ left: `${goal}%` }} /></div>
-      <p className="text-[.8rem] text-soft">빨간 선은 잠정 목표 {goal}%. {note}</p>
+      <p className="text-[.95rem] text-soft">빨간 선은 잠정 목표 {goal}%. {note}</p>
     </div>
   );
 };
@@ -49,6 +50,7 @@ export default function AdminPage() {
         <label className="flex flex-col gap-2 font-bold">고민<textarea id="question" className="field font-normal" rows={2} maxLength={60} value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} /></label>
         <button className="btn main" disabled={busy}>오늘의 고민으로 올리기</button>
       </form>
+      <SubTabs />
     </div>
   );
 }

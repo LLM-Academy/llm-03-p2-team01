@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import { MEMORIES } from "./daily.ts";
 
 export type DB = DatabaseSync;
 export const DAY = 86_400_000;
@@ -19,19 +20,19 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "reports", "moderation_logs", "events", "care", "steps", "care_alerts"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
   ms INTEGER NOT NULL, purpose TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS posts (
-  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), prompt_id INTEGER NOT NULL REFERENCES prompts(id),
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), prompt_id INTEGER REFERENCES prompts(id),
   text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
   UNIQUE (user_id, req_key));
 CREATE TABLE IF NOT EXISTS replies (
@@ -60,17 +61,30 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS moderation_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, target INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, target INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS care (user_id INTEGER PRIMARY KEY REFERENCES users(id), on_ INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, consent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS meds (user_id INTEGER PRIMARY KEY REFERENCES users(id), slots TEXT NOT NULL, consent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS med_logs (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, slot TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day, slot));
 CREATE TABLE IF NOT EXISTS steps (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day));
 CREATE TABLE IF NOT EXISTS care_alerts (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, steps INTEGER NOT NULL, status TEXT NOT NULL,
   asked_at INTEGER NOT NULL, sent_at INTEGER, message TEXT, UNIQUE (user_id, day));
 `;
 
+// 가상 회원의 나이대
+const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
+
 export function openDb(file: string): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
+  // 예전 데모 자료를 지우지 않고 새 칸만 더한다.
+  if (!all<{ name: string }>(db, "PRAGMA table_info(prompts)").some((c) => c.name === "kind")) db.exec("ALTER TABLE prompts ADD COLUMN kind TEXT NOT NULL DEFAULT 'worry'");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "age")) {
+    db.exec("ALTER TABLE users ADD COLUMN age TEXT; ALTER TABLE users ADD COLUMN show_age INTEGER NOT NULL DEFAULT 0");
+    for (const [id, age] of Object.entries(DEMO_AGES)) run(db, "UPDATE users SET age=?, show_age=1 WHERE id=? AND cohort='demo' AND status='active'", age, Number(id));
+  }
   if (!one(db, "SELECT 1 FROM users")) seed(db);
+  else addMemories(db);
+  run(db, "UPDATE users SET nick='사랑방 운영자' WHERE role='admin' AND nick='온기마실 운영자'"); // 서비스 이름이 바뀌기 전 자료
   return db;
 }
 
@@ -92,19 +106,24 @@ export function resetDb(db: DB) {
   seed(db);
 }
 
+const addMemories = (db: DB) => MEMORIES.forEach((m) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,'memory',?)", m.id, m.topic, m.text, Date.now()));
+
+// 시연에서 고를 수 있는 계정은 박금자와 운영자뿐이다. 나머지는 사랑방을 채우는 예시 이웃이다.
+export const DEMO_USERS = [1, 9];
+
 // 모두 지어낸 가상 회원과 이야기다. 실제 사람이나 실증 결과가 아니다.
 // 지난 기록은 기획안의 검산 예시(반복 교류율 2/5 = 40%)와 같게 만들었다.
 function seed(db: DB) {
   const now = Date.now();
   const cohort = "demo";
   const user = (id: number, nick: string, interests: string[], relation: string, talk_time: string, gu: string, daysAgo = 35) =>
-    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, recommend: 1, consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
-  user(1, "영숙", ["시장 나들이", "노래", "요리"], "말벗", "오전", "부산진구");
+    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, age: DEMO_AGES[id], show_age: 1, recommend: 1, consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
+  user(1, "박금자", ["시장 나들이", "노래", "요리"], "말벗", "오전", "부산진구");
   user(2, "정호", ["시장 나들이", "사진", "산책"], "말벗", "오전", "부산진구");
   user(3, "말순", ["화초", "요리", "산책"], "동네 친구", "오후", "부산진구");
   user(4, "동수", ["바둑·장기", "노래", "옛날이야기"], "취미 친구", "저녁", "동래구");
   user(5, "순자", ["옛날이야기", "화초", "노래"], "말벗", "오후", "영도구");
-  insert(db, "users", { id: 9, cohort, role: "admin", nick: "온기마실 운영자", created_at: now - 60 * DAY });
+  insert(db, "users", { id: 9, cohort, role: "admin", nick: "사랑방 운영자", created_at: now - 60 * DAY });
 
   const prompt = (id: number, topic: string, text: string, today = 0) => insert(db, "prompts", { id, topic, text, today, created_at: now - 40 * DAY });
   prompt(1, "고부 사이", "고부 사이가 서먹할 때, 어떻게 풀어 가세요?", 1);
@@ -113,7 +132,9 @@ function seed(db: DB) {
   prompt(4, "손주 돌보기", "손주를 봐 달라는 부탁이 힘에 부칠 때, 어떻게 말씀하세요?");
   prompt(5, "부부 사이", "하루 종일 부부가 함께 있다 보면 부딪칠 때, 어떻게 하세요?");
 
-  const post = (id: number, user_id: number, prompt_id: number, text: string, at: number) => insert(db, "posts", { id, user_id, prompt_id, text, created_at: at });
+  addMemories(db);
+
+  const post = (id: number, user_id: number, prompt_id: number | null, text: string, at: number) => insert(db, "posts", { id, user_id, prompt_id, text, created_at: at });
   const reply = (post_id: number, user_id: number, to_id: number, text: string, at: number, read = true) =>
     insert(db, "replies", { post_id, user_id, to_id, text, created_at: at, read_at: read ? at : null });
 
@@ -141,6 +162,23 @@ function seed(db: DB) {
   post(7, 2, 1, "아내와 며느리 사이에서 저는 말을 전하지 않기로 했습니다. 전할수록 커지더라고요.", now - 9 * 3_600_000);
   post(8, 5, 1, "저는 반찬을 보내기 전에 꼭 물어봐요. 물어보니까 며느리가 먼저 전화하던데요.", now - 50 * 3_600_000);
   reply(6, 4, 3, "우리 집도 그랬습니다. 올해는 각자 담그기로 하니 오히려 편해졌어요.", now - 15 * 3_600_000, false);
+
+  // 고민방: 회원이 직접 올린 고민 (prompt_id 없음)
+  post(9, 5, null, "휴대전화로 기차표 사는 게 어려워요. 손주한테 자꾸 물어보기가 미안하네요.", now - 28 * 3_600_000);
+  post(10, 4, null, "퇴직하고 나니 하루가 참 깁니다. 다들 낮에는 무엇을 하며 지내세요?", now - 18 * 3_600_000);
+  post(11, 3, null, "무릎이 아파서 계단 있는 집이 걱정이에요. 이사를 가자니 정든 이웃이 아쉽고요.", now - 5 * 3_600_000);
+  post(12, 5, 101, "아버지 손 잡고 영도다리 드는 걸 보러 갔어요. 종소리가 나면 다들 고개를 들었지요.", now - 30 * 3_600_000);
+  post(13, 2, 102, "전차 타고 온천장까지 가던 날은 소풍 같았습니다. 창가 자리가 제일 좋았어요.", now - 22 * 3_600_000);
+  post(14, 4, 103, "송도에서 친구들과 노래 부르다 목이 다 쉬었습니다. 그래도 또 갔지요.", now - 12 * 3_600_000);
+  reply(9, 2, 5, "저도 처음엔 역에 가서 샀습니다. 창구에서 친절하게 알려 주더라고요.", now - 26 * 3_600_000, false);
+
+  // 혼자서도 답장 확인과 친구 수락을 시연할 수 있도록 박금자에게 미리 온 소식
+  reply(5, 5, 1, "시장 죽집 좋지요. 저는 팥죽을 자주 먹어요. 어떤 죽을 좋아하세요?", now - 3 * 3_600_000, false);
+  insert(db, "connections", { id: 3, a: 1, b: 3, requester: 3, status: "pending", known: "new", greeting: "저도 요리를 좋아해요. 겨울에 자주 끓이는 국이 있으세요?", created_at: now - 2 * 3_600_000, updated_at: now - 2 * 3_600_000 });
+
+  // 박금자의 가상 걸음 수: 어제와 오늘
+  insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
+  insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
 
   insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: "이번 달은 노래에 얽힌 이야기를 짧게 들려주세요. 듣기만 하셔도 좋아요.", closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
   const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });

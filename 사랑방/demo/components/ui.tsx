@@ -4,7 +4,8 @@ import { REPORT_REASONS } from "@/lib/options";
 
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
-export type PostView = { id: number; author: Person; text: string | null; voice: Voice; at: number; prompt: string; replies: number };
+export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number };
+export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number };
 
 export async function api<T = { ok: boolean }>(method: string, path: string, body?: object): Promise<T> {
   let res: Response;
@@ -17,6 +18,8 @@ export async function api<T = { ok: boolean }>(method: string, path: string, bod
   if (!res.ok) throw new Error(data.error ?? "잠시 문제가 생겼어요. 다시 눌러 주세요.");
   return data as T;
 }
+// 회원을 바꾸면 이전 회원의 화면이 남지 않도록 새로 불러온다. 9번은 운영자다.
+export const enterAs = (id: number) => api("POST", "demo/enter", { id }).then(() => location.assign(id === 9 ? "/admin" : "/"));
 export const message = (e: unknown) => (e instanceof Error ? e.message : "잠시 문제가 생겼어요.");
 
 export function useApi<T>(path: string, poll = 0) {
@@ -81,7 +84,7 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
     <House who={who} />
     <div className="min-w-0">
       <p className="font-bold">{who.nick}{who.admin ? "" : " 님"}</p>
-      {at ? <p className="text-[.8rem] text-soft">{time.format(at)}</p> : null}
+      {at ? <p className="text-[.95rem] text-soft">{time.format(at)}</p> : null}
     </div>
   </div>
 );
