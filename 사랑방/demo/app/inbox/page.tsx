@@ -7,7 +7,7 @@ type Inbox = {
   chats: { id: number; user: Person; last: string; unread: number }[];
   replies: { id: number; postId: number; author: Person; text: string | null; at: number; unread: boolean }[];
 };
-const New = () => <span className="self-start rounded-full bg-camellia px-3 py-0.5 text-[.8rem] font-bold text-white">새 소식</span>;
+const New = () => <span className="self-start rounded-full bg-camellia px-3 py-0.5 text-[.95rem] font-bold text-white">새 소식</span>;
 export default function InboxPage() {
   const { data, error, reload } = useApi<Inbox>("inbox", 5000);
   if (!data) return <Loading error={error} reload={reload} />;
@@ -19,7 +19,7 @@ export default function InboxPage() {
         <p className="font-bold text-stamen">오늘 걸으신 걸음</p>
         <p className="text-[2.2rem] leading-tight font-extrabold tabular-nums">{data.steps.today === null ? "아직 기록이 없어요" : `${data.steps.today.toLocaleString("ko-KR")}걸음`}</p>
         <p>{data.steps.yesterday === null ? "" : `어제 ${data.steps.yesterday.toLocaleString("ko-KR")}걸음 · `}나에게만 보여요</p>
-        <p className="text-[.8rem]">시연용 가상 걸음 수예요.</p>
+        <p className="text-[.95rem]">시연용 가상 걸음 수예요.</p>
       </section>
     ) : null}
     <div className="page">

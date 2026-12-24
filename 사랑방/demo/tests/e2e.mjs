@@ -293,7 +293,8 @@ try {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
-      assert.equal(await pg.locator("header").count(), ["/lounge", "/friends", "/inbox"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
+      assert.equal(await pg.locator("header").count(), ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
+      if (["/settings", "/demo", "/admin"].includes(url)) assert.equal(await pg.evaluate(() => document.querySelector("main .page").lastElementChild.getAttribute("aria-label")), "설정 메뉴", `${url} 전환 줄은 맨 아래`);
       if (url === "/settings") {
         assert.equal(await btn(pg, "사랑방 떠나기").isVisible(), false);
         if (!i) await shot(pg, "settings");
@@ -302,12 +303,23 @@ try {
       }
       if (css) await pg.addStyleTag({ content: css });
       const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 56).length }));
+      // 팀 규칙: 글자는 최소 14pt(약 19px)
+      const tiny = await pg.evaluate(() => {
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const found = [];
+        while (walk.nextNode()) {
+          const e = walk.currentNode.parentElement;
+          if (walk.currentNode.data.trim() && e.checkVisibility() && !e.closest("svg, .sr-only, script, style, nextjs-portal, next-route-announcer") && parseFloat(getComputedStyle(e).fontSize) < 18.9) found.push(e.textContent.slice(0, 20));
+        }
+        return found;
+      });
+      if (tiny.length) problems.push(`${i ? "200%" : "320px"} ${url}: 작은 글자 ${tiny.join(" / ")}`);
       if (r.over > 0 || r.small) problems.push(`${i ? "200%" : "320px"} ${url}: 넘침 ${r.over}px, 작은 버튼 ${r.small}개`);
       if (url === "/") await shot(pg, i ? "home-200" : "home-320");
     }
   }));
   assert.deepEqual(problems, []);
-  ok("320px와 글자 200%에서 넘침 없음, 브라우저 오류 없음");
+  ok("320px와 글자 200%에서 넘침 없음, 글자 19px 이상, 브라우저 오류 없음");
 } catch (e) {
   console.error("✖", e, problems, out.slice(-1500));
   if (shots && browser) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `fail-${i}.png`) }).catch(() => {});

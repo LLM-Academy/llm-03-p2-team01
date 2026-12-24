@@ -42,8 +42,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const joining = path === "/onboarding";
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-white shadow-xl">
-      {/* 고민방, 친구, 내 소식은 화면 제목이 바로 나오므로 서비스 이름 줄을 두지 않는다. */}
-      {me && ["/lounge", "/friends", "/inbox"].includes(path) ? null : (
+      {/* 서비스 이름 줄은 홈과 안쪽 화면에만 둔다. 다른 탭은 화면 제목이 바로 나온다. */}
+      {me && ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(path) ? null : (
         <header className="flex items-center justify-between bg-white pr-2 pl-5 text-sea">
           <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
           {me && path === "/" ? <WeatherBadge /> : null}
@@ -67,10 +67,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             const on = n.href === "/" ? ["/", "/today", "/memory", "/welfare", "/scam"].includes(path) : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/inbox" ? data.unread.news : n.href === "/friends" ? data.unread.requests : 0;
             return (
-              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[min(.8rem,6vw)] font-bold ${on ? "bg-foam text-sea" : "text-soft"}`}>
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-foam text-sea" : "text-soft"}`}>
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-camellia px-1.5 text-center text-[.7rem] text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 소식"}</span></span> : null}
+                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-camellia px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 소식"}</span></span> : null}
               </Link>
             );
           })}

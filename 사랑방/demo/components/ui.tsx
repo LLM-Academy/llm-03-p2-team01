@@ -84,7 +84,7 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
     <House who={who} />
     <div className="min-w-0">
       <p className="font-bold">{who.nick}{who.admin ? "" : " 님"}</p>
-      {at ? <p className="text-[.8rem] text-soft">{time.format(at)}</p> : null}
+      {at ? <p className="text-[.95rem] text-soft">{time.format(at)}</p> : null}
     </div>
   </div>
 );

@@ -14,7 +14,7 @@ const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number;
       <h3 className="font-bold">{title}</h3>
       <p className="text-[2.4rem] leading-none font-extrabold text-sea">{v === null ? "측정 전" : `${v}%`} <span className="text-[1rem] font-semibold text-soft">{r.den}명 중 {r.num}명</span></p>
       <div className="relative h-4 rounded-full bg-foam" aria-hidden="true"><div className="h-full rounded-full bg-sea" style={{ width: `${v ?? 0}%` }} /><div className="absolute -inset-y-1 w-1 bg-camellia" style={{ left: `${goal}%` }} /></div>
-      <p className="text-[.8rem] text-soft">빨간 선은 잠정 목표 {goal}%. {note}</p>
+      <p className="text-[.95rem] text-soft">빨간 선은 잠정 목표 {goal}%. {note}</p>
     </div>
   );
 };
@@ -28,7 +28,6 @@ export default function AdminPage() {
   const none = (list: unknown[], text: string) => (list.length ? null : <p className="pt-2 text-soft">{text}</p>);
   return (
     <div className="page">
-      <SubTabs />
       <h1>운영 화면</h1>
       <p className="rounded-xl bg-stamen px-4 py-3 font-bold">가상 회원 {data.metrics.members}명으로 계산한 값입니다. 실증 결과가 아닙니다.</p>
       <Problem text={problem} />
@@ -51,6 +50,7 @@ export default function AdminPage() {
         <label className="flex flex-col gap-2 font-bold">고민<textarea id="question" className="field font-normal" rows={2} maxLength={60} value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} /></label>
         <button className="btn main" disabled={busy}>오늘의 고민으로 올리기</button>
       </form>
+      <SubTabs />
     </div>
   );
 }

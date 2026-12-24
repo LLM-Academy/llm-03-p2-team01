@@ -19,7 +19,7 @@ export default function ScamPage() {
           </article>
         ))}
       </section>
-      <p className="text-[.8rem] text-soft">금융위원회·금융감독원 안내와 정책브리핑을 바탕으로 쉽게 고쳐 썼어요. 2026년 12월 24일에 확인했어요.</p>
+      <p className="text-[.95rem] text-soft">금융위원회·금융감독원 안내와 정책브리핑을 바탕으로 쉽게 고쳐 썼어요. 2026년 12월 24일에 확인했어요.</p>
     </div>
   );
 }

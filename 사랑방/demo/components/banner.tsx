@@ -7,7 +7,7 @@ export default function Banner() {
   return (
     <section aria-label="배너" className="bg-sea text-white">
       <div className="flex flex-col items-start gap-2 px-5 pt-4 pb-4">
-        <p className="rounded-full bg-stamen px-3 py-0.5 text-[.8rem] font-bold text-deep">{BANNER.badge}</p>
+        <p className="rounded-full bg-stamen px-3 py-0.5 text-[.95rem] font-bold text-deep">{BANNER.badge}</p>
         <h1 className="text-[1.3rem]! text-balance">{BANNER.title}</h1>
         <p>{BANNER.note}</p>
       </div>

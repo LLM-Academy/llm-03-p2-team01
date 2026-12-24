@@ -18,7 +18,7 @@ export default function ScamTicker() {
       <Link href="/scam" className="grid min-w-0 flex-1 basis-[9rem] py-3 pl-5">
         {SCAMS.map((s, n) => (
           <span key={s.kind} className={`col-start-1 row-start-1 flex flex-col ${n === i ? "" : "invisible"}`}>
-            <span className="text-[.8rem] font-bold">사기 조심 · {s.kind}</span>
+            <span className="text-[.95rem] font-bold">사기 조심 · {s.kind}</span>
             <span className="leading-snug font-extrabold">{s.text}</span>
           </span>
         ))}

@@ -21,7 +21,7 @@ export default function MemoryTalk() {
       <p className="font-bold text-sea">그때 그 부산 · {prompt.topic}</p>
       <section className="flex flex-col items-start gap-3">
         <MemoryPicture id={prompt.id} className="w-full rounded-2xl" />
-        <p className="text-[.8rem] text-soft">새로 그린 그림이에요. 실제 사진이 아니에요.</p>
+        <p className="text-[.95rem] text-soft">새로 그린 그림이에요. 실제 사진이 아니에요.</p>
         <p>{story}</p>
         <h1>{prompt.text}</h1>
         <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
