@@ -94,6 +94,8 @@ export function openDb(file: string): DB {
   if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "comment_at")) db.exec("ALTER TABLE users ADD COLUMN comment_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "ai_due")) db.exec("ALTER TABLE posts ADD COLUMN ai_due INTEGER; ALTER TABLE posts ADD COLUMN ai_text TEXT; ALTER TABLE posts ADD COLUMN ai_ready INTEGER NOT NULL DEFAULT 0; ALTER TABLE posts ADD COLUMN ai_at INTEGER; ALTER TABLE posts ADD COLUMN ai_read_at INTEGER");
+  // 말동무의 AI 회사가 앤트로픽에서 구글로 바뀌었다. 예전 동의는 거두고 다시 여쭙는다.
+  if (!one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version) db.exec("UPDATE users SET talk_at=NULL; PRAGMA user_version = 1");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
     addMemories(db);

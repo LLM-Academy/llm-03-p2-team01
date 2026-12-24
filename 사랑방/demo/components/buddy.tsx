@@ -1,16 +1,16 @@
-// 사랑방의 AI 캐릭터. 앱 아이콘의 집에 얼굴을 넣어 직접 그렸다. 정식 캐릭터가 정해지면 이 그림과 lib/options.ts의 BUDDY만 바꾼다.
+// 사랑방의 AI 캐릭터. 스윗·다정형 할머니를 앱 아이콘의 집 안에 넣었다. 같은 할머니 그림을 쓰는 가상 이웃과 헷갈리지 않게 지붕은 방이에게만 쓴다.
+// 그림을 바꿀 때는 public/character의 파일과 lib/options.ts의 BUDDY를 바꾼다. 원본은 사랑방/character/할무니.webp다.
 export default function Buddy({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-      <ellipse cx="60" cy="112" rx="34" ry="5" fill="#2a2620" opacity=".15" />
-      <path d="M46 96v13M74 96v13" stroke="#60584c" strokeWidth="7" strokeLinecap="round" />
-      <path d="M24 72Q10 66 9 50M96 72q14 8 14 22" fill="none" stroke="#60584c" strokeWidth="7" strokeLinecap="round" />
-      <path d="M80 14h12v22H80z" fill="#89734c" />
-      <path d="M24 48 60 18l36 30v44q0 8-8 8H32q-8 0-8-8z" fill="#fff" stroke="#60584c" strokeWidth="3" />
-      <path d="M13 53 60 13l47 40" fill="none" stroke="#bf3f17" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M40 62q5-7 10 0M70 62q5-7 10 0" fill="none" stroke="#2a2620" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="36" cy="73" r="6" fill="#f4a58a" /><circle cx="84" cy="73" r="6" fill="#f4a58a" />
-      <path d="M50 73q10 13 20 0z" fill="#8f2f14" stroke="#2a2620" strokeWidth="3" strokeLinejoin="round" />
+      <clipPath id="buddy-house"><path d="M60 12 108 54v52q0 10-10 10H22q-10 0-10-10V54z" /></clipPath>
+      <g clipPath="url(#buddy-house)">
+        <path d="M0 0h120v120H0z" fill="#fff8e6" />
+        <image href="/character/grandma.webp" x="21" y="29" width="78" height="131" />
+      </g>
+      <path d="M84 13h12v18H84z" fill="#89734c" />
+      <path d="M12 54v52q0 10 10 10h76q10 0 10-10V54" fill="none" stroke="#60584c" strokeWidth="3" />
+      <path d="M7 56 60 9l53 47" fill="none" stroke="#bf3f17" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

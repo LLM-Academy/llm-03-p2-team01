@@ -518,6 +518,21 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
+test("말동무의 AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "talk-")), "old.sqlite");
+  const old = openDb(file);
+  old.exec("UPDATE users SET talk_at=1 WHERE id=1; PRAGMA user_version = 0");
+  old.close();
+  const now = openDb(file);
+  assert.equal(getUser(now, 1)!.talk_at, null);
+  now.exec("UPDATE users SET talk_at=2 WHERE id=1");
+  now.close();
+  const again = openDb(file);
+  assert.equal(getUser(again, 1)!.talk_at, 2);
+  again.close();
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
 test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () => {
   for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
   for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);

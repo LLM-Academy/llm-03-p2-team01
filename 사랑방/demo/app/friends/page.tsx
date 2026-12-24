@@ -4,10 +4,26 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, House, Listen, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
+import { api, House, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
 type Pick = Person & { same: string[] };
 type Friends = { on: boolean; requests: { id: number; user: Person; greeting: string }[]; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
+
+const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
+const PEOPLE = "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M22 9v8M18 13h8";
+// 누르면 아래에 목록이 열리는 큰 상자. 새 요청이 있으면 노랗게 눈에 띈다.
+function Fold({ id, title, note, alert = false, d, open, onClick }: { id: string; title: string; note: string; alert?: boolean; d: string; open: boolean; onClick: () => void }) {
+  return (
+    <button className={`flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl border-3 px-5 py-6 text-left shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter ${alert ? "border-sun bg-butter" : "border-line bg-white"}`} aria-expanded={open} aria-controls={id} onClick={onClick}>
+      <span className="grid size-[min(68px,16vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg></span>
+      <span className="min-w-0 grow">
+        <span className="block text-[max(19px,min(1.4rem,7.5vw))] leading-tight font-extrabold text-umber">{title}</span>
+        <span className={`mt-1 block text-[max(19px,min(1rem,6vw))] leading-snug ${alert ? "font-bold text-coral" : "text-soft"}`}>{note}</span>
+      </span>
+      <span className="shrink-0 text-[max(19px,min(1rem,6vw))] font-bold underline underline-offset-4">{open ? "접기" : "펼치기"}</span>
+    </button>
+  );
+}
 
 export default function FriendsPage() {
   const { me, refresh } = useMe();
@@ -15,6 +31,7 @@ export default function FriendsPage() {
   const { data, error, reload } = useApi<Friends>("friends", 5000);
   const [greet, setGreet] = useState(0);
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); await reload(); });
@@ -22,10 +39,7 @@ export default function FriendsPage() {
   return (
     <div className="page">
       <h1>친구</h1>
-      <button className="btn line justify-between! text-left!" aria-expanded={open} aria-controls="finder" onClick={() => setOpen(!open)}>
-        <span>친구 요청{data.requests.length ? <span className="text-coral"> · 받은 요청 {data.requests.length}개</span> : null}</span>
-        <span className="shrink-0 underline underline-offset-4">{open ? "접기" : "펼치기"}</span>
-      </button>
+      <Fold id="finder" title="친구 요청" note={data.requests.length ? `받은 요청 ${data.requests.length}개` : "새 요청 없음"} alert={!!data.requests.length} d={ASK} open={open} onClick={() => setOpen(!open)} />
       <div id="finder" hidden={!open}>
       <div className="flex flex-col gap-4">
       <h2>받은 요청</h2>
@@ -34,11 +48,8 @@ export default function FriendsPage() {
         <article key={r.id} className="card">
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
           <p>“{r.greeting}”</p>
-          <Listen text={r.greeting} />
           <button className="btn main" disabled={busy} onClick={() => answer(r.id, "accept")}>친구 할래요</button>
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, "reject")}>다음에요</button>
-          <p className="text-soft">거절해도 상대에게 알리지 않아요.</p>
-          <Safety who={r.user} onBlocked={reload} />
         </article>
       ))}
       {data.sent.length ? <section><h2>보낸 요청</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
@@ -46,8 +57,9 @@ export default function FriendsPage() {
       </div>
       <Problem text={problem} />
       {me.admin ? null : (
-        <section>
-          <h2>나와 비슷한 이웃</h2>
+        <>
+          <Fold id="picks" title="추천 친구" note={data.picks.length ? `오늘 ${data.picks.length}명` : data.on ? "오늘은 없어요" : "꺼져 있어요"} d={PEOPLE} open={picking} onClick={() => setPicking(!picking)} />
+          <section id="picks" aria-label="추천 친구" hidden={!picking}>
           {data.picks.length ? data.picks.map((p) => greet === p.id ? (
             <div key={p.id} className="flex flex-col gap-2 py-3">
               <Greet who={p} onCancel={() => setGreet(0)} onDone={() => { setGreet(0); reload(); }} />
@@ -58,11 +70,12 @@ export default function FriendsPage() {
               <div className="flex items-center gap-4"><span className="relative shrink-0 rounded-full border-4 border-sun p-1"><House who={p} size={64} /><span className="absolute -right-2 -bottom-2 min-w-8 rounded-full border-2 border-white bg-coral px-1.5 text-center text-[.95rem] leading-snug font-bold text-white" aria-hidden="true">{p.same.length}</span></span><div className="min-w-0"><p className="font-extrabold">{p.nick} 님</p><p className="leading-snug"><span className="block text-soft">나와 같은 점 {p.same.length}개</span>{p.same.join(", ")}</p></div></div>
               <div className="flex flex-wrap gap-2"><button className="btn main flex-1" onClick={() => setGreet(p.id)}>친구 요청하기</button><button className="btn plain" disabled={busy} aria-label={`${p.nick} 님 숨기기`} onClick={() => hide(p.id)}>숨기기</button></div>
             </article>
-          )) : <p className="pt-2 text-soft">{data.on ? "오늘은 소개할 이웃이 더 없어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
-        </section>
+          )) : <p className="pt-2 text-soft">{data.on ? "오늘은 추천할 친구가 더 없어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
+          </section>
+        </>
       )}
       <section>
-        <h2>내 친구</h2>
+        <h2 className="text-[1.5rem]!">내 친구</h2>
         {data.friends.length ? data.friends.map((c) => <div key={c.id} className="item"><Name who={c.user} /><Link className="btn line" href={`/chats/${c.id}`}>이야기하기</Link></div>) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
     </div>

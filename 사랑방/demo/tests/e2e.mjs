@@ -18,15 +18,16 @@ const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
     const asked = JSON.parse(body);
+    // 말동무는 Gemini
+    if (req.url.endsWith(":generateContent")) {
+      ai.talks.push(asked);
+      res.writeHead(ai.asleep ? 503 : 200, { "Content-Type": "application/json" });
+      const said = asked.contents.at(-1).parts[0].text;
+      return setTimeout(() => res.end(JSON.stringify(ai.asleep ? { error: { code: 503, status: "UNAVAILABLE", message: "x" } } : { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ text: `${said.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }) }] }, finishReason: "STOP", index: 0 }] })), 300);
+    }
     if (asked.system.includes("짧은 댓글을 단다")) {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ id: "msg_4", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
-    }
-    if (asked.system.includes("AI 캐릭터")) {
-      ai.talks.push(asked);
-      res.writeHead(ai.asleep ? 400 : 200, { "Content-Type": "application/json" });
-      const said = asked.messages.at(-1).content;
-      return setTimeout(() => res.end(JSON.stringify(ai.asleep ? { type: "error", error: { type: "invalid_request_error", message: "x" } } : { id: "msg_2", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: `${said.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })), 300);
     }
     if (asked.system.includes("친구에게 보낼")) {
       ai.chats.push(asked);
@@ -40,7 +41,7 @@ const fake = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, ANTHROPIC_API_KEY: "test", ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, ANTHROPIC_API_KEY: "test", ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
 let out = "";
 server.stdout.on("data", (d) => (out += d));
 server.stderr.on("data", (d) => (out += d));
@@ -160,11 +161,14 @@ try {
   assert.equal(await a.getByText("친구가 되고 싶어 해요").count(), 0);
   await shot(a, "inbox");
   await a.goto("/friends");
-  await btn(a, "친구 요청 · 받은 요청 1개").waitFor();
+  await a.locator("[aria-controls=finder]").filter({ hasText: "받은 요청 1개" }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
+  const sizeOf = (name) => a.getByRole("heading", { name, exact: true }).evaluate((e) => getComputedStyle(e).fontSize);
+  assert.equal(await sizeOf("내 친구"), await sizeOf("친구"));
   await shot(a, "friends-folded");
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");
+  assert.deepEqual(await a.locator("#finder article button").allTextContents(), ["친구 할래요", "다음에요"]);
   await btn(a, "친구 할래요").click();
   await a.waitForURL(/chats/);
   await a.getByText("겨울에 자주 끓이는 국").waitFor();
@@ -172,6 +176,9 @@ try {
 
   await a.goto("/friends");
   const picks = a.getByRole("article").filter({ hasText: "나와 같은 점" });
+  await a.locator("[aria-controls=picks]").filter({ hasText: "추천 친구" }).filter({ hasText: "3명" }).waitFor();
+  assert.equal(await picks.first().isVisible(), false);
+  await a.locator("[aria-controls=picks]").click();
   await picks.first().waitFor();
   assert.equal(await picks.count(), 3);
   await shot(a, "friends");
@@ -514,6 +521,7 @@ try {
     await drag(-150);
     await w.getByText("2 / 3").waitFor();
     await w.getByText("시연용 그림").waitFor();
+    for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
     const under = async () => (await btn(w, "친구 요청").boundingBox()).y + 56 - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y;
     const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
     assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 300, `사진은 정사각형 ${photo.width}x${photo.height}`);
@@ -562,7 +570,7 @@ try {
     await shot(g, "buddy");
     assert.equal((await g.request.post("/api/ai/buddy", { data: { lines: [{ me: true, text: "안녕" }] } })).status(), 403);
     await btn(g, "눌러서 말하기").click();
-    await g.getByText("AI 회사(미국 앤트로픽)").waitFor();
+    await g.getByText("AI 회사(미국 구글)").waitFor();
     await g.getByText("브라우저 회사의 서버로").waitFor();
     await shot(g, "buddy-consent");
     assert.equal(ai.talks.length, 0);
@@ -573,7 +581,7 @@ try {
     await g.getByText("조금 더 들려주시겠어요?").waitFor();
     await talk("두부를 샀지요.");
     await g.getByText("두부를 샀지요. 그러셨군요.").waitFor();
-    assert.deepEqual(ai.talks.at(-1).messages.map((m) => m.role), ["user", "assistant", "user"]);
+    assert.deepEqual(ai.talks.at(-1).contents.map((m) => m.role), ["user", "model", "user"]);
     assert.equal(await g.evaluate(() => window.read.at(-1)), "두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?"); // 대답을 소리로 읽는다
     await shot(g, "buddy-talk");
     // '다 말했어요'를 누르지 않아도 4초 조용하면 대답한다. 그 전에는 끊지 않는다
@@ -713,7 +721,7 @@ try {
     for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/chats", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
-      if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
+      if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
       if (url === "/memory") { await btn(pg, "옛날 사진").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
       if (url === "/lounge") { await btn(pg, "내 생각 말하기").click(); await btn(pg, "내 고민 말하기").click(); await btn(pg, "이웃들의 생각").click(); }
       assert.equal(await pg.locator("header").count(), ["/friends", "/chats", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
