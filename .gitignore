@@ -1,0 +1,43 @@
+# Git Ignore 파일
+subjectlist
+데이터산출물
+/text
+
+# 비밀 정보 (API 키 등)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# 로그와 임시 파일
+*.log
+*.tmp
+*.bak
+
+# Office 임시 잠금 파일
+~$*
+
+# Claude Code 개인 설정
+.claude/settings.local.json
+CLAUDE.local.md
+
+# 운영체제와 편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

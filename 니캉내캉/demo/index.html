@@ -1,0 +1,527 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>니캉내캉 데모</title>
+<meta name="theme-color" content="#fff7f9"><link rel="icon" href="data:image/png;base64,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"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="니캉내캉">
+<style>
+:root{color-scheme:light;--ink:#2c1720;--sub:#6d4d5a;--line:#efd5df;--red:#b81f57;--soft:#fdeaf1;--bg:#fff7f9;--ok:#1d7a3a}
+html{font-size:19px}html.xl{font-size:22px}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:#ead9e0;color:var(--ink);font:1rem/1.55 "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overscroll-behavior:none}
+#app{position:relative;height:100dvh;max-width:440px;margin:auto;background:var(--bg);overflow:hidden}
+@media(min-width:600px){body{display:grid;place-items:center;min-height:100dvh}#app{width:412px;height:min(880px,calc(100dvh - 32px));border-radius:44px;border:10px solid #2c1720;box-shadow:0 24px 60px #2c172040}}
+h1,h2,p{margin:0}h1{font-size:1.75rem;line-height:1.3;letter-spacing:-.02em;outline:0}h2{font-size:1.15rem;margin:1.7rem 0 .6rem}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}button:focus-visible{outline:3px solid #2370cd;outline-offset:2px}button:active{transform:scale(.98)}button:disabled{cursor:default;transform:none}
+.sub{color:var(--sub);font-size:.9rem}.trial{font-size:.8rem;color:var(--sub);margin-top:1.6rem}svg{width:1.7rem;height:1.7rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#main,.view{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}.view{background:var(--bg);z-index:2;animation:in .22s ease-out}@keyframes in{from{transform:translateY(24px);opacity:0}}
+.top{display:flex;justify-content:space-between;align-items:center;padding:.6rem 1rem;gap:.6rem;min-height:3.6rem}.top b{color:var(--red);font-size:1.15rem}.sos{color:#a3171f;border:2px solid #e3b4b7;border-radius:2rem;padding:.35rem .9rem;font-weight:700;min-height:2.6rem;background:#fff}.ic{width:2.8rem;height:2.8rem;display:grid;place-items:center;border-radius:50%}
+#page,#sbody{flex:1;overflow:auto;padding:.4rem 1.2rem 2rem}#nav{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--line);padding:.35rem .4rem calc(.35rem + env(safe-area-inset-bottom))}#nav button{display:grid;justify-items:center;gap:.1rem;font-size:.82rem;padding:.4rem 0;color:var(--sub);border-radius:1rem}#nav [aria-current]{color:var(--red);font-weight:700}#nav [aria-current] svg{fill:var(--soft)}
+.hero{background:var(--red);color:#fff;border-radius:1.5rem;padding:1.3rem 1.25rem;margin:1rem 0 .8rem}.hero h2{font-size:1.5rem;line-height:1.35;margin:.2rem 0 .4rem}.cta{display:block;width:100%;min-height:3.6rem;border-radius:1.1rem;background:var(--red);color:#fff;font-weight:700;font-size:1.15rem;margin-top:1rem;padding:.5rem 1rem}.cta.inv{background:#fff;color:var(--red)}.cta:disabled{background:#ecdfe4;color:#6d5a62}
+.line{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:1.1rem;padding:.8rem 1rem;margin-top:.6rem;min-height:3.6rem}.line span{flex:1}.line small{display:block;color:var(--sub);font-size:.85rem;line-height:1.4}.line svg{color:var(--red)}.danger b{color:#a3171f}.sw{width:3.1rem;height:1.8rem;border-radius:1rem;background:#cbb6be;position:relative;flex:none;transition:.15s}.sw::after{content:"";position:absolute;width:1.4rem;height:1.4rem;border-radius:50%;background:#fff;top:.2rem;left:.2rem;transition:.15s}[aria-checked=true] .sw{background:var(--ok)}[aria-checked=true] .sw::after{left:1.5rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:1.3rem;padding:1.1rem;margin-top:.9rem}.card p+p,.card .row+p{margin-top:.55rem}.row{display:flex;align-items:center;gap:.8rem}.row b{font-size:1.25rem}.av{width:3.2rem;height:3.2rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:1.4rem;flex:none}.why{background:var(--soft);border-radius:.8rem;padding:.6rem .8rem;font-size:.92rem}.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}.chips span{background:var(--soft);color:#8f1541;border-radius:1rem;padding:.15rem .75rem;font-size:.9rem}
+.bigt{font-size:1.35rem;font-weight:700;margin-top:0!important}.tag{background:#fff3d6;border-radius:.8rem;padding:.55rem .8rem;font-weight:700}.tag.ok{background:#e4f4e8;color:#145c2a}.faces{display:flex;gap:1rem}.faces div{display:grid;justify-items:center;font-size:.88rem;gap:.2rem}.safe{margin:0;padding-left:1.2rem}.safe li{margin:.25rem 0}.empty{text-align:center;padding:3rem 0}.empty svg{width:4rem;height:4rem;color:var(--red);stroke-width:1.4;margin-bottom:.8rem}
+#hello{justify-content:space-between;padding:2.2rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));overflow:auto}#hello img{width:6rem;border-radius:1.6rem;margin-bottom:1.4rem}#hello h1{font-size:2.1rem;margin-bottom:.8rem}#hello .second{background:none;color:var(--red);margin-top:.3rem}
+.prog{flex:1;height:.55rem;border-radius:1rem;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--red);border-radius:1rem;transition:width .25s}#fbody{flex:1;overflow:auto;padding:.6rem 1.3rem 1rem}#fbody h1+.sub{margin-top:.4rem}.opts{display:grid;gap:.65rem;margin-top:1.2rem}.opts.two{grid-template-columns:1fr 1fr}.opts button{min-height:3.7rem;border:2px solid var(--line);background:#fff;border-radius:1.1rem;font-weight:700;font-size:1.15rem;padding:.5rem}.opts [aria-pressed=true]{background:var(--soft);border-color:var(--red);color:var(--red)}
+.mic{display:grid;justify-items:center;padding:.5rem 1rem calc(.8rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}#fheard{min-height:1.5rem;font-size:.9rem;color:var(--sub);text-align:center}.orb{width:4.4rem;height:4.4rem;border-radius:50%;background:#cbb6be;color:#fff;display:grid;place-items:center;margin:.3rem}.orb.off{background:var(--red)}.orb.speak{background:#8f6b79}.orb.listen{background:var(--ok);animation:pulse 1.4s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 #1d7a3a73}100%{box-shadow:0 0 0 1.3rem #1d7a3a00}}#ostat{font-weight:700}
+.dark{background:#2c1720;color:#fff;align-items:center;text-align:center}#ring{justify-content:space-between;padding:5rem 1.5rem 4rem}#ring h1{font-size:2rem;margin-top:.4rem}.dark .sub{color:#e6cdd7}.pair{display:flex;gap:4.5rem}.pair button{display:grid;justify-items:center;gap:.5rem;font-weight:700}.pair i{width:5rem;height:5rem;border-radius:50%;display:grid;place-items:center}.yes i{background:#1d7a3a;animation:pulse 1.4s infinite}.no i{background:#b3261e}.no svg,.end svg{transform:rotate(135deg)}
+#call{padding:1rem 1.1rem calc(1rem + env(safe-area-inset-bottom));gap:.5rem}#log{flex:1;width:100%;min-height:5rem;overflow:auto;text-align:left;font-size:.95rem}#log p{border-radius:1rem;padding:.5rem .8rem;margin-bottom:.4rem;max-width:90%;width:fit-content}#log .q{background:#47303a}#log .a{background:#1d5e34;margin-left:auto}#log .w{margin:auto;color:#f5c5d6;font-weight:700}#chint{font-size:.9rem;font-weight:700;color:#ffd9e6;min-height:1.4rem}#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem;width:100%}#keys button{background:#47303a;border-radius:1rem;font-size:1.45rem;line-height:1.1;font-weight:700;min-height:3.1rem}#keys small{display:block;font-size:.68rem;font-weight:400;color:#e6cdd7}.end{background:#b3261e;border-radius:2rem;min-height:3.3rem;width:100%;font-weight:700;display:flex;gap:.6rem;align-items:center;justify-content:center;flex:none}
+#greet{padding:2.5rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));justify-content:space-between}#gwho{display:flex;justify-content:center;gap:.7rem;margin-bottom:.8rem}#gq{font-size:1.45rem;line-height:1.45;font-weight:700;background:#47303a;border-radius:1.4rem;padding:1.6rem 1.1rem;margin:.6rem 0}#gnext{border:2px solid #8f6b79;border-radius:2rem;padding:.55rem 1.3rem;font-weight:700}
+.alarm{border-color:#b3261e;display:flex;justify-content:space-between;align-items:center;gap:.6rem}.alarm button,.wk button{border:2px solid var(--line);border-radius:.9rem;padding:.4rem .7rem;min-height:2.8rem;background:#fff}.chk{display:flex;align-items:center;gap:.8rem;width:100%;text-align:left;min-height:3.1rem;border-top:1px solid var(--line)}.chk i{width:1.7rem;height:1.7rem;border:2px solid #a98a96;border-radius:.5rem;flex:none;display:grid;place-items:center;color:#fff;font-style:normal}.chk[aria-checked=true] i{background:var(--ok);border-color:var(--ok)}.chk[aria-checked=true] i::after{content:"✓"}.wk{display:flex;gap:.5rem;align-items:center;margin:.6rem 0}.wk b{flex:1}.wk [aria-pressed=true]{border-color:var(--red);background:var(--soft);font-weight:700}
+#toast{position:absolute;left:1rem;right:1rem;bottom:6.2rem;z-index:5;background:#2c1720;color:#fff;border-radius:1rem;padding:.8rem 1rem;text-align:center}dialog{border:0;border-radius:1.6rem;padding:1.5rem;max-width:min(380px,92vw);color:var(--ink)}dialog::backdrop{background:#2c172099}dialog p{margin-top:.5rem}dialog .cta.red{background:#b3261e}dialog .plain{width:100%;min-height:3rem;font-weight:700;margin-top:.4rem}
+@media(max-height:740px){html{font-size:17px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.nm{font-size:1.45rem;font-weight:700;margin-top:.7rem}.nm small{font-size:.85rem;font-weight:400;color:var(--sub)}.av{overflow:hidden}.av svg,.stamps svg,.opts.pics svg{width:100%;height:100%;stroke:none}
+.lp{position:relative;height:7rem}.opts.stick{position:sticky;bottom:-1rem;margin-top:.6rem;padding:.6rem 0 1rem;background:var(--bg)}.lp svg{position:absolute;left:0;top:0;width:72%;height:100%;border-radius:.5rem;box-shadow:0 3px 9px #2c172055;stroke:none}.lp i{position:absolute;right:0;top:0;height:100%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 0 4%,var(--red) 4.5% 17%,#2c1720 17.5% 19%,transparent 19.5%),conic-gradient(#0000 0 8%,#fff3 12%,#0000 17% 58%,#fff3 62%,#0000 67%),repeating-radial-gradient(circle,#191919 0 2px,#2e2e2e 3px 4px)}
+.swipe{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;position:relative}.swipe[data-s=y]::after,.swipe[data-s=n]::after{content:"만나 볼래요";position:absolute;top:.8rem;left:.8rem;background:var(--ok);color:#fff;border-radius:.7rem;padding:.3rem .8rem;font-weight:700}.swipe[data-s=n]::after{content:"다음에요";left:auto;right:.8rem;background:#6d4d5a}
+.opts.pics button{padding:.4rem}.opts.pics svg{display:block;height:5rem;border-radius:.7rem;margin-bottom:.3rem}.opts .now{border-color:var(--ok);background:#e4f4e8}
+.stamps{list-style:none;padding:0;margin:0 0 .6rem;display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;text-align:center;font-size:.88rem;color:var(--sub)}.stamps li{display:grid;gap:.3rem}.stamps svg,.stamps i{width:100%;aspect-ratio:1;height:auto;border-radius:50%}.stamps svg{border:3px solid var(--red)}.stamps i{display:grid;place-items:center;border:2px dashed #cfaebb;font-style:normal;font-weight:700;background:#fff}.stamps .now{color:var(--ink);font-weight:700}.stamps .now i{border-color:var(--red);color:var(--red)}
+#match{position:absolute;inset:0;z-index:4;background:#b81f57f2;color:#fff;display:grid;place-content:center;justify-items:center;gap:1rem;text-align:center;font-size:1.2rem;font-weight:700}#match h1{font-size:3rem}#mpair{display:flex}#mpair .av{width:7rem;height:7rem;border:4px solid #fff}#mpair .av+.av{margin-left:-1.2rem}
+#talk{padding-bottom:calc(1.4rem + env(safe-area-inset-bottom))}#talk>p,#talk>.cta{margin-inline:1.2rem;width:auto}#tq{flex:1;display:grid;place-items:center;text-align:center;background:var(--red);color:#fff;border-radius:1.5rem;padding:1.5rem;font-size:1.75rem;line-height:1.45;font-weight:700;margin-bottom:.8rem}
+</style></head><body><div id="app">
+<div id="main"><div class="top"><b>니캉내캉</b><button class="sos" data-help>도움</button></div><main id="page"></main><nav id="nav" aria-label="메뉴"></nav></div>
+<section id="hello" class="view" hidden><div><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAABSYSURBVHhe7Z15dFX1tcf771tvMQ+K1DTUuqrVZx3ee62273XQOkAGxoCCIqLQghOCgDxkcKAVRREpWEQFi2ONaHIzMIQEyEASMt8kTJlzcxklMQSSQPJ9a+9zY+nvXiDDzb3nnN/ea30WZODmXLK/5+zf/u392z9ICImanxY6JToxJEoQtCI1dEr0DxJDorYVXTcdaSMeFgStKLzuMZAAoumDxB9NFAStSB0xRQQg6IsIQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBXETCD8cjbshoOAaEI7bfKMT0GYmYPg/wn7F9R8ExIAxxgyORMHy81781DSFRiL9mHBxDRyN2UARiB4YjZkAYQ3+nzzmGRCJ+2DgkhER5/3vN0F4ACddGwUGO0m8Utv34QaTe/RzyZq7CwRUfo/zdGFR+EI+KDbE4+NonyJ+9Gmn3P4/t109GbP8wOAaGI+GHE7xeMxiQ05Nzx109Brv+4zFk3r8QzumrcOT5Dahc8hEql36EsgUbUTzjLWSHLULyrU+wCEgU9Kf6erqgrwBCovhOH3/1WGRE/h8q3nOg8WA12s9fwJWsqbwO1R9tQ+bEZfw0IDEkXBscIbDjDwxH0s+momjaShx/Nx4tOwuB3EqgqBYorgNK3QYldcbn8qvQmuzEyfe3o2TmaiT/fDpiB4UjbthYr9e3O/oJIHQS4oaOgWNgBLImLseJlDzVv7tk32YfQM70lYgbOprDo8RQHz+zNwiJQuzACOz46cM4PG8Dzm3PB4pdgNNlOH9WGZB1BMj0AX0tp8IQQ0kdWlOKUbHkIyTfMp3FFCwxBwPtBBDbfxSSbpmO2s92qb7cIzuakImUu2ZzKEXOqf5cvxE6EfHDx8MxOBJ5UcvRFJ9j3N3zqrwdvbOQYErdaE4qgnPa64i7aozxNAiUmIOIPgIIiUJM35HIiFiEpgq36r9+sZaT9dg/9c+I7TuS1xZe19BTQici7uqxSBg+ARVLNht38IJqb4fuLvlV/ERwvRHN6yHHVaP5iel1HTZCGwGQU9Li9sLZFtVv/Wvt7She/D4/CfwqAo/zb//xQxzn810/u9zbiXsKhUelbpz+ZDeSbprG2SQ7PwnsL4BQw/lzpr2G9gttqrv2mjkX/I3Tp17X001osUuCOrEhETh41Ntx/U2pGw2fp2LH9VM4s2RXEdhbAKET4RgUjr2/n4PW+jOqj/aqUTYpc8IyzhD11HkoX0+5+6qXtgAHAuD8HRxw49jaGGPPwCTpXn9jawHQXXNb6CQ0FFeq/hkQO1d3Ckm3PMaLSvXaukLMwHAUTFlhZHiyy7wdtbfwhEMHn/4rYgeGeV2XHbC1AGjRe+TNL1S/DKjVfpqE2AFh3c4MUTYm6eZpaN5RAOT7ccHbWXIrcSH9EFLvfNJYD/i4RitjWwFQXj7lztm40HRO9cnAWns70sMX8W6zeo2dgTaoKinjQ4te1TkDRYkbR9/+Go4ho7stZLNiWwFQFoZKGMxg7th0LpvoqvPEDxuLlNufwPk9JUBOpbdjBor95WjPLkf6b+fY7ilgSwFQ7L/zpkfRfPy06otBsbZzLdj966d4B1q91stBu7IHn1prlDCoThloSt2oWv53rjdSr9PK2FIAlHnJnbFK9cOgWsnSDzkdq17rpaCUJ2Ve6rekAIU13g4ZaPKrcNaRzWlRqppVr9eq2E8AlDLsH4bqLTtUHwyqHU/K4VLrzm6O0abX3l/OQlvaQWB/hbdDBhrKPuVUIPP+BbYKg2wnALprUjFXQ1G56oNBtXN1J7Hjxkc4PFOv2RcUauRPetkod1CdMVgU1+HA7DUcmqnXa1VsJwAqb951xwy0nGxQfTCo1tZ6Hqn3zOWngHrNvogdHIEj8zYYFZ6qIwaLYhdq/vwZb8olhnhfsxWxnQDIwaippTN1/YG2rAdfMrJBPq5bhQRQ+5fPzSWAolqc2JDA4VlXM1pmxXYCoHx7etgLqu+ZwnIfX2mURvi4bhUqdz665htzCaCwBqe3JBt1SSIAc0ICoJJnM1ruE69zP4J6zb4gARx7J8Z0Aqj/OEUEYGaoKyvtvueBdtX9gm/7H1nBjfXqNfsidnAk6lZFm0sARbU49eEO3qCTEMikxF81Brvvmo3z3zWp/hdUa29rR0b4IqNt0sd1q9AaoGLxJnMJwOlC3VtbjTSoCMCcUJP69p9MxpnyOtUHg2qt9Y2cneK7p4/rVqE0qHP6G4DTBLvAHZTU4cj897g+Sb1eq2I7AdCdKW5wBPfomsnq8w6xODtbV0932X33zOM6nF7p/OoqVBpdUIO8Ccv56aRer1WxnwA8hXAlSz5QfTCoVv7uN0bDvI/r9QWJZcf1k3E2Ntvo1VUdMtDkVOJ8SjGSbzPOE1Kv16rYUgBUCr3nN8+graVV9cOg2b5xS7pcEk1hUPXLn5ijGK7YhePrHEZzj03if8KWAjDCoEgc35mj+mFQjMoyuESjk+FPB46hkdh37/PGsSWB7ARTofOFnLXIm/iyVINaBerCyn7oZdUXg2KFz63rUvjzPddGcUfYyY3bgpsNKqxBY3Qat5d2VcRmx7YCoKrLuCGROJEU3KcA3/1Dorp9oC7V3WTeN9/zFAjCYpgWv0W1yJ/0iu3u/oRtBUA4Bkdg72+ewYWzzapfBswyxy81eoK7ezJESMda4OPAnghB7DMaYTpi/86WclsJWwuAoCYU58INql8GxA6v/tJzVKL3dXUFyrrQ3sZ3X6YZoRA5puqs/oZ+RmENnzma/PPHe3yyhVmxvQCoN4AK0Co/SFD9s1ftaPw+zkZ1N/T5F+h8o8GR3CDTmlJi9Aj0pgjotfOr0ZZVhsx75xv1/zY9ItH2AiASrhnHfQKuf+xW/bRX7ERKPraNeJDLMrod+qjQCXeDIrDvD8/j/N5S44wg1XH9gefO35Zdjrzxy23V/OILLQRAdy8qQaDHeNk7W1V/9avVfLKTQx66+/fGXZPKENJ+/TQaY7KMNYE/06O04C1xo3lnIbIeWGh75yf0EADhOVacYvL8WavR7D6l+m6PrLXhDIoXb+TNLnra9Ibzd0ClCEk3TkXd6q1GOERN85eaBdBZ6JTp4jqc2LgNKbfPsFW9z+XQRwAd0GCJvqOQfPsMVG3ehrbmHp4W3d4O11d7sOd/nuaT6AIyXMJzUjQ9ZfKiXsJ30eme4Ri1XWugpzojz5CMJsd+njATf43xpPRb6GZy9BMAQQ5EU2IGhPHBuXSA1tmqY6prX9aoyZ3GJFH3Gd31ac/B6+f0MpSWpDv1thGTkD95BU5sTMQFOkWChPD9OKRqY3gGQTVF9LSgrzldaNt3GKc+SuKqUzruRLfpMISeAuiAYvUhkRwW0agh6tk9/MbnfJJbff4RNFUdZUc/W30MDYXlXGF6ZE00D8HYefOjxqA82hwKcm0M7c52zPja84tZKJz6GtcQ0Q5yY3Q6zsXtx7n4HJz5KoMbWqix3fn4KqT+6iljxhkNyvNHtsqC6C2Ai+DRojRGtO9Io2klJIpz79uvn8J/0vdQyEFfp+8zY0Uk7ThTaMTjUWktMnw8Px34ffxkMmemWCyD6evhfO6/HTe3uoIIwBdUukDFa1S/3wHVwFjMWTpOl/sXLPYeehsRgKA1IgBBa0QAnnIJiukpxuep8f3DONaP6fPA99DHHdPh6ftoY81UGZMQYzHM7+OqMVxFSnE+TZeJGRBmQGucQeFcVkEtl/we6KDbIC/ig4meAgiJQvzVYwxH7zeKnWbnzdOw97fPImvSS8ifvRrOhX9D6bJNKH1pM0qXb4bzhQ3If/JtZE9+BXvvfo5nDZPz8Gv0HxWUaklyeHJkduoho3m0afKtjyPj93ORM3YpCh/5C0pmvInSWWuYkplvoWjqa8gdvwwZ98zjDS9aHNM4VOM1Im118nNn0EoAdMcjh6fjE5P/+4/I++ObqNgYh1MZxTjnPtXp4xRp2mTz8Xp8m1XKewEFT6/B7l89aYiKBEU7wT5+vj8gkbHTDwxnh8+4ey5KZ78D99vfcLUo9e1ySQPl/T2bXDxdhujYG6CvZZfhwp4SNG7NwLG/xuLgs+uQed8CYz9gUIQhBjM94XoJLQTA6ct+o/guX/jsWhzfsd/v5wbRKKaTewrgfOE97Lr9CX4y+HNzjKtaKbU5bBxPailfvAmNW/cZu7nFdcZOMJUz5FQYjTMkAkLd/e34PH0PfS9tlFFhHYkjtxJNsdmoevljbsLp2F+wWxfYxdhXAFT7Q3f8viOR8os/oWztVjQf9W/9z6Ws5VQDqjYlckjFQuhJLT3NOxgcyanYnHFLcfL97YbzksOSw/uzS4wK6zzT4kkMp7ek8HRKug4Sn12OQ7wYewqA6n1od/eGR3Dk7Wi0nm5UfTQgRp1olR/EY9dtT3S9TsgjYOpqo8rMU5uTjDIGHpXqR6e/FCQGCpecLjR8kYqc8cs49OqRmE2IvQTgKXumGh+aDH+mzKX6ZFCM1heFc9byDrNRaHblSlG64+684WFUr/gUyKs0HN9XSNPbeHqCSXx1a77mRTaXSdvkaWAfAYRO4lCB/l6xwaH6oCnM9eVuHt7HQzIuJYIQaoQfjX33zccZOhTrgNuI81XHDDT0RCh1ozmpEDljlhghkQ3WBvYQADn/gHCeyk4ZHTNb48Hq7zNGXu+DivOGjeX0JYc7ZSd7Xufvb2jRXFCNQ3PWc6bI6kV01hcAO38YpzUbD1Sr/mYau9DUzOuRzKhlSLr18Uvn20OisPfO2cidsBzH1jmAoprAxPxdgbJHxXU8wJs31CwsAmsLgJx/YDiS/2um6U6DvthoXll62CJ882/38k4zhw6XaTihylSKsymkK1u40YjBgxH/Xw4SpWd2MIngkoI2OdYVADW1DBnNMfV3pVWqz5nGaNMs++FX8c2/3+/9Hq4At3AOijAGZfRWE3xPoHVBSR3KFmzkEmsrpkktKwA+6YGODUwtVH3OVEbzgXkuWDfLJCjOppCIurdMsRhWoWtyuuCctpLrjdTrNzvWFACdltZvFMre+Ur1N9NZyYvvI6ZvN84F9cB7ByFRaPhsj7HxpTqgGcirwoX0Q0j732eMEaqXCe/MhvUEQOfj9A9D1oRlqq+Z0vJmrur0YDyfUFp06Gg+ntCUYRBBZwkVu1ikiT+KstSi2HICoNAnccQkU2d8Lraieet7JACKq6n+h0sgzDQ13hclbk6PUtm1+j7MiuUEENtnJA688nfVz0xrdOJEj0IgmhTz04e5sZ13hFWnMxO5lTi/pxS775hpmZIJSwmAyoxps6vlRL3qZ6Y1elJxb243wwLKAmXR4G9PCbOX05mNUjdqXv3UMkepW0oAVFBGx5ZYzfJmvcVdZV1dHFL4w/H/+jjjrB/V2cxITgXa0g9hzy9nWeIpYBkBUBy848apfE6P1ayp8ihXptJhXOr7uhyUVix48BXP0YcWuPt3UOLmXWIrnC1qGQFQ2rNo7jrVtyxjrujdnL3qVChEma7BEdh9xwy07Coyx5TIrpBXiZYdBUj62aO8q+31/kyEJQTA446GjjH9pteVjGqBaFrMZasoqbxjSCR23jjVOPOzt2cB9BZOFxf1xQ4091rAEgL459jT86pPWc4OLd3ETzOfIqBBGOT8NzyC+s/2mmM8andxunB8vQMOk49VtYQAYmjw9YvmGnzdbSs7jsNz1hv19BeHQzwFJgJJNz2Khs8t7vxETgXOJxdzA40Zj5HswPwC8PTEmmXmb4/su7PGYtbpQsXiD41SYoqRQyexIOiYksavM40md9WhrIZFpkuaXgB096Dcf/Px06o7Wc9c3wKphzxN7W7UrPiUBfB1nwew964ncTYxL3BD8AJBSR2fMCEC6AFUP585bonqSta0g3VA2iHDOegOWepG7Wtf8DT45m35Rq7fLs5PFNag4dPdxkZgVw4ECCCmFwAtGEuW2CD+b2sHCqqADI8AiI4DrOiJQGUOVPKsOpGV4XWAEym3zeBWT/V3awYsIIAwVH+yU3Un69m5VsPh1Ts89fyareXRX9D7za1E5v0LeL2j/m7NgKkFQI/NhGvG41SaU3Un69npJiDDZnf4K8EL4Ro4p73OG3vq79cMmFsAw8fz4a1USmB5O9YA0Pwu1UnsDrVMLtzIG4Dq79cMmFoAVP2Z/J8z0Vp/RnUn61nNKT0FUFwH18p/GGc2hXj/joONqQVATe+pf5iHtlbr7wCj/Ng/M0A6UVSLE+/Gc7rXjE3zphYApUD3jX1RdSVr2iE3kK6hAApqcHpLsjF3zYSpUHMLYEA4sqe8qrqSNa3UpacA8qt5VCtNq/RZ/xRkTC0AKh/Onb5SdSVrGgmAskAd5/PrQkE1zjqysf26h0QAXYU2wfL/9KbqStY02gUmh6BjBXWiqBYt2/M5mycC6CL0H0Z1QOlhL1ife+Yi/XdzkP675/Ti7rl8XhCfhi1ZoC4SOon3AmgxbHloAqWmmLk32NwCEIReRgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNSIAQWtEAILWiAAErREBCFojAhC0RgQgaI0IQNAaEYCgNR4BTEwsuG46fyAIOpF/3WP4f9b6m14SFZqlAAAAAElFTkSuQmCC" alt=""><h1>말로 만나는<br>동네 친구</h1><p>제가 여쭤보면 말로 답해 주세요. 취미가 맞는 네 분이 전화로 먼저 인사하고, 안전한 곳에서 만납니다.</p></div><div><p class="sub">말을 글로 바꿀 때 브라우저 회사의 서버를 거칠 수 있습니다. 녹음은 저장하지 않습니다.</p><button class="cta" data-v="1">동의하고 말로 시작하기</button><button class="cta second" data-v="0">눌러서 할래요</button></div></section>
+<section id="flow" class="view" hidden><div class="top"><button class="ic" id="fback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="prog"><i id="fbar"></i></div><span id="fnum" class="sub"></span><button class="sos" data-help>도움</button></div><div id="fbody"></div><div class="mic"><p id="fheard"></p><button id="orb" class="orb off" aria-describedby="ostat" aria-label="말하기"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><p id="ostat" role="status"></p></div></section>
+<section id="ring" class="view dark" hidden><div><p class="sub">전화가 왔습니다</p><h1 id="rname"></h1><p id="rsub" class="sub"></p></div><div class="pair"><button class="no" id="rno"><i><svg viewBox="0 0 24 24"><use href="#ph"/></svg></i>거절</button><button class="yes" id="ryes"><i><svg viewBox="0 0 24 24"><use href="#ph"/></svg></i>받기</button></div></section>
+<section id="call" class="view dark" hidden><div><b>니캉내캉 안내</b> <span id="ctime">00:00</span><p id="cstat" class="sub" role="status"></p></div><div id="log"></div><p id="cheard" hidden></p><p id="chint"></p><div id="keys"></div><button class="end" id="chang"><svg viewBox="0 0 24 24"><use href="#ph"/></svg>끊기</button></section>
+<section id="greet" class="view dark" hidden><div><div id="gwho"></div><h1 id="gname"></h1><p class="sub">번호 숨김 · <span id="gtime">00:00</span></p></div><div><p class="sub">이런 이야기는 어떠세요?</p><p id="gq"></p><button id="gnext">다른 이야깃거리</button></div><div style="width:100%"><p class="sub" style="margin-bottom:.7rem">시험판이라 실제 통화는 연결되지 않습니다</p><button class="end" id="gend"><svg viewBox="0 0 24 24"><use href="#ph"/></svg>통화 마치기</button></div></section>
+<section id="talk" class="view" hidden><div class="top"><button class="ic" id="tback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>이야기 카드</b><button class="sos" data-help>도움</button></div><p id="tq" role="status"></p><p class="sub">한 분씩 돌아가며 이야기해요. 답하기 싫으면 넘겨도 됩니다.</p><button class="cta" id="tnext">다음 질문</button></section>
+<section id="staff" class="view" hidden><div class="top"><button class="ic" id="sback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>담당자 화면</b><span class="ic"></span></div><div id="sbody"></div></section>
+<div id="match" role="status" hidden><h1>니캉내캉!</h1><div id="mpair"></div><p id="mname"></p></div>
+<p id="toast" role="status" hidden></p></div>
+<dialog id="sheet" aria-labelledby="ht"><h1 id="ht">도움이 필요하세요?</h1><p>담당자에게 알립니다. 돈이나 통장 이야기가 나오면 답하지 마세요.</p><p class="sub">지금 위험하면 112나 119, 마음이 많이 힘들면 109에 전화하세요. 시험판이라 담당자에게 실제 알림은 가지 않습니다.</p><button class="cta red" id="hyes">담당자에게 알리기</button><button class="plain" id="hno">닫기</button></dialog>
+<svg style="display:none"><defs><path id="ph" d="M6 3h3l2 5-2.5 1.8a12 12 0 005.7 5.7L16 13l5 2v3a3 3 0 01-3 3A15 15 0 013 6a3 3 0 013-3z"/></defs></svg>
+<script>const I=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`,ICON={phone:I('<use href="#ph"/>'),home:I('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),friends:I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5M16 5a3.5 3.5 0 010 6.500M18 14c2 .8 3.500 3 3.500 6"/>'),club:I('<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'),my:I('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>')};
+document.getElementById("nav").innerHTML=[["home","홈"],["friends","친구"],["club","모임"],["my","내 정보"]].map(([k,t])=>`<button data-t="${k}">${ICON[k]}${t}</button>`).join("");</script><script>
+"use strict";
+// 소개 카드에 얼굴 사진 대신 쓰는 풍경 그림 (정아 "니캉내캉 라디오"에서 가져옴)
+const gull=(x,y,k=1)=>`<path d="M${x-14*k} ${y-5*k}q${8*k}-${7*k} ${14*k} ${5*k}q${6*k}-${12*k} ${14*k}-${5*k}" fill="none" stroke="#fff" stroke-width="${4*k}" stroke-linecap="round"/>`;
+const tree=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><path d="M-6 0c4-40 0-60 3-90h8c1 30-1 55 5 90z" fill="#5d3a34"/><circle cx="-26" cy="-92" r="30" fill="#f08bab"/><circle cx="24" cy="-88" r="32" fill="#f49cb8"/><circle cx="0" cy="-116" r="36" fill="#f9b4c8"/><circle cx="-12" cy="-124" r="17" fill="#ffd3df"/></g>`;
+const FL={
+바다:['#ffd98a','#f58d5b',g=>`<circle cx="235" cy="138" r="42" fill="#fff3c4"/><path d="M0 150h360v150H0z" fill="#1d7f94"/><path d="M196 152h80l24 148h-128z" fill="#ffd98a" fill-opacity=".45"/><path d="M0 150l60-42 38 20 30-10 40 32z" fill="#175766"/><path d="M0 206q45-18 90 0t90 0 90 0 90 0v94H0z" fill="#156a80"/><path d="M0 250q45-18 90 0t90 0 90 0 90 0v50H0z" fill="#0f5165"/><path d="M80 196h78l-15 24H96z" fill="#fff"/><path d="M116 194v-62l38 56zM110 194v-48l-24 42z" fill="#e2470b"/>${gull(70,60)}${gull(120,86,.7)}${gull(300,52,.8)}`],
+산:['#cdeaf2','#fdf0cf',g=>`<circle cx="80" cy="66" r="27" fill="#ffb347"/><path d="M0 190l70-80 48 44 82-108 70 86 42-34 48 56v146H0z" fill="#8cb7bd"/><path d="M200 46l-28 38 22-6 14 14 16-14z" fill="#fff"/><path d="M0 226l80-66 70 58 70-62 80 62 60-34v116H0z" fill="#3f8580"/><path d="M0 262q90-52 180-12t180-14v64H0z" fill="#1f5f52"/><path d="M58 262l17-42 17 42zM88 268l15-36 15 36zM282 258l18-46 18 46z" fill="#123f38"/>`],
+달밤:['#142a52','#41639a',g=>`<circle cx="232" cy="84" r="46" fill="#ffeeb0"/><circle cx="218" cy="74" r="8" fill="#f5d987"/><circle cx="244" cy="98" r="11" fill="#f5d987"/><path d="M60 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM132 82l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM320 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/><path d="M0 178q80-56 170-10t190-22v154H0z" fill="#1d3a63"/><path d="M0 214h360v86H0z" fill="#2d5688"/><path d="M196 226h72M182 246h100M206 266h52" stroke="#ffeeb0" stroke-width="6" stroke-linecap="round"/><path d="M46 214v-44l36-24 36 24v44z" fill="#0c1d3b"/><path d="M36 174l46-34 46 34z" fill="#08142a"/><path d="M70 178h24v22H70z" fill="#ffc94d"/>`],
+기차:['#bfe6ef','#fff1c9',g=>`<path d="M0 170q80-70 170-22t190-34v186H0z" fill="#7dae72"/><path d="M0 214q120-30 360-4v90H0z" fill="#4d8a55"/><path d="M0 252h360" stroke="#5d3a24" stroke-width="7"/><path d="M12 262h336" stroke="#8a6444" stroke-width="11" stroke-dasharray="9 17"/><path d="M52 172h98v68H52zM160 172h98v68h-98z" fill="#0d5960"/><path d="M46 164h108v12H46zM154 164h108v12H154z" fill="#083f45"/><path d="M64 186h22v24H64zM94 186h22v24H94zM124 186h16v24h-16zM172 186h22v24h-22zM202 186h22v24h-22zM232 186h16v24h-16z" fill="#ffe9a8"/><path d="M268 154h36v28h30q12 0 12 20v38h-78z" fill="#e2470b"/><path d="M276 164h20v20h-20z" fill="#ffe9a8"/><path d="M322 182v-24h13v24" fill="#7d2606"/><circle cx="328" cy="140" r="12" fill="#fff"/><circle cx="306" cy="118" r="18" fill="#fff"/><circle cx="270" cy="98" r="23" fill="#fff"/><g fill="#222"><circle cx="72" cy="243" r="10"/><circle cx="130" cy="243" r="10"/><circle cx="180" cy="243" r="10"/><circle cx="238" cy="243" r="10"/><circle cx="286" cy="242" r="12"/><circle cx="326" cy="242" r="12"/></g>`],
+다방:['#7b3b22','#5a2817',g=>`<path d="M34 26h170v142H34z" fill="#3a170c"/><path d="M42 34h73v126H42zM123 34h73v126h-73z" fill="#ffcf73"/><path d="M42 160v-40l30-24 43 34v30zM123 160v-52l36-20 37 32v40z" fill="#e58f3c"/><path d="M276 0v56" stroke="#1f0c06" stroke-width="5"/><path d="M236 96q6-42 40-42t40 42z" fill="#e2470b"/><path d="M236 96h80l26 114H210z" fill="#ffd976" fill-opacity=".22"/><path d="M0 212h360v88H0z" fill="#b8733a"/><path d="M0 212h360v9H0z" fill="#e0a05c"/><ellipse cx="150" cy="262" rx="82" ry="15" fill="#fff"/><path d="M92 184h112c0 48-20 72-56 72s-56-24-56-72z" fill="#fff"/><path d="M200 196c42-8 40 42-10 38" fill="none" stroke="#fff" stroke-width="11"/><ellipse cx="148" cy="186" rx="56" ry="13" fill="#4a1f0e"/><path d="M130 164q-14-20 0-40M166 164q-14-20 0-40" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="6" stroke-linecap="round"/>`],
+등대:['#8fd3e8','#e9f8f4',g=>`<circle cx="80" cy="70" r="22" fill="#fff"/><circle cx="106" cy="62" r="28" fill="#fff"/><circle cx="136" cy="74" r="20" fill="#fff"/><path d="M0 196h360v104H0z" fill="#23859c"/><path d="M0 236q45-16 90 0t90 0 90 0 90 0v64H0z" fill="#186c83"/><path d="M170 256q20-52 80-52t110 30v66H150z" fill="#4d5f5a"/><path d="M236 210l10-120h40l10 120z" fill="#fff"/><path d="M272 90h14l10 120h-20z" fill="#d5dfe0"/><path d="M243 122h46l3 28h-51zM239 178h54l3 28h-59z" fill="#d93a1c"/><path d="M240 80h52v12h-52z" fill="#10292c"/><path d="M250 54h32v26h-32z" fill="#ffd976"/><path d="M244 56l22-22 22 22z" fill="#d93a1c"/>${gull(170,120)}${gull(210,60,.7)}`],
+벚꽃:['#d6effa','#fff3f0',g=>`<path d="M0 200q180-40 360 0v100H0z" fill="#8fc07a"/><path d="M168 186h24l76 114H92z" fill="#ead9b8"/>${tree(140,200,.55)}${tree(222,200,.55)}${tree(84,236,.95)}${tree(280,236,.95)}${tree(14,292,1.5)}${tree(348,292,1.5)}<g fill="#f9b4c8"><circle cx="150" cy="262" r="4"/><circle cx="196" cy="280" r="4"/><circle cx="182" cy="238" r="3"/><circle cx="216" cy="256" r="4"/></g>`],
+들판:['#ffb45e','#ffe9ad',g=>`<circle cx="180" cy="132" r="44" fill="#fff6d2"/><path d="M0 156l86-42 74 34 92-46 108 50v148H0z" fill="#b5693c"/><path d="M0 172q180-30 360 0v128H0z" fill="#e0a526"/><path d="M180 166L60 300M180 166l-52 134M180 166v134M180 166l52 134M180 166l120 134" stroke="#b97d10" stroke-width="5"/><path d="M52 176v-32l28-18 28 18v32z" fill="#fff3d9"/><path d="M42 148l38-32 38 32z" fill="#7d3a1c"/><path d="M286 178v-52" stroke="#5d3a24" stroke-width="8"/><circle cx="286" cy="104" r="34" fill="#3f7a45"/><circle cx="270" cy="94" r="16" fill="#5b9a58"/>`]};
+let gi=0;
+const art=(n,c='')=>{const f=FL[n]||FL.바다,id='g'+gi++;return`<svg class="${c}" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${f[0]}"/><stop offset="1" stop-color="${f[1]}"/></linearGradient></defs><path d="M0 0h360v300H0z" fill="url(#${id})"/>${f[2]()}</svg>`};
+</script><script>
+"use strict";
+// ===== 기본 도구 =====
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const list = a => a.join(", ");
+const eul = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? "을" : "를"); // 받침에 맞는 조사
+const nap = ms => new Promise(r => setTimeout(r, ms));
+const hide = t => t.replace(/01\d[-. ]?\d{3,4}[-. ]?\d{4}/g, "(전화번호 가림)").replace(/\d{6}[- ]?[1-4]\d{6}/g, "(주민번호 가림)").replace(/\d+\s*동\s*\d+\s*호|\d+(-\d+)?\s*번지/g, "(주소 가림)");
+
+// 취미: [이름, 찾을 낱말, 이야깃거리]
+const HB = {
+  walk: ["산책", /산책|걷기|걷는|걸어/, "개금동에서 걷기 좋은 길을 하나 알려 주신다면 어디예요?"],
+  song: ["노래", /노래|트로트|가요/, "노래 한 곡 부른다면 무슨 노래를 부르시겠어요?"],
+  cook: ["요리", /요리|음식|반찬|김치|된장/, "제일 자신 있는 반찬이 뭐예요?"],
+  market: ["시장 구경", /시장|장보/, "개금골목시장에 가면 꼭 사 오시는 게 뭐예요?"],
+  game: ["화투·장기", /화투|고스톱|장기|바둑|오목/, "화투나 장기는 누구한테 처음 배우셨어요?"],
+  plant: ["화초·텃밭", /화초|텃밭|꽃을|꽃이|꽃도|식물/, "집에서 키워 본 것 중에 뭐가 제일 잘 자랐어요?"],
+  tv: ["TV·드라마", /드라마|텔레비전|티브이|티비|TV|야구/i, "요즘 재미있게 보시는 방송이 뭐예요?"],
+  hike: ["등산", /등산|산에|산을/, "백양산이나 엄광산에 올라가 보신 적 있으세요?"],
+  trip: ["여행", /여행|나들이|놀러/, "다시 가 보고 싶은 곳이 어디예요?"],
+  dance: ["춤·체조", /춤|체조|댄스|요가|운동/, "젊을 때 춤추러 다녀 보신 적 있으세요?"],
+  knit: ["뜨개질", /뜨개|바느질|자수/, "직접 만들어 본 것 중에 제일 아끼는 게 뭐예요?"],
+  tea: ["차·옛날이야기", /커피|다방|차 한|차를|녹차|옛날|옛이야기|추억/, "옛날에 자주 가던 다방이 있으셨어요?"],
+};
+const TM = { am: ["오전", /오전|아침/], pm: ["오후", /오후|점심|낮에|낮이|저녁/] };
+const COMMON = ["어릴 때 살던 동네는 어떤 곳이었어요?", "별명은 왜 그렇게 지으셨어요?", "서면은 옛날에 어떤 동네였어요?", "어린이대공원에 처음 가 본 게 언제예요?", "부전시장에서 제일 좋아하는 가게는 어디예요?",
+  "어릴 때 제일 좋아한 간식은 뭐였어요?", "명절에 꼭 해 먹던 음식이 있어요?", "처음 했던 일은 어떤 일이었어요?", "요즘 제일 기분 좋았던 일이 뭐예요?", "옆에 앉은 분의 좋은 점 하나를 말해 주세요."];
+// 사는 동네: 번지나 몇 동인지는 묻지 않는다. 전화 숫자판에 맞춰 아홉 곳으로 묶었다
+const AREA = ["개금", "가야", "당감", "부암", "범천", "전포", "부전", "양정", "연지·초읍"];
+// 만난 뒤 권하는 것: [이름, 어울리는 취미]
+const DO = { walk: ["동네 산책", ["walk", "hike", "plant"]], market: ["시장 구경", ["market", "cook"]], tea: ["차 한잔", ["tea", "tv", "knit", "trip"]], play: ["화투·장기 한 판", ["game"]], song: ["노래 한 곡씩", ["song", "dance"]] };
+// 가상 인물. back: 상대도 만나고 싶어 하는지
+const P = [
+  ["들국화", "F", "friend", "A", ["walk", "market", "cook"], ["am", "pm"], "시장 구경하고 반찬 나누는 걸 좋아합니다.", "개금", "들판", 1],
+  ["소나무", "M", "love", "A", ["hike", "game", "walk"], ["am"], "아침 산에 다녀와서 장기 두는 게 낙입니다.", "가야", "산", 1],
+  ["동백", "F", "love", "M", ["song", "dance", "trip"], ["pm"], "노래만 나오면 어깨가 들썩입니다.", "개금", "벚꽃", 1],
+  ["갈매기", "M", "friend", "A", ["tv", "market", "song"], ["pm"], "야구 이야기라면 밤새 할 수 있습니다.", "부전", "바다", 0],
+  ["수선화", "F", "friend", "F", ["plant", "cook", "tv"], ["am"], "베란다에서 화초를 많이 키웁니다.", "당감", "들판", 1],
+  ["바위", "M", "love", "F", ["walk", "song", "trip"], ["pm"], "말수는 적어도 잘 들어 드립니다.", "범천", "등대", 1],
+  ["보름달", "F", "friend", "A", ["song", "walk", "plant"], ["pm"], "오후에 천천히 걷는 걸 좋아합니다.", "개금", "달밤", 1],
+  ["파도", "M", "friend", "A", ["game", "tv", "hike"], ["am", "pm"], "바둑 친구를 찾고 있습니다.", "양정", "바다", 1],
+  ["호박죽", "F", "friend", "A", ["cook", "plant", "tea"], ["am", "pm"], "텃밭 호박으로 죽을 자주 끓여요. 나눠 먹어요.", "가야", "기차", 1],
+  ["실타래", "F", "friend", "A", ["knit", "tea", "tv"], ["am", "pm"], "뜨개질하면서 옛날이야기 하는 걸 좋아해요.", "개금", "다방", 1],
+  ["장돌이", "M", "friend", "A", ["market", "cook", "trip"], ["am"], "시장 구경이라면 언제든 따라나서요.", "전포", "기차", 0],
+  ["국수", "F", "friend", "A", ["cook", "market", "dance"], ["am", "pm"], "국수 삶는 건 자신 있어요. 같이 먹어요.", "연지·초읍", "등대", 1],
+].map(([n, sex, want, who, h, t, intro, area, pic, back]) => ({ n, sex, want, who, h, t, intro, area, pic, back }));
+const person = n => P.find(p => p.n == n);
+const PLACES = ["주민센터", "노인회관(경로당·복지관)", "경찰서·지구대"];
+const CHECKS = ["네 분 본인 확인", "전화 인사 마침", "한 분씩 만날 뜻 확인", "중간 장소 협의", "담당자 동행"];
+
+// 실행.bat으로 열었을 때만 AI를 쓸 수 있다
+const SERVER = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+
+// ===== 저장: 이 기기에만. 이웃에게 남긴 한마디 말고는 말씀하신 원문을 저장하지 않는다 =====
+const KEY = "nikang3";
+const EMPTY = {
+  ready: false, voice: true, slow: false, ai: false, big: false, nick: "", nickOk: false, area: "", pic: "", word: null, sex: "", want: "", who: "", h: [], t: [], intro: "", qs: [], cardOk: false,
+  cand: null, picks: [], nos: [], group: [], talked: false, meet: false, place: "", checks: [], confirmed: false, aft: null, plan: "", meets: 0, hold: false, share: {}, club: {}, wk8: {}, alerts: [],
+};
+let S = structuredClone(EMPTY), raw = "", tab = "home", view = "";
+try { ["nikang1", "nikang2"].forEach(k => localStorage.removeItem(k)); S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* 저장 내용이 깨졌으면 새로 시작 */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 저장 공간이 없어도 계속 쓴다 */ } };
+
+// ===== 말 알아듣기 =====
+const NO = /못|안 |않|싫|별로|힘들|없/;
+const clauses = t => t.split(/[.,!?\n]+|(?<=고)\s+|(?<=는데)\s+|(?<=지만)\s+|(?<=[요다])\s+/);
+const has = (re, t) => clauses(t).some(c => re.test(c) && !NO.test(c));
+const words = t => ({ h: Object.keys(HB).filter(k => has(HB[k][1], t)), t: /언제든|아무 ?때|둘 ?다/.test(t) ? ["am", "pm"] : Object.keys(TM).filter(k => has(TM[k][1], t)) });
+const sq = t => t.replace(/\s/g, "");
+const ORD = [/첫|1번|일번|하나/, /두번|2번|둘/, /세번|3번|셋/, /네번|4번|넷/, /다섯|5번/];
+const oneOf = (a, t) => { const x = sq(t); return a.find(o => x.includes(sq(o))) ?? a[ORD.findIndex(r => r.test(x))]; };
+const yn = t => /아니|아뇨|싫|안 |안만|별로|못|됐어|괜찮아|고칠/.test(t) ? "n" : /네|예|응|어 |그래|좋|맞|만나|볼래|할래/.test(t + " ") ? "y" : undefined;
+function nickOf(t) {
+  const n = t.replace(/[\s.,!?~]/g, "").replace(/^(아니요?|아냐)/, "").replace(/^(저는|나는|(내|제)?(별명|이름)(은|이)?)/, "").replace(/(이?라고|으?로)(불|해|부|할).*$/, "").replace(/(이?라고요?|입니다|이에요|예요|에요|이야|이요)$/, "");
+  return n && n.length <= 8 && !/\d{3}|모르|글쎄|몰라/.test(n) ? n : undefined;
+}
+const moodOf = t => /별로|싫|안 ?좋|나빴|나쁘/.test(t) || has(/불편|무서|돈|통장|빌려/, t) ? "bad" : /좋|즐거|재미|재밌|반가|웃/.test(t) ? "good" : /보통|그냥|그저|괜찮/.test(t) || t.length > 8 ? "ok" : undefined;
+const pairs = a => a.map(x => [x, x]);
+
+// ===== 추천: 서로 원하는 상대이고 시간이 맞는 분 중, 같은 취미가 많은 순서 =====
+function match() {
+  return P.filter(p => p.n != S.nick && (S.who == "A" || S.who == p.sex) && (p.who == "A" || p.who == S.sex) && p.t.some(k => S.t.includes(k)))
+    .map(p => ({ p, s: p.h.filter(k => S.h.includes(k)).length * 2 + (S.want == "love" && p.want == "love" ? 1 : 0) + (p.area == S.area ? 1 : 0) }))
+    .sort((a, b) => b.s - a.s).map(x => x.p.n);
+}
+function why(p) {
+  const h = p.h.filter(k => S.h.includes(k)).map(k => HB[k][0]), t = p.t.filter(k => S.t.includes(k)).map(k => TM[k][0]);
+  return (h.length ? `두 분 다 ${eul(list(h))} 좋아하고 ` : "새로운 취미를 나눌 수 있고 ") + `${list(t)}가 편하세요.` + (p.area == S.area ? " 사는 동네도 가까워요." : "");
+}
+function makeGroup() {
+  const m = match(), rest = P.filter(p => p.n != S.nick && !m.includes(p.n) && p.t.some(k => S.t.includes(k))).map(p => p.n);
+  const others = [...m, ...rest].filter(n => !S.picks.includes(n));
+  S.group = [...S.picks.filter(n => person(n).back), ...others.filter(n => !S.nos.includes(n)), ...others.filter(n => S.nos.includes(n))].slice(0, 3);
+}
+function leaveGroup() { S.nos = [...new Set([...S.nos, ...S.group])]; Object.assign(S, { cand: null, picks: [], group: [], talked: false, meet: false, place: "", checks: [], confirmed: false, aft: null, plan: "", meets: 0, share: {}, club: {}, wk8: {} }); }
+const members = () => [S.nick, ...S.group];
+const topics = () => [...S.qs, ...S.h.filter(k => S.group.some(n => person(n).h.includes(k))).map(k => HB[k][2]), ...COMMON];
+const when = () => { const k = Object.keys(TM).find(k => S.t.includes(k) && S.group.every(n => person(n).t.includes(k))); return k ? TM[k][0] : "시간은 담당자와 상의"; };
+const clubDone = () => !!(S.club.name && S.club.day && S.club.lead);
+
+// 만난 뒤: 소감에 나온 것, 모두의 취미, 나머지 순서로 다음에 할 일을 권한다
+async function suggest() {
+  const a = S.aft, all = [...S.h, ...S.group.flatMap(n => person(n).h)], cnt = k => all.filter(h => DO[k][1].includes(h)).length;
+  const said = Object.keys(DO).filter(k => DO[k][1].some(h => a.h.includes(h)));
+  a.list = [...new Set([...said, ...Object.keys(DO).sort((x, y) => cnt(y) - cnt(x))])];
+  a.why = said.length ? "말씀을 듣고 골랐어요" : "함께하는 분들의 취미로 골랐어요";
+  if (!S.ai || !SERVER || !raw) return;
+  const j = await post("/api/next", { text: raw, hobbies: [...new Set(all)].map(k => HB[k][0]) });
+  if (DO[j?.activity]) { a.list = [...new Set([j.activity, ...a.list])]; a.why = hide(j.reason); S.qs = [hide(j.question), ...S.qs].slice(0, 6); }
+}
+async function post(url, body) {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json();
+    if (!r.ok) throw Error(j.error);
+    return j;
+  } catch (e) { toast((/[가-힣]/.test(e.message) ? e.message : "AI에 연결하지 못했습니다.") + " 기본 방식으로 했어요."); }
+}
+
+// ===== 소개 카드 =====
+const plainIntro = () => `안녕하세요, ${S.nick}입니다. 좋아하는 것은 ${list(S.h.map(k => HB[k][0]))}입니다. ${S.t.map(k => TM[k][0]).join("이나 ")}에 만나면 좋겠어요. 반갑습니다.`;
+async function makeIntro() {
+  S.intro = plainIntro(); S.qs = [];
+  if (!S.ai || !SERVER) return;
+  const text = (raw || `${list(S.h.map(k => HB[k][0]))} 좋아해요. ${list(S.t.map(k => TM[k][0]))}가 편해요.`) + (S.word ? ` ${S.word}` : "");
+  const j = await post("/api/card", { nick: S.nick, text });
+  if (j) { S.intro = hide(j.intro); S.qs = j.questions; }
+}
+
+// ===== 질문: 아직 비어 있는 것을 하나씩 =====
+const likeOpts = () => Object.keys(HB).map(k => [HB[k][0], k]);
+const QS = {
+  intro() {
+    const names = ["매화", "등대", "해바라기", "참새", "구름"];
+    if (!S.nick) return { n: 1, title: "뭐라고\n불러 드릴까요?", say: `뭐라고 불러 드릴까요? 별명을 말씀해 주세요. ${list(names)} 중에 고르셔도 됩니다.`, hint: "진짜 이름은 쓰지 않아요. 원하는 별명을 말씀하셔도 됩니다", opts: pairs(names), parse: t => names.find(n => t.includes(n)) ?? nickOf(t), set: v => { S.nick = v; S.nickOk = names.includes(v); if (S.nickOk) F.pre = `${v}님, 반갑습니다. `; } };
+    if (!S.nickOk) return { n: 1, title: `${S.nick}님,\n맞으세요?`, opts: [["네, 맞아요", "y"], ["다시 말할래요", "n"]], parse: yn, set: v => { if (v == "y") { S.nickOk = true; F.pre = "반갑습니다. "; } else S.nick = ""; } };
+    if (!S.sex) return { n: 2, title: "할머니세요,\n할아버지세요?", opts: [["할머니", "F"], ["할아버지", "M"]], parse: t => /할머니|여자/.test(t) ? "F" : /할아버지|남자/.test(t) ? "M" : undefined, set: v => { S.sex = v; } };
+    if (!S.area) return { n: 3, title: "어느 동네에\n사세요?", say: "어느 동네에 사세요? 개금, 가야, 범천처럼 동네 이름만 말씀해 주세요. 자세한 주소는 말하지 않으셔도 됩니다.", hint: "두 집 사이에서 만날 곳을 찾을 때 써요. 주소는 묻지 않아요", opts: pairs(AREA), parse: t => /연지|초읍/.test(t) ? AREA[8] : AREA.find(a => t.includes(a)), set: v => { S.area = v; } };
+    if (!S.want) return { n: 4, title: "어떤 만남을\n원하세요?", say: "편한 친구를 만나고 싶으세요, 아니면 짝꿍도 좋으세요?", opts: [["편한 친구", "friend"], ["짝꿍도 좋아요", "love"]], parse: t => has(/짝|애인/, t) ? "love" : /친구|짝|편한/.test(t) ? "friend" : undefined, set: v => { S.want = v; } };
+    if (!S.who) return { n: 5, title: "누구와 만나고\n싶으세요?", say: "누구와 만나고 싶으세요? 누구나, 할머니, 할아버지 중에 골라 주세요.", opts: [["누구나", "A"], ["할머니", "F"], ["할아버지", "M"]], parse: t => { const f = /할머니|여자/.test(t), m = /할아버지|남자/.test(t); return /누구|아무|상관|다 좋|둘 다/.test(t) || f && m ? "A" : f ? "F" : m ? "M" : undefined; }, set: v => { S.who = v; } };
+    if (!S.h.length) return { n: 6, title: "무엇을\n좋아하세요?", say: "좋아하시는 것과 편한 시간을 편하게 말씀해 주세요. 이름이나 전화번호는 말하지 않으셔도 됩니다.", hint: "여러 개 골라도 됩니다", long: true, multi: true, opts: likeOpts(), parse: t => { const w = words(t); return w.h.length ? { ...w, raw: t } : undefined; }, set: v => { S.h = v.h ?? v; S.t = v.t ?? []; raw = v.raw ? hide(v.raw) : ""; } };
+    if (!S.t.length) return { n: 7, title: "언제가\n편하세요?", say: "오전이 편하세요, 오후가 편하세요?", opts: [["오전", ["am"]], ["오후", ["pm"]], ["둘 다 좋아요", ["am", "pm"]]], parse: t => { const w = words(t); return w.t.length ? w.t : undefined; }, set: v => { S.t = v; if (raw) raw += ` ${list(v.map(k => TM[k][0]))}가 편해요.`; } };
+    if (!S.pic) { if (F.call) S.pic = "바다"; else return { n: 8, title: "마음에 드는\n그림을 골라 주세요", say: `얼굴 사진 대신 풍경 그림을 씁니다. ${list(Object.keys(FL))}이 있어요. 어떤 그림이 좋으세요?`, hint: "얼굴 사진 대신 이 그림이 나와요", pics: true, opts: pairs(Object.keys(FL)), parse: t => Object.keys(FL).find(k => t.includes(k)) ?? (/산/.test(t) ? "산" : undefined), set: v => { S.pic = v; } }; }
+    if (S.word === null) return { n: 9, title: "이웃에게\n한 말씀 해 주세요", say: "이웃에게 한 말씀 해 주세요. 좋아하는 노래나 잘하는 음식 이야기도 좋아요. 없으면 없어요, 라고 하셔도 됩니다.", hint: "이 말은 소개 카드에 그대로 적혀요", long: true, opts: [["없어요", ""]], parse: t => /^\s*(없|됐|괜찮|아니)/.test(t) ? "" : hide(t.trim()).slice(0, 60) || undefined, set: v => { S.word = v; } };
+    if (!S.intro) return { auto: makeIntro };
+    if (!S.cardOk) return { n: 10, title: "이렇게\n소개할까요?", say: `소개 카드를 읽어 드릴게요. ${S.intro}${S.word ? ` ${S.word}.` : ""} 이대로 좋으세요?`, card: true, opts: [["네, 좋아요", "y"], ["고칠래요", "n"]], parse: yn, set: v => { if (v == "y") S.cardOk = true; else Object.assign(S, { h: [], t: [], intro: "", word: null, pic: "" }); } };
+    return null;
+  },
+  friends() {
+    if (!S.cand) { const m = match(), f = m.filter(n => !S.nos.includes(n)); S.cand = (f.length ? f : m).slice(0, 5); S.nos = S.nos.filter(n => !S.cand.includes(n)); }
+    if (S.picks.length > 2) return null;
+    const i = S.cand.findIndex(n => !S.picks.includes(n) && !S.nos.includes(n));
+    if (i < 0) return null;
+    const p = person(S.cand[i]);
+    return { n: i + 1, of: S.cand.length, title: `${p.n}님과\n만나 보시겠어요?`, say: `${i ? "다음은" : "맞는 분을 찾았어요."} ${p.n}님, ${p.sex == "F" ? "할머니" : "할아버지"}입니다. ${p.intro} ${why(p)} 만나 보시겠어요?`, person: p, opts: [["네, 좋아요", "y"], ["다음 분 볼게요", "n"]], parse: t => /다음/.test(t) ? "n" : yn(t), set: v => { (v == "y" ? S.picks : S.nos).push(p.n); if (v == "y" && p.back) { F.pre = `${p.n}님도 만나고 싶어 하세요. `; matched(p); } } };
+  },
+  place() {
+    if (!S.meet) return { n: 1, of: 2, title: "이분들을\n만나고 싶으세요?", say: "전화 인사는 어떠셨어요? 이분들을 만나고 싶으세요? 아니라고 하셔도 괜찮습니다. 상대에게 알리지 않습니다.", hint: "아니라고 하셔도 상대에게 알리지 않아요", opts: [["네, 만나고 싶어요", "y"], ["아니요", "n"]], parse: yn, set: v => { if (v == "y") { S.meet = true; return; } leaveGroup(); F.stop = "괜찮습니다. 다른 분을 소개해 드릴게요."; } };
+    if (!S.place) return { n: 2, of: 2, title: "첫 만남은\n어디가 좋으세요?", say: "첫 만남은 낮에, 담당자와 함께, 서로의 집 사이 공공장소에서 합니다. 주민센터, 노인회관, 경찰서 중에 어디가 좋으세요?", hint: "낮에, 담당자와 함께, 두 집 사이에서 만나요", opts: pairs(PLACES), parse: t => { const i = [/주민|동사무소/, /노인|경로당|복지/, /경찰|파출|지구대/].findIndex(r => has(r, t)); return i < 0 ? oneOf(PLACES, t) : PLACES[i]; }, set: v => { S.place = v; } };
+    return null;
+  },
+  club() {
+    const c = { name: ["모임 이름을\n정해 볼까요?", ["개금 네 친구", "니캉내캉", "웃음꽃"]], day: ["무슨 요일에\n만날까요?", ["월요일", "화요일", "수요일", "목요일", "금요일"]], lead: ["연락은 어느 분이\n맡으실까요?", members()] };
+    const ks = Object.keys(c), k = ks.find(k => !S.club[k]);
+    if (!k) return null;
+    const [title, a] = c[k];
+    return { n: ks.indexOf(k) + 1, of: 3, title, say: `${title.replace("\n", " ")} ${list(a)} 중에 골라 주세요.`, hint: k == "lead" ? "맡아 주실지 담당자가 먼저 여쭤봐요" : "", opts: pairs(a), parse: t => k == "lead" && /^(제가|저|내가|나)/.test(t.trim()) ? S.nick : oneOf(a, t), set: v => { S.club[k] = v; } };
+  },
+  // 만나고 온 뒤: 소감을 듣고 다음에 할 일을 권한다. 소감 원문은 저장하지 않는다
+  after() {
+    const a = S.aft;
+    if (!a) return { n: 1, of: 2, feel: true, title: "오늘 만남은\n어떠셨어요?", say: "오늘 만남은 어떠셨어요? 재미있었던 일이나 불편했던 일을 편하게 말씀해 주세요.", hint: "불편했던 일은 담당자에게만 전해요", long: true, opts: [["즐거웠어요", { mood: "good" }], ["보통이에요", { mood: "ok" }], ["불편했어요", { mood: "bad" }]], parse: t => { const mood = moodOf(t); return mood && { mood, h: words(t).h, raw: t }; }, set: v => {
+      if (v.mood == "bad") { S.hold = true; alertStaff("만남이 불편했다고 함"); F.stop = "말씀해 주셔서 고맙습니다. 담당자가 따로 전화드릴게요. 상대에게는 알리지 않습니다."; return; }
+      S.aft = { mood: v.mood, h: v.h ?? [], no: [] }; raw = v.raw ? hide(v.raw) : ""; F.pre = v.mood == "good" ? "즐거우셨다니 다행이에요. " : "말씀 고맙습니다. ";
+    } };
+    if (!a.list) return { auto: suggest };
+    const k = a.list.find(k => !a.no.includes(k)) ?? a.list[0], x = DO[k][0];
+    return { n: 2, of: 2, title: `다음에는\n${x}, 어떠세요?`, say: `다음에는 ${x}, 어떠세요?`, hint: a.why, opts: [["네, 좋아요", "y"], ["다른 거 볼래요", "n"]], parse: t => /다른|다음/.test(t) ? "n" : yn(t), set: v => { if (v == "n") { a.no = a.no.length > 3 ? [] : [...a.no, k]; return; } S.plan = x; S.meets++; S.aft = null; F.stop = `다음에는 ${x}, 하기로 해요.`; } };
+  },
+  share() {
+    const i = S.group.findIndex(n => !S.share[n]), n = S.group[i];
+    return n ? { n: i + 1, of: 3, title: `${n}님과\n연락처를 나눌까요?`, say: `${n}님과 연락처를 나누고 싶으세요?`, hint: "두 분 다 원할 때만 담당자가 전해요. 상대에게는 알리지 않아요", opts: [["네, 나눌래요", "y"], ["아니요", "n"]], parse: yn, set: v => { S.share[n] = v; } } : null;
+  },
+  wk8() {
+    return S.wk8[S.nick] ? null : { n: 1, of: 1, title: "지금도\n만나고 계세요?", say: "여기서 만난 분들과 지금도 한 달에 두 번 이상 만나고 계세요?", opts: [["네, 만나요", "y"], ["지금은 안 만나요", "n"]], parse: yn, set: v => { S.wk8[S.nick] = v; } };
+  },
+};
+
+// ===== 음성 =====
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let tok = 0, rec = null, utt = null, noMic = !SR;
+function say(t) {
+  return new Promise(ok => {
+    const Y = window.speechSynthesis; if (!Y) return ok();
+    Y.cancel();
+    const u = utt = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; u.rate = S.slow ? .7 : .9;
+    const v = Y.getVoices().find(v => v.lang.replace("_", "-").startsWith("ko")); if (v) u.voice = v;
+    const h = setTimeout(ok, 4000 + t.length * 380);
+    u.onend = u.onerror = () => { clearTimeout(h); ok(); };
+    Y.speak(u);
+  });
+}
+// 짧은 답은 한 마디, 긴 답은 2.5초 조용해질 때까지 듣는다
+function hear(long) {
+  return new Promise(ok => {
+    const r = rec = new SR(); let out = [], er = "", h = 0;
+    r.lang = "ko-KR"; r.maxAlternatives = 3; r.continuous = r.interimResults = !!long;
+    const arm = ms => { clearTimeout(h); h = setTimeout(() => { try { r.stop(); } catch { /* 이미 멈춤 */ } }, ms); };
+    r.onresult = e => { if (long) { out = [[...e.results].map(x => x[0].transcript.trim()).join(". ")]; heard(out[0]); arm(2500); } else out = [...e.results[0]].map(x => x.transcript); };
+    r.onerror = e => { er = e.error; };
+    r.onend = () => { clearTimeout(h); if (rec == r) rec = null; ok({ out, er }); };
+    arm(12000);
+    try { r.start(); } catch { ok({ out, er: "start" }); }
+  });
+}
+function quiet() { tok++; window.speechSynthesis?.cancel(); try { rec?.abort(); } catch { /* 이미 멈춤 */ } }
+
+// ===== 질문 흐름: 눌러도 되고 말해도 된다 =====
+let F = null, undo = [];
+function startFlow(name, call = false, pre = "") { undo = []; F = { name, call, pre, miss: 0, sel: [], t0: Date.now() }; open(call ? "call" : "flow"); if (call) $("log").textContent = ""; ask(); }
+const heard = t => { const e = $(F?.call ? "cheard" : "fheard"); if (e) e.textContent = t ? `“${hide(t)}”` : ""; };
+function status(s, txt) { const b = F.call ? $("cstat") : $("orb"); if (!F.call) b.className = "orb " + s; (F.call ? b : $("ostat")).textContent = txt; }
+const line = (c, t) => { const p = document.createElement("p"); p.className = c; p.textContent = t; $("log").append(p); $("log").scrollTop = 1e6; };
+
+async function ask() {
+  quiet(); const my = tok, live = () => my == tok && F;
+  if (F.stop) return finish(F.stop);
+  let q = QS[F.name]();
+  while (q?.auto) { status("wait", "카드를 쓰고 있어요"); await q.auto(); save(); if (!live()) return; q = QS[F.name](); }
+  if (!q) return finish();
+  F.q = q; F.sel = []; q.say ??= q.title.replace("\n", " ");
+  if (!F.call) drawQ(q);
+  save();
+  if (!S.voice && !F.call) return status("off", "눌러서 말하기");
+  while (live()) {
+    const useKeys = F.call && (noMic || F.miss), opts = q.opts.slice(0, 9);
+    if (!F.call && !noMic && F.miss == 2 && q.opts.length > 2 && !q.feel) { const v = await oneByOne(q, live); if (!live()) return; if (v !== undefined) return answer(v); F.miss = 3; }
+    const text = (F.miss ? (F.mute ? "천천히 말씀하셔도 돼요. " : "잘 못 들었습니다. ") : F.pre) + q.say + (useKeys ? ` ${opts.map((o, i) => `${i + 1}번 ${o[0]}`).join(", ")}. 번호를 눌러 주세요.` : "");
+    F.pre = "";
+    if (F.call) { line("q", text); $("chint").textContent = opts.map((o, i) => `${i + 1} ${o[0]}`).join(" · "); }
+    status("speak", "말씀드리고 있어요"); if (F.miss < 3) await say(text); if (!live()) return;
+    if (noMic || F.miss >= 3) { F.miss = 0; return status("off", F.call ? "번호를 눌러 주세요" : noMic ? "골라서 눌러 주세요" : "눌러서 다시 말하기"); }
+    status("listen", "듣고 있어요"); const { out, er } = await hear(q.long); if (!live()) return;
+    if (/not-allowed|audio-capture|network/.test(er)) { noMic = true; if (F.call) continue; toast(er == "network" ? "인터넷이 불안해 말을 듣지 못해요. 눌러서 골라 주세요." : "마이크를 쓸 수 없어요. 눌러서 골라 주세요."); return status("off", "골라서 눌러 주세요"); }
+    const first = out[0] || "", short = first.length <= 15; heard(first); if (F.call && first) line("a", hide(first));
+    if (short && !q.feel && /불편|도와|도움|살려/.test(first)) return F.call ? key("0") : help();
+    if (short && /^\s*그만/.test(first)) return F.call ? hang() : status("off", "눌러서 말하기");
+    if (short && /^\s*(다시|뭐라고|한 ?번 더)/.test(first)) { F.miss = 0; continue; }
+    if (short && /천천히|빨라|빠르/.test(first)) { S.slow = true; save(); F.miss = 0; F.pre = "네, 천천히 말씀드릴게요. "; continue; }
+    F.mute = !out.length;
+    let v; for (const o of out) { v = q.parse(o.replace(/\S+\s*말고/g, "")); if (v !== undefined) break; }
+    if (v === undefined) { F.miss++; continue; }
+    await nap(450); if (!live()) return;
+    return answer(v);
+  }
+}
+// 두 번 못 알아들으면 하나씩 읽어 드리고 네, 아니요로만 답하게 한다
+async function oneByOne(q, live) {
+  const got = [], btn = [...$("fbody").querySelectorAll("[data-o]")]; let blank = 0;
+  for (let i = 0; i < q.opts.length; i++) {
+    btn.forEach((b, j) => b.classList.toggle("now", i == j)); btn[i]?.scrollIntoView({ block: "center" });
+    status("speak", "하나씩 여쭤볼게요"); await say((i ? "" : "제가 하나씩 여쭤볼게요. 네, 아니요로만 답해 주세요. ") + `${q.opts[i][0]}, ${q.multi ? "좋아하세요?" : "맞으세요?"}`); if (!live()) return;
+    status("listen", "네, 아니요로 답해 주세요"); const { out, er } = await hear(); if (!live()) return;
+    if (er && er != "no-speech") break;
+    const t = out[0] || ""; heard(t); blank = t ? 0 : blank + 1;
+    if (blank > 1 || /그만|끝/.test(t)) break;
+    if (yn(t) == "y") { if (!q.multi) return q.opts[i][1]; got.push(q.opts[i][1]); if (got.length > 2) break; }
+  }
+  btn.forEach(b => b.classList.remove("now"));
+  return got.length ? got : undefined;
+}
+async function answer(v) { if (!F) return; quiet(); undo.push(JSON.stringify(S)); F.miss = 0; await F.q.set(v); heard(""); save(); ask(); }
+function finish(msg) {
+  const { name, call } = F; let go = "", t = msg || "";
+  if (!msg) {
+    if (name == "intro") { go = "friends"; t = "소개 카드를 만들었어요."; }
+    if (name == "friends") { makeGroup(); go = "greet"; t = "함께할 분들을 찾았어요."; }
+    if (name == "place") t = "담당자가 확인한 뒤 전화로 알려 드릴게요.";
+    if (name == "club") t = "우리 모임이 생겼어요.";
+    if (name == "share") t = "담당자에게 전했어요. 두 분 다 원하시면 알려 드릴게요.";
+    if (name == "wk8") t = S.wk8[S.nick] == "y" ? "계속 만나고 계시다니 반갑습니다." : "알려 주셔서 고맙습니다. 담당자가 다시 전화드릴게요.";
+  }
+  save();
+  if (call && go == "friends") { F = { ...F, name: go, pre: t + " " }; return ask(); }
+  if (call && go == "greet") return greetInCall();
+  if (call) { const bye = t + " 고맙습니다. 안녕히 계세요."; line("q", bye); $("chint").textContent = ""; status("", "통화를 마칩니다"); const my = tok; say(bye).then(() => nap(700)).then(() => { if (my == tok) hang(); }); return; }
+  F = null; closeView(name == "intro" ? "home" : ["club", "after", "share", "wk8"].includes(name) || name == "place" && S.place ? "club" : "friends"); toast(t);
+}
+function drawQ(q) {
+  const of = q.of || 10;
+  $("fbar").style.width = `${q.n / of * 100}%`; $("fnum").textContent = `${q.n} / ${of}`;
+  $("fbody").innerHTML = `<h1 tabindex="-1">${esc(q.title).replace("\n", "<br>")}</h1>${q.hint ? `<p class="sub">${esc(q.hint)}</p>` : ""}${q.card ? cardHtml() : ""}${q.person ? personHtml(q.person) : ""}
+    <div class="opts ${q.opts.length > 5 ? "two" : ""} ${q.pics ? "pics" : ""} ${q.person || q.card ? "two stick" : ""}">${q.opts.map((o, i) => `<button data-o="${i}" ${q.multi ? 'aria-pressed="false"' : ""}>${q.pics ? art(o[1]) : ""}${esc(o[0])}</button>`).join("")}</div>${q.multi ? '<button class="cta" id="fdone" disabled>다 골랐어요</button>' : ""}`;
+  $("fbody").scrollTop = 0; $("fbody").querySelector("h1").focus({ preventScroll: true });
+  if (q.person) swipe($("fbody").querySelector(".card"));
+}
+$("fbody").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !F) return;
+  if (b.id == "fdone") return answer(F.sel);
+  const v = F.q.opts[b.dataset.o][1];
+  if (!F.q.multi) return answer(v);
+  quiet(); status("off", "눌러서 말하기");
+  F.sel = F.sel.includes(v) ? F.sel.filter(x => x != v) : [...F.sel, v];
+  b.setAttribute("aria-pressed", F.sel.includes(v)); $("fdone").disabled = !F.sel.length;
+});
+// 카드를 오른쪽으로 밀면 네, 왼쪽으로 밀면 다음 분
+function swipe(c) {
+  let x0 = null, dx = 0; c.classList.add("swipe");
+  c.onpointerdown = e => { x0 = e.clientX; dx = 0; c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => { if (x0 === null) return; dx = e.clientX - x0; c.style.transform = `translateX(${dx}px) rotate(${dx / 24}deg)`; c.dataset.s = dx > 40 ? "y" : dx < -40 ? "n" : ""; };
+  c.onpointerup = c.onpointercancel = e => { if (x0 === null) return; x0 = null; if (e.type == "pointerup" && Math.abs(dx) > 90) answer(dx > 0 ? "y" : "n"); else { c.style.transform = ""; c.dataset.s = ""; } };
+}
+let mt = 0;
+function matched(p) { if (F.call) return; $("mpair").innerHTML = avatar(S.nick) + avatar(p.n); $("mname").textContent = `${p.n}님도 만나고 싶어 하세요`; $("match").hidden = false; clearTimeout(mt); mt = setTimeout(() => { $("match").hidden = true; }, 2600); }
+$("match").onclick = () => { $("match").hidden = true; };
+$("orb").onclick = () => { if (/speak|listen/.test($("orb").className)) { quiet(); status("off", "눌러서 말하기"); } else if (!$("orb").classList.contains("wait")) { S.voice = true; noMic = !SR; ask(); } };
+$("fback").onclick = () => { if (undo.length) { quiet(); const keep = { voice: S.voice, slow: S.slow, big: S.big, ai: S.ai, alerts: S.alerts }; S = { ...JSON.parse(undo.pop()), ...keep }; ask(); } else history.back(); };
+
+// ===== 전화로 참여: 같은 질문을 통화로 =====
+let AC;
+function tone(a, b, ms, at = 0) { try { AC ??= new AudioContext(); for (const f of [a, b]) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.value = .05; o.connect(g).connect(AC.destination); o.start(AC.currentTime + at); o.stop(AC.currentTime + at + ms / 1000); } } catch { /* 소리가 없어도 된다 */ } }
+let onAccept = null, ringing = 0;
+function ring(name, sub, fn) { onAccept = fn; $("rname").textContent = name; $("rsub").textContent = sub; open("ring"); const r = () => { tone(440, 480, 900); }; r(); clearInterval(ringing); ringing = setInterval(r, 2500); }
+$("ryes").onclick = () => { clearInterval(ringing); onAccept(); };
+$("rno").onclick = () => history.back();
+function guideCall() {
+  const s = stage(), name = S.hold ? "" : { 0: "intro", 1: "friends", 2: "greet", 2.5: "place", 4: "after", 4.5: "club", 5: "after" }[s];
+  if (!name) return toast(S.hold ? "담당자가 먼저 전화드릴게요." : "담당자가 확인하고 있어요. 조금만 기다려 주세요.");
+  ring("니캉내캉 안내", "자동 안내 전화", () => {
+    if (name == "greet") { F = { name: "place", call: true, pre: "", miss: 0, t0: Date.now() }; open("call"); $("log").textContent = ""; return greetInCall(); }
+    startFlow(name, true, "안녕하세요, 개금3동 니캉내캉 자동 안내 전화입니다. 저희는 돈이나 계좌번호를 묻지 않습니다. 불편하시면 언제든 0번을 눌러 주세요. ");
+  });
+}
+const careCall = () => { S.wk8 = {}; ring("니캉내캉 안내", "8주 차 안부 전화", () => startFlow("wk8", true, "안녕하세요, 니캉내캉 안부 전화입니다. ")); };
+async function greetInCall() {
+  quiet(); const t = `${list(S.group)}님과 함께합니다. 바로 만나지 않고 전화로 먼저 인사합니다. 이런 이야기는 어떠세요? ${topics()[0]} 이야기가 끝나면 우물 정자를 눌러 주세요.`;
+  F.greet = true; F.q = null; line("w", "번호를 숨긴 전화 인사"); line("q", t); $("chint").textContent = "# 이야기 마치기"; status("", "연결됨 · 지금은 듣지 않습니다"); await say(t);
+}
+$("keys").innerHTML = "123456789*0#".split("").map(d => `<button data-d="${d}" aria-label="${{ "*": "별표, 다시 듣기", 0: "0번, 담당자 부르기", "#": "우물 정자, 이야기 마치기" }[d] || d + "번"}">${d}<small>${{ "*": "다시", 0: "담당자", "#": "마침" }[d] || "&nbsp;"}</small></button>`).join("");
+$("keys").onclick = e => { const d = e.target.closest("button")?.dataset.d; if (d) key(d); };
+async function key(d) {
+  if (!F?.call) return; tone(770, 1336, 120);
+  if (d == "0") { quiet(); alertStaff(); const m = "담당자를 부르는 기능입니다. 시험판이라 실제로 연결되지는 않습니다. 계속하시려면 별표를 눌러 주세요."; line("a", "0번"); line("q", m); status("", "담당자 호출"); return say(m); }
+  if (d == "*") return F.greet ? greetInCall() : ask();
+  if (d == "#") { if (!F.greet) return; line("a", "이야기 마침"); talked(); F = { ...F, name: "place", greet: false, miss: 0 }; return ask(); }
+  const o = F.q?.opts[d - 1]; if (!o) return;
+  line("a", `${d}번 ${o[0]}`); answer(F.q.multi ? [o[1]] : o[1]);
+}
+function hang() { quiet(); history.back(); }
+$("chang").onclick = hang;
+setInterval(() => { const t0 = view == "call" ? F?.t0 : view == "greet" ? greetT0 : 0; if (t0) { const s = Math.floor((Date.now() - t0) / 1000), x = `${String(s / 60 | 0).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; $("ctime").textContent = $("gtime").textContent = x; } }, 500);
+
+// ===== 친구와 전화 인사 =====
+let greetT0 = 0, qi = 0;
+function talked() { S.talked = true; S.checks = [...new Set([...S.checks, 1])]; save(); }
+function greetCall() { ring(list(S.group), "번호를 숨긴 전화", () => { greetT0 = Date.now(); qi = 0; $("gwho").innerHTML = S.group.map(avatar).join(""); $("gname").textContent = list(S.group); $("gq").textContent = topics()[0]; open("greet"); }); }
+$("gnext").onclick = () => { qi = (qi + 1) % topics().length; $("gq").textContent = topics()[qi]; };
+$("gend").onclick = () => { talked(); startFlow("place"); };
+
+// ===== 이야기 카드 =====
+function talkCard(step) { qi = step ? (qi + 1) % topics().length : 0; $("tq").textContent = topics()[qi]; if (!step) open("talk"); if (S.voice) say(topics()[qi]); }
+$("tnext").onclick = () => talkCard(1);
+$("tback").onclick = () => history.back();
+
+// ===== 화면 그리기 =====
+const picOf = n => n == S.nick ? S.pic || "바다" : person(n)?.pic;
+const avatar = n => `<span class="av">${art(picOf(n))}</span>`;
+const lp = n => `<div class="lp"><i></i>${art(picOf(n))}</div>`;
+const chips = a => `<div class="chips">${a.map(x => `<span>${esc(x)}</span>`).join("")}</div>`;
+const cardHtml = () => `<div class="card me">${lp(S.nick)}<p class="nm">${esc(S.nick)}</p><p>${esc(S.intro)}</p>${S.word ? `<p class="why">“${esc(S.word)}”</p>` : ""}${chips([...S.h.map(k => HB[k][0]), ...S.t.map(k => TM[k][0])])}</div>`;
+const rowHtml = n => `<div class="card row">${avatar(n)}<div><b>${esc(n)}</b><p class="sub">${why(person(n))}</p></div></div>`;
+const personHtml = p => `<div class="card">${lp(p.n)}<p class="nm">${p.n} <small>${p.sex == "F" ? "할머니" : "할아버지"} · 가상 인물</small></p><p>${p.intro}</p><p class="why">${why(p)}</p></div>`;
+const stage = () => clubDone() ? 5 : S.meets ? 4.5 : S.confirmed ? 4 : S.place ? 3 : S.talked ? 2.5 : S.group.length ? 2 : S.cardOk ? 1 : 0;
+function nextDate() { const d = new Date(), w = "일월화수목금토".indexOf(S.club.day[0]); d.setDate(d.getDate() + ((w - d.getDay() + 7) % 7 || 7)); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${S.club.day}`; }
+const TODO = {
+  0: ["나를 소개해 주세요", "제가 여쭤볼게요. 말로 답하시면 됩니다.", "소개 시작하기", () => startFlow("intro")],
+  1: ["친구를 소개해 드릴게요", "취미와 시간이 맞는 분을 찾았어요.", "소개받기", () => startFlow("friends")],
+  2: ["전화로 먼저 인사해요", "바로 만나지 않아요. 번호는 서로 보이지 않습니다.", "전화 인사하기", () => greetCall()],
+  2.5: ["첫 만남 장소를 골라요", "낮에, 담당자와 함께, 공공장소에서 만나요.", "장소 고르기", () => startFlow("place")],
+  3: ["담당자가 확인하고 있어요", "확인이 끝날 때까지 만나지 않습니다. 끝나면 알려 드릴게요.", "", null],
+  4: ["첫 만남이 정해졌어요", "낮에, 담당자와 함께 만나요. 다녀오시면 어떠셨는지 들려주세요.", "만나고 왔어요", () => startFlow("after")],
+  4.5: ["우리 모임을 만들어요", "모임 이름과 요일, 연락 맡을 분을 정해요.", "우리 모임 만들기", () => startFlow("club")],
+};
+const HOLD = ["담당자가 먼저 전화드릴게요", "불편하셨던 일을 여쭤본 뒤 다음 만남을 정합니다. 상대에게는 알리지 않습니다.", "", null];
+function todoHtml() {
+  const s = stage(); if (s == 5 && !S.hold) return `<div class="hero"><p>다음 모임</p><h2>${nextDate()}</h2><p>${esc(S.club.name)} · ${esc(S.plan)}<br>${esc(S.place)} 앞에서 모여요</p><button class="cta inv" data-go="after">만나고 왔어요</button></div>`;
+  const [h, p, b] = S.hold ? HOLD : TODO[s]; return `<div class="hero"><p>${s == 3 || S.hold ? "기다리는 중" : "지금 할 일"}</p><h2>${h}</h2><p>${p}</p>${b ? `<button class="cta inv" data-go="todo">${b}</button>` : ""}</div>`;
+}
+function drawTab() {
+  const s = stage(), W = [["소개", 1], ["전화 인사", 2.5], ["첫 만남", 4.5], ["모임", 5]];
+  const H = {
+    home: () => `<h1>${S.nick ? esc(S.nick) + "님,<br>안녕하세요" : "안녕하세요"}</h1>${todoHtml()}${s != 3 && !S.hold ? `<button class="line" data-go="call">${ICON.phone}<span><b>전화로 할래요</b><small>말이나 번호로 답해요</small></span></button>` : ""}
+      <h2>4주 도장</h2><ol class="stamps">${W.map(([t, n], i) => `<li class="${s >= n ? "ok" : s >= (W[i - 1]?.[1] ?? 0) ? "now" : ""}">${s >= n ? art(S.pic) : `<i>${i + 1}주</i>`}<span>${t}</span></li>`).join("")}</ol>${S.meets ? `<p class="sub">지금까지 ${S.meets}번 만났어요</p>` : ""}
+      <p class="trial">시험판입니다. 나오는 어르신은 가상 인물이고 실제 전화나 알림은 가지 않습니다.</p>`,
+    friends: () => `<h1>친구</h1>${S.group.length ? `<p class="sub">${S.confirmed ? "만남이 정해진 분들이에요." : S.talked ? "전화 인사를 마쳤어요." : "아직 만나기 전이에요. 전화로 먼저 인사하세요."}</p>${S.group.map(rowHtml).join("")}${s == 2 ? '<button class="cta" data-go="todo">전화 인사하기</button>' : ""}` : `<div class="empty">${ICON.friends}<p>${S.cardOk ? "맞는 분을 찾았어요." : "나를 소개하면<br>맞는 친구를 찾아 드려요."}</p><button class="cta" data-go="todo">${TODO[s][2]}</button></div>`}`,
+    club: () => S.place ? `<h1>${s == 5 ? esc(S.club.name) : "모임"}</h1>${s > 3 || S.hold ? todoHtml() : ""}<div class="card"><p class="sub">${s == 5 ? "매주 만나는 날" : "첫 만남"}</p><p class="bigt">${s == 5 ? `${S.club.day} ${when()}` : `다음 주 · ${when()}`}</p><p class="sub">${s == 5 ? "연락 맡을 분" : "희망 장소"}</p><p class="bigt">${esc(s == 5 ? S.club.lead : S.place)}</p>${s < 4.5 ? `<p class="tag ${S.confirmed ? "ok" : ""}">${S.confirmed ? "만나도 됩니다" : "아직 만나면 안 됩니다"}</p>` : ""}</div>
+        ${s >= 4 && !S.hold ? '<button class="line" data-go="talk"><span><b>이야기 카드</b><small>만나서 할 말이 없을 때 한 장씩 넘겨요</small></span></button>' : ""}${s == 5 && !S.hold ? '<button class="line" data-go="share"><span><b>연락처 나누기</b><small>두 분 다 원할 때만 담당자가 전해요</small></span></button><button class="line" data-go="care"><span><b>8주 차 안부 전화 받아 보기</b><small>시험판에서 미리 해 봅니다</small></span></button>' : ""}
+        <h2>함께하는 분</h2><div class="faces">${members().map(n => `<div>${avatar(n)}<span>${esc(n)}</span></div>`).join("")}</div>${s == 3 || S.hold ? '<button class="line" data-go="staff"><span><b>담당자 화면 열기</b><small>시험판에서는 여기서 확인해 주세요</small></span></button>' : ""}<h2>안전 약속</h2><ul class="safe"><li>낮에 공공장소에서만 만나요</li><li>집 주소를 알리지 않아요</li><li>돈 이야기가 나오면 바로 도움을 불러요</li></ul>`
+      : `<h1>모임</h1><div class="empty">${ICON.club}<p>아직 모임이 없어요.<br>전화 인사를 마치면 장소를 정해요.</p><button class="cta" data-go="todo">${TODO[s][2]}</button></div>`,
+    my: () => `<h1>내 정보</h1>${S.cardOk ? cardHtml() + '<button class="line" data-go="edit"><span><b>소개 다시 하기</b></span></button>' : '<button class="cta" data-go="todo">소개 시작하기</button>'}
+      <h2>설정</h2>${[["voice", "말로 하기", "질문을 읽어 주고 답을 들어요"], ["slow", "천천히 말하기", "질문을 더 느리게 읽어요"], ["big", "더 큰 글씨", "글씨와 버튼이 커져요"], ...(SERVER ? [["ai", "AI로 글 쓰고 제안받기", "말씀이 Anthropic의 AI로 전송되고 사용료가 들어요"]] : [])].map(([k, t, d]) => `<button class="line" role="switch" aria-checked="${S[k]}" data-sw="${k}"><span><b>${t}</b><small>${d}</small></span><i class="sw"></i></button>`).join("")}
+      <h2>그 밖에</h2><button class="line" data-go="staff"><span><b>담당자 화면</b><small>시험판에서만 보여요</small></span></button><button class="line danger" data-go="wipe"><span><b>내 기록 모두 지우기</b></span></button><p class="trial">소개와 고른 내용은 이 기기에만 저장합니다. 이웃에게 남긴 한마디 말고는 말씀하신 원문과 녹음을 저장하지 않습니다. 말을 글로 바꿀 때 브라우저 회사의 서버를 거칠 수 있습니다.</p>`,
+  };
+  $("page").innerHTML = H[tab](); document.documentElement.classList.toggle("xl", S.big);
+  document.querySelectorAll("#nav button").forEach(b => b.dataset.t == tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+}
+function drawStaff() {
+  const all = CHECKS.every((_, i) => S.checks.includes(i));
+  $("sbody").innerHTML = `<h2>도움 요청</h2>${S.alerts.length ? S.alerts.map((a, i) => `<div class="card alarm"><b>${esc(a)}</b><button data-ok="${i}">확인했어요</button></div>`).join("") : '<p class="sub">없습니다.</p>'}
+    ${S.hold ? `<div class="card"><p><b>${esc(S.nick)}님에게 전화해 무슨 일이 있었는지 여쭤보세요.</b></p><button class="cta" data-h="go">계속 만나기로 했어요</button><button class="line" data-h="stop"><span><b>이 모임은 그만하기로 했어요</b></span></button></div>` : ""}
+    <h2>첫 만남 확인</h2>${S.place ? `<div class="card"><p><b>${esc(list(members()))}</b></p><p class="sub">희망: ${esc(S.place)} · ${when()}</p><p class="sub">${esc(S.nick)}님이 고른 분: ${esc(list(S.picks)) || "없음"}</p>${CHECKS.map((c, i) => `<button class="chk" role="checkbox" aria-checked="${S.checks.includes(i)}" data-c="${i}" ${S.confirmed ? "disabled" : ""}><i></i>${c}</button>`).join("")}<button class="cta" id="sok" ${all && !S.confirmed ? "" : "disabled"}>${S.confirmed ? "만남을 확정했습니다" : all ? "만남 확정하기" : "다섯 가지를 모두 확인해 주세요"}</button></div>` : '<p class="sub">장소를 고른 모임이 아직 없습니다.</p>'}
+    ${Object.keys(S.share).length ? `<h2>연락처 나누기</h2><div class="card"><p>${esc(S.nick)}님이 원하는 분: <b>${esc(list(S.group.filter(n => S.share[n] == "y"))) || "없음"}</b></p><p class="sub">상대에게도 따로 여쭤보고, 두 분 다 원할 때만 전해 주세요.</p></div>` : ""}
+    ${clubDone() ? `<h2>8주 차 안부 전화</h2><div class="card"><p>한 달에 두 번 이상 만나는지, 불편한 일은 없는지 여쭤보세요.</p>${members().map(n => `<div class="wk"><b>${esc(n)}</b><button data-w="${esc(n)}" data-r="y" aria-pressed="${S.wk8[n] == "y"}">만나요</button><button data-w="${esc(n)}" data-r="n" aria-pressed="${S.wk8[n] == "n"}">끊겼어요</button></div>`).join("")}<p class="tag">계속 만나는 분 ${members().filter(n => S.wk8[n] == "y").length}명 / 네 명</p></div>` : ""}`;
+}
+$("sbody").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; const { ok, c, w, r, h } = b.dataset;
+  if (ok) S.alerts.splice(ok, 1);
+  if (c) S.checks = S.checks.includes(+c) ? S.checks.filter(x => x != c) : [...S.checks, +c];
+  if (w) S.wk8[w] = r;
+  if (h) { S.hold = false; if (h == "stop") leaveGroup(); toast(h == "go" ? "계속 만나는 것으로 정리했습니다." : "모임을 끝냈습니다. 다른 분을 소개합니다."); }
+  if (b.id == "sok") { S.confirmed = true; toast("만남을 확정했습니다."); }
+  save(); drawStaff(); drawTab();
+  if (c) $("sbody").querySelector(`[data-c="${c}"]`).focus();
+};
+
+// ===== 이동: 휴대폰의 뒤로 가기와 맞춘다 =====
+const VIEWS = ["hello", "flow", "ring", "call", "greet", "talk", "staff"];
+function show(v) { view = v; for (const x of VIEWS) $(x).hidden = x != v; $("main").inert = !!v; if (v != "ring") clearInterval(ringing); }
+function open(v) { const st = { v }; if (view && view != "hello") history.replaceState(st, ""); else history.pushState(st, ""); show(v); }
+let after = null;
+function closeView(t) { after = t; history.back(); }
+addEventListener("popstate", () => { quiet(); F = null; show(""); if (after) { tab = after; after = null; } drawTab(); scrollPage(); });
+const scrollPage = () => { $("page").scrollTop = 0; };
+let wipeAt = 0;
+$("nav").onclick = e => { const t = e.target.closest("button")?.dataset.t; if (t) { tab = t; drawTab(); scrollPage(); } };
+$("page").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; const { go, sw } = b.dataset;
+  if (sw) { S[sw] = !S[sw]; save(); drawTab(); $("page").querySelector(`[data-sw=${sw}]`).focus(); }
+  if (go == "todo") TODO[stage()][3]?.();
+  if (go == "call") guideCall();
+  if (go == "after") startFlow("after");
+  if (go == "talk") talkCard();
+  if (go == "share") { S.share = {}; startFlow("share"); }
+  if (go == "care") careCall();
+  if (go == "staff") { drawStaff(); open("staff"); }
+  if (go == "edit") { Object.assign(S, { h: [], t: [], intro: "", cardOk: false, word: null, pic: "" }); startFlow("intro"); }
+  if (go == "wipe") { if (Date.now() - wipeAt < 4000) { S = structuredClone(EMPTY); raw = ""; localStorage.removeItem(KEY); tab = "home"; drawTab(); show("hello"); } else { wipeAt = Date.now(); b.querySelector("b").textContent = "한 번 더 누르면 지워집니다"; } }
+};
+$("sback").onclick = () => history.back();
+
+// ===== 도움, 알림 =====
+let tt = 0;
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(tt); tt = setTimeout(() => { $("toast").hidden = true; }, 3500); }
+function alertStaff(m = "도움 요청") { S.alerts.push(new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) + " " + (S.nick || "이름 정하기 전") + " · " + m); save(); }
+function help() { quiet(); if (F && !F.call) status("off", "눌러서 말하기"); $("sheet").showModal(); }
+document.querySelectorAll("[data-help]").forEach(b => { b.onclick = help; });
+$("hyes").onclick = () => { alertStaff(); $("sheet").close(); toast("담당자 화면에 남겼습니다. 시험판이라 실제 알림은 가지 않습니다."); };
+$("hno").onclick = () => $("sheet").close();
+
+// ===== 시작 =====
+document.querySelectorAll("#hello [data-v]").forEach(b => { b.onclick = () => { S.ready = true; S.voice = b.dataset.v == "1"; save(); drawTab(); startFlow("intro"); }; });
+history.replaceState({ v: "" }, ""); drawTab(); show(S.ready ? "" : "hello");
+window.speechSynthesis?.getVoices();
+</script></body></html>
