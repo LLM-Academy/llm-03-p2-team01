@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
@@ -11,14 +10,14 @@ type Friends = { on: boolean; requests: { id: number; user: Person; greeting: st
 
 export default function FriendsPage() {
   const { me, refresh } = useMe();
-  const router = useRouter();
   const { data, error, reload } = useApi<Friends>("friends", 5000);
   const [greet, setGreet] = useState(0);
   const [open, setOpen] = useState(false);
+  const [made, setMade] = useState(""); // 방금 친구가 된 이웃
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); await reload(); });
-  const answer = (id: number, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); refresh(); if (action === "accept") router.push(`/letters/${id}`); else await reload(); });
+  const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); refresh(); await reload(); });
   return (
     <div className="page">
       <h1>친구</h1>
@@ -26,6 +25,7 @@ export default function FriendsPage() {
         <span>친구 요청{data.requests.length ? <span className="text-coral"> · 받은 요청 {data.requests.length}개</span> : null}</span>
         <span className="shrink-0 underline underline-offset-4">{open ? "접기" : "펼치기"}</span>
       </button>
+      {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
       <div id="finder" hidden={!open}>
       <div className="flex flex-col gap-4">
       <h2>받은 요청</h2>
@@ -35,8 +35,8 @@ export default function FriendsPage() {
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
           <p>“{r.greeting}”</p>
           <Listen text={r.greeting} />
-          <button className="btn main" disabled={busy} onClick={() => answer(r.id, "accept")}>친구 할래요</button>
-          <button className="btn line" disabled={busy} onClick={() => answer(r.id, "reject")}>다음에요</button>
+          <button className="btn main" disabled={busy} onClick={() => answer(r.id, r.user.nick, "accept")}>친구 할래요</button>
+          <button className="btn line" disabled={busy} onClick={() => answer(r.id, r.user.nick, "reject")}>다음에요</button>
           <p className="text-soft">거절해도 상대에게 알리지 않아요.</p>
           <Safety who={r.user} onBlocked={reload} />
         </article>

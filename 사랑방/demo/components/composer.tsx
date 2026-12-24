@@ -36,6 +36,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
   const url = clip?.url;
   const { me, refresh } = useMe();
   const [asking, setAsking] = useState(false);
+  const [sure, setSure] = useState(false); // 편지는 한 번만 보낼 수 있어 보내기 전에 한 번 더 묻는다
   const [read, setRead] = useState(false);
   const [neat, setNeat] = useState<{ raw: string; ai: string | null }>();
   const [tidying, setTidying] = useState(false);
@@ -189,7 +190,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
       <div className="card">
         {writing || text ? (
           <label className="flex flex-col gap-2 font-bold">{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}
-            <textarea className="field font-normal" rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
+            <textarea className="field font-normal" rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending || sure} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
           </label>
         ) : null}
         {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
@@ -204,15 +205,21 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
           <>
             {notice}
             <p className="font-semibold text-soft">{audience}</p>
-            <button className="btn main" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button>
-            {brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
+            {sure ? (
+              <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-butter p-4">
+                <p className="font-bold">답장은 한 번만 보낼 수 있어요. 이대로 보낼까요?</p>
+                <button className="btn main" disabled={sending} onClick={send}>{sending ? busyLabel : "네, 보낼게요"}</button>
+                <button className="btn line" disabled={sending} onClick={() => setSure(false)}>더 고칠래요</button>
+              </div>
+            ) : <button className="btn main" disabled={disabled || sending} onClick={letter ? () => setSure(true) : send}>{sending ? busyLabel : action}</button>}
+            {sure ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
               <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
               <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>}
           </>
         ) : <button className="btn main" onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
-        {writing ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
+        {writing || sure ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
         {letter ? <p className="text-soft">말로 쓰면 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 친구에게는 글만 가요.</p> : null}
         {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>

@@ -121,7 +121,12 @@ const time = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", h
 // 편지함 탭과 편지 버튼에 함께 쓰는 봉투 그림
 export const ENVELOPE = "M4 7h20v15H4zM4 8l10 8 10-8";
 export const Envelope = () => <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" className="shrink-0"><path d={ENVELOPE} /></svg>;
-export const letterDate = (at: number) => time.format(at);
+const clock = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
+export const letterTime = (at: number) => clock.format(at);
+export const letterDay = (at: number) => day.format(at);
+// 대화 목록의 시각. 오늘 온 것은 시간, 그 전 것은 날짜로 보여준다.
+export const letterWhen = (at: number) => (day.format(at) === day.format(Date.now()) ? clock.format(at) : day.format(at));
 export const Name = ({ who, at }: { who: Person; at?: number }) => (
   <div className="flex items-center gap-3">
     <House who={who} />
@@ -147,10 +152,17 @@ export function readAloud(text: string) {
   stopCurrent = done;
   speechSynthesis.speak(u);
 }
-export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto = false }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: boolean }) {
+// 긴 글을 한 번에 읽으면 중간에 멎는 브라우저가 있어 문장이나 낱말 사이에서 나눠 읽는다.
+const pieces = (text: string) => (text.match(/[\s\S]{1,120}[.!?\n](?=\s|$)|[\s\S]{1,120}(?=\s|$)|[\s\S]{1,120}/g) ?? []).map((t) => t.trim()).filter(Boolean);
+// auto: 화면이 열리고 그 시간(ms)이 지나면 바로 읽는다. 편지를 눌러 펼쳤을 때만 쓴다.
+// onEnd: 멈추지 않고 끝까지 읽었을 때만 부른다. speaker: 말풍선 옆에 두는 스피커 모양.
+export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto, speaker = false, onStart, onEnd }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: number; speaker?: boolean; onStart?: () => void; onEnd?: () => void }) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
   const stop = useRef<(() => void) | undefined>(undefined);
+  const lines = useRef<SpeechSynthesisUtterance[]>([]); // 읽는 동안 붙들어 두지 않으면 끝났다는 신호가 오지 않을 수 있다
+  const whenDone = useRef(onEnd);
+  useEffect(() => { whenDone.current = onEnd; });
   useEffect(() => () => stop.current?.(), []);
   const play = () => {
     if (on) return stop.current?.();
@@ -166,37 +178,43 @@ export function Listen({ text, voice, src, label = "듣기", className = "line",
       setOn(false);
       if (stopCurrent === done) stopCurrent = undefined;
     };
+    const finish = () => { if (!ended) { done(); whenDone.current?.(); } };
     const failed = () => { if (!ended) { setError("소리를 내지 못했어요. 다시 눌러 주세요."); done(); } };
     if (url) {
       const a = new Audio(url);
       halt = () => a.pause();
-      a.onended = done;
+      a.onended = finish;
       a.onerror = failed;
       a.play().catch(failed);
     } else {
       if (!("speechSynthesis" in window)) return setError("이 기기에서는 글을 읽어 드릴 수 없어요.");
-      const u = new SpeechSynthesisUtterance(text ?? "");
-      u.lang = "ko-KR";
-      u.rate = rate;
       halt = () => speechSynthesis.cancel();
-      u.onend = done;
-      u.onerror = failed;
-      speechSynthesis.speak(u);
+      lines.current = pieces(text ?? "").map((t) => {
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = "ko-KR";
+        u.rate = rate;
+        u.onerror = failed;
+        return u;
+      });
+      if (!lines.current.length) return;
+      lines.current.at(-1)!.onend = finish;
+      lines.current.forEach((u) => speechSynthesis.speak(u));
     }
     stop.current = stopCurrent = done;
     setOn(true);
+    onStart?.();
   };
-  // auto: ‘열어서 듣기’처럼 듣겠다고 누르고 들어온 화면에서만 바로 읽는다.
   const first = useRef(play);
   useEffect(() => {
-    if (!auto) return;
-    const t = setTimeout(() => first.current(), 0);
+    if (auto === undefined) return;
+    const t = setTimeout(() => first.current(), auto);
     return () => clearTimeout(t);
   }, [auto]);
   return (
     <>
-      <button type="button" className={`btn ${className}`} onClick={play} aria-pressed={on}>
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">{on ? <path d="M5 4h4v14H5zM13 4h4v14h-4z" /> : <path d="M6 3.5v15L18.5 11z" />}</svg>
+      <button type="button" className={`btn ${speaker ? "flex-col gap-0! px-1! py-1! text-[.95rem] leading-tight text-umber" : className}`} onClick={play} aria-pressed={on}>
+        {speaker && !on ? <svg width="30" height="30" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 11h5l6-5v16l-6-5H4z" fill="currentColor" /><path d="M19 10.5a5 5 0 0 1 0 7M22 7a10 10 0 0 1 0 14" /></svg>
+          : <svg width={speaker ? 30 : 22} height={speaker ? 30 : 22} viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">{on ? <path d="M5 4h4v14H5zM13 4h4v14h-4z" /> : <path d="M6 3.5v15L18.5 11z" />}</svg>}
         {on ? "멈추기" : label}
       </button>
       {error ? <p role="alert" className="font-semibold text-coral">{error}</p> : null}

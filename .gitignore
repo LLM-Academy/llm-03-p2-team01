@@ -2,6 +2,7 @@
 /subjectlist
 /데이터산출물
 /text
+/사랑방/img
 
 # 비밀 정보 (API 키 등)
 .env

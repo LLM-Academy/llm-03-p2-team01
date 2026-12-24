@@ -52,3 +52,12 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 }
+/* 편지지: 줄 간격에 맞춰 밑줄을 긋는다. */
+.paper { line-height: 2.2em; background: repeating-linear-gradient(transparent 0 calc(2.2em - 2px), var(--color-line) calc(2.2em - 2px) 2.2em); }
+/* 봉투를 누르면 뚜껑이 열리고 편지지가 아래로 펼쳐진다. 움직임 줄이기를 켠 기기에서는 바로 보인다. */
+@media (prefers-reduced-motion: no-preference) {
+  .flap { transform-origin: 50% 36px; animation: flap .4s ease-out both; }
+  .unfold { transform-origin: top; animation: unfold .8s .3s ease-out both; }
+  @keyframes flap { from { transform: scaleY(-1); } }
+  @keyframes unfold { from { opacity: 0; transform: perspective(900px) rotateX(-90deg); } }
+}

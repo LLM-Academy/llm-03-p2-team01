@@ -125,6 +125,13 @@ function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received
   if (Date.now() - c.updated_at >= 30 * DAY) return { state: "none" };
   return { state: c.status === "rejected" && c.requester === me.id ? "sent" : "off" };
 }
+// 답장은 한 번만: 한 통을 보내면 친구의 새 편지가 오거나 날(한국 시간)이 바뀌어야 또 보낼 수 있다.
+// 친구 요청의 첫 인사(req_key 없음)는 세지 않고, 보낸 뒤 지운 편지는 센다.
+function waiting(db: DB, me: User, id: number): boolean {
+  const mine = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND user_id=? AND req_key IS NOT NULL ORDER BY id DESC LIMIT 1", id, me.id);
+  const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
+  return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
+}
 function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
   const c = one<Conn>(db, "SELECT * FROM connections WHERE id=?", id);
   if (!c || (c.a !== me.id && c.b !== me.id)) return fail(404, "편지함을 찾지 못했어요.");
@@ -517,8 +524,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       boxes: mine.filter((c) => c.status === "accepted").map((c) => {
         const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
         const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, me.id)!.n;
-        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? `새 편지가 ${n}통 있어요.` : `${last.user_id === me.id ? "내가 보낸 편지" : "받은 편지"}: ${last.text ?? "예전에 남긴 목소리"}`, unread: n };
-      }),
+        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.created_at ?? null, unread: n };
+      }).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)),
     };
   },
   // 편지함. 아직 열지 않은 편지는 내용을 보내지 않고, 열 때만 읽은 것으로 적는다.
@@ -526,6 +533,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const { to } = friendship(db, me, id);
     return {
       user: card(db, to.id),
+      wait: waiting(db, me, id),
       letters: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC", id).map((m) => {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
@@ -541,6 +549,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (dup) return { id: dup.id };
     if (b.mediaId !== undefined && b.mediaId !== null) fail(422, "편지는 글로만 보낼 수 있어요.");
     const text = str(b.text, 500) || fail(422, "편지 내용을 적어 주세요.");
+    if (waiting(db, me, id)) fail(409, "답장은 한 번만 보낼 수 있어요. 친구의 편지가 오면 또 쓸 수 있어요.");
     return { id: insert(db, "messages", { connection_id: id, user_id: me.id, to_id: to.id, text, req_key, created_at: Date.now() }) };
   },
   "POST letters/:id/open": ({ db, me, id }) => {

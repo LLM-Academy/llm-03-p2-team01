@@ -97,7 +97,7 @@ test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", 
   assert.equal(letters.length, 2);
   assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
   call(2, `POST letters/${letters[0].id}/open`);
-  assert.deepEqual([box(2).unread, box(2).last], [0, "받은 편지: 안녕하세요"]);
+  assert.deepEqual([box(2).unread, box(2).last], [0, "안녕하세요"]);
   status(404, () => call(4, `GET mailbox/${id}`));
 });
 
@@ -110,6 +110,24 @@ test("편지는 글로만, 500자까지 보내고 같은 요청은 한 통만 �
   status(422, () => send({ text: "안녕하세요", mediaId: media(1) }));
   assert.equal(send({ text: "안녕하세요", key: "one" }).id, send({ text: "안녕하세요", key: "one" }).id);
   assert.equal(call(1, `GET mailbox/${id}`).letters.length, 2);
+});
+
+test("답장은 한 번만 보내고, 친구의 편지가 오거나 다음 날이 되면 또 보낼 수 있다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const send = (uid: number, key: string) => call(uid, `POST mailbox/${id}/letters`, { text: "편지", key });
+  const wait = (uid: number) => call(uid, `GET mailbox/${id}`).wait;
+  assert.deepEqual([wait(1), wait(2)], [false, false]); // 첫 인사는 세지 않는다
+  const first = send(1, "a");
+  status(409, () => send(1, "b"));
+  assert.deepEqual([send(1, "a").id, wait(1), wait(2)], [first.id, true, false]);
+  call(1, `DELETE letters/${first.id}`);
+  status(409, () => send(1, "c")); // 지워도 보낸 것으로 센다
+  send(2, "d");
+  send(1, "e");
+  status(409, () => send(1, "f"));
+  run(db, "UPDATE messages SET created_at=created_at-? WHERE connection_id=?", 86_400_000, id);
+  send(1, "g");
 });
 
 test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 읽은 것이 된다", () => {
