@@ -7,7 +7,7 @@
 
 @theme {
   --font-sans: "NanumSquare Web", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  /* 색 참고: 사랑방/UI reference/color/컬러샘플3.png (#FFBC00 #FFCC00 #60584C #545045 #89734C).
+  /* 색 참고: 사랑방/design/ui_reference/color/컬러샘플3.png (#FFBC00 #FFCC00 #60584C #545045 #89734C).
      노랑 위에는 흰 글자가 보이지 않아 진한 글자(ink)를 쓴다. coral은 알림과 경고에만 쓰며 샘플에 없는 색이다. */
   --color-sun: #ffbc00;
   --color-gold: #ffcc00;

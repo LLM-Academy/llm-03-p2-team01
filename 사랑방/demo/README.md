@@ -72,13 +72,13 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 - 방이와 나눈 이야기는 서버에 저장하지 않고 화면을 나가면 지워진다. 따로 동의를 받으며 한 사람이 하루 50번까지 쓴다. 급한 말씀에는 AI와 상관없이 109나 119 전화 버튼을 보여준다(`lib/buddy.ts`).
 - 말씀하신 뒤 4초 조용하면 방이가 저절로 대답한다. 시간은 `app/buddy/page.tsx`의 `PAUSE`에서 바꾼다. 실제 어르신과는 맞춰 보지 않은 가정이다.
 - 고민방 글에는 30분 뒤 방이가 댓글을 단다. 동의한 글만 AI가 읽으며, 그 밖에는 미리 써 둔 인사를 단다. 데모에는 따로 도는 서버가 없어 누군가 앱을 열어 둔 동안 확인한다. `/demo`의 `30분 지난 것으로 하기`로 바로 볼 수 있다.
-- 캐릭터 그림은 `public/character/`(원본은 `../character/할무니.webp`의 스윗·다정형), 모양은 `components/buddy.tsx`, 이름과 첫인사는 `lib/options.ts`의 `BUDDY`에서 바꾼다.
+- 캐릭터 그림은 `public/character/`(원본은 `../design/character/할무니.webp`의 스윗·다정형), 모양은 `components/buddy.tsx`, 이름과 첫인사는 `lib/options.ts`의 `BUDDY`에서 바꾼다.
 - 거절된 요청은 서버가 다른 Claude 모델로 다시 시도하게 해 두었다(`lib/tidy.ts`의 `fallbacks`).
 - 자동 검사는 가짜 AI 서버를 쓴다. 실제 모델이 부산 사투리와 어르신 말씀을 얼마나 잘 정리하는지는 미확인이다.
 
 ## 색과 글꼴
 
-- 색은 `../UI reference/color/컬러샘플3.png`, 버튼과 화면 구성은 `../UI reference/ui/시니어즈ui1.png`를 참고했다. 참고 이미지의 그림은 서비스 화면에 쓰지 않는다.
+- 색은 `../design/ui_reference/color/컬러샘플3.png`, 버튼과 화면 구성은 `../design/ui_reference/ui/시니어즈ui1.png`를 참고했다. 참고 이미지의 그림은 서비스 화면에 쓰지 않는다.
 - 색 값은 `app/globals.css`의 `@theme`에 모아 둔다. 노랑(`#FFBC00`, `#FFCC00`) 위의 흰 글자는 잘 보이지 않아 진한 글자(`#2A2620`)를 쓴다. 주황빛 빨강(`#BF3F17`)은 샘플에 없는 색이며 알림과 경고에만 쓴다.
 - 글꼴은 나눔스퀘어다. npm 패키지 `@kfonts/nanum-square`(OFL 1.1로 표시됨)의 파일을 쓴다. 정식 배포 전에 네이버의 최신 사용 조건을 확인한다.
 - 누를 때 짧게 진동한다. 진동을 지원하지 않는 브라우저(아이폰 사파리 등)에서는 동작하지 않는다. 실제 휴대전화에서는 미확인이다.
