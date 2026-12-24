@@ -280,7 +280,8 @@ function quiet() { tok++; window.speechSynthesis?.cancel(); try { rec?.abort(); 
 
 // ===== 질문 흐름: 눌러도 되고 말해도 된다 =====
 let F = null, undo = [];
-function startFlow(name, call = false, pre = "") { undo = []; F = { name, call, pre, miss: 0, sel: [], t0: Date.now() }; open(call ? "call" : "flow"); if (call) $("log").textContent = ""; ask(); }
+let fp = 0; // 질문 화면에서 답할 때마다 남긴 기록 수
+function startFlow(name, call = false, pre = "") { undo = []; fp = 0; F = { name, call, pre, miss: 0, sel: [], t0: Date.now() }; open(call ? "call" : "flow"); if (call) $("log").textContent = ""; ask(); }
 const heard = t => { const e = $(F?.call ? "cheard" : "fheard"); if (e) e.textContent = t ? `“${hide(t)}”` : ""; };
 function status(s, txt) { const b = F.call ? $("cstat") : $("orb"); if (!F.call) b.className = "orb " + s; (F.call ? b : $("ostat")).textContent = txt; }
 const line = (c, t) => { const p = document.createElement("p"); p.className = c; p.textContent = t; $("log").append(p); $("log").scrollTop = 1e6; };
@@ -332,7 +333,7 @@ async function oneByOne(q, live) {
   btn.forEach(b => b.classList.remove("now"));
   return got.length ? got : undefined;
 }
-async function answer(v) { if (!F) return; quiet(); undo.push(JSON.stringify(S)); F.miss = 0; await F.q.set(v); heard(""); save(); ask(); }
+async function answer(v) { if (!F) return; quiet(); undo.push(JSON.stringify(S)); if (!F.call) { fp++; history.pushState({ v: "flow", u: undo.length }, ""); } F.miss = 0; await F.q.set(v); heard(""); save(); ask(); }
 function finish(msg) {
   const { name, call } = F; let go = "", t = msg || "";
   if (!msg) {
@@ -377,7 +378,8 @@ let mt = 0;
 function matched(p) { if (F.call) return; $("mpair").innerHTML = avatar(S.nick) + avatar(p.n); $("mname").textContent = `${p.n}님도 만나고 싶어 하세요`; $("match").hidden = false; clearTimeout(mt); mt = setTimeout(() => { $("match").hidden = true; }, 2600); }
 $("match").onclick = () => { $("match").hidden = true; };
 $("orb").onclick = () => { if (/speak|listen/.test($("orb").className)) { quiet(); status("off", "눌러서 말하기"); } else if (!$("orb").classList.contains("wait")) { S.voice = true; noMic = !SR; ask(); } };
-$("fback").onclick = () => { if (undo.length) { quiet(); const keep = { voice: S.voice, slow: S.slow, big: S.big, ai: S.ai, alerts: S.alerts }; S = { ...JSON.parse(undo.pop()), ...keep }; ask(); } else history.back(); };
+$("fback").onclick = () => history.back(); // 휴대폰 뒤로 가기와 똑같이: 한 질문 앞으로
+function undoTo(u) { quiet(); const keep = { voice: S.voice, slow: S.slow, big: S.big, ai: S.ai, alerts: S.alerts }; while (undo.length > u) S = { ...JSON.parse(undo.pop()), ...keep }; fp = u; save(); ask(); }
 
 // ===== 전화로 참여: 같은 질문을 통화로 =====
 let AC;
@@ -491,11 +493,19 @@ const VIEWS = ["hello", "flow", "ring", "call", "greet", "talk", "staff"];
 function show(v) { view = v; for (const x of VIEWS) $(x).hidden = x != v; $("main").inert = !!v; if (v != "ring") clearInterval(ringing); }
 function open(v) { const st = { v }; if (view && view != "hello") history.replaceState(st, ""); else history.pushState(st, ""); show(v); }
 let after = null;
-function closeView(t) { after = t; history.back(); }
-addEventListener("popstate", () => { quiet(); F = null; show(""); if (after) { tab = after; after = null; } drawTab(); scrollPage(); });
+function closeView(t) { after = t; const n = 1 + fp; fp = 0; history.go(-n); }
+addEventListener("popstate", e => {
+  const st = e.state || { v: "" };
+  // 질문 화면 안에서 뒤로: 바로 전 질문으로
+  if (view == "flow" && F && !F.call && st.v == "flow" && st.u < undo.length) return undoTo(st.u);
+  quiet(); F = null; fp = 0; show("");
+  if (after) { tab = after; after = null; history.replaceState({ v: "", tab }, ""); }
+  else if (st.tab) tab = st.tab;
+  drawTab(); scrollPage();
+});
 const scrollPage = () => { $("page").scrollTop = 0; };
 let wipeAt = 0;
-$("nav").onclick = e => { const t = e.target.closest("button")?.dataset.t; if (t) { tab = t; drawTab(); scrollPage(); } };
+$("nav").onclick = e => { const t = e.target.closest("button")?.dataset.t; if (t && t != tab) { tab = t; history.pushState({ v: "", tab }, ""); drawTab(); scrollPage(); } };
 $("page").onclick = e => {
   const b = e.target.closest("button"); if (!b) return; const { go, sw } = b.dataset;
   if (sw) { S[sw] = !S[sw]; save(); drawTab(); $("page").querySelector(`[data-sw=${sw}]`).focus(); }
@@ -522,6 +532,6 @@ $("hno").onclick = () => $("sheet").close();
 
 // ===== 시작 =====
 document.querySelectorAll("#hello [data-v]").forEach(b => { b.onclick = () => { S.ready = true; S.voice = b.dataset.v == "1"; save(); drawTab(); startFlow("intro"); }; });
-history.replaceState({ v: "" }, ""); drawTab(); show(S.ready ? "" : "hello");
+history.replaceState({ v: "", tab }, ""); drawTab(); show(S.ready ? "" : "hello");
 window.speechSynthesis?.getVoices();
 </script></body></html>
