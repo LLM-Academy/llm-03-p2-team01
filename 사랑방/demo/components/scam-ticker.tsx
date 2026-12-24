@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SCAMS } from "@/lib/scams";
 
-// 배너 아래에 붙은 띠. 7초마다 바뀌고 멈출 수 있다.
+// 홈의 탭 아래에 있는 보이스피싱 안내. 7초마다 바뀌고 멈출 수 있다.
 export default function ScamTicker() {
   const [i, setI] = useState(0);
   const [on, setOn] = useState(true);
@@ -13,7 +13,7 @@ export default function ScamTicker() {
     return () => clearInterval(t);
   }, [on]);
   return (
-    <section aria-label="사기 조심" className="flex flex-wrap items-center bg-butter text-umber">
+    <section aria-label="사기 조심" className="flex flex-wrap items-center overflow-hidden rounded-3xl bg-butter text-umber">
       {/* 모든 문장을 같은 자리에 겹쳐 두어, 내용이 바뀌어도 높이가 그대로다. */}
       <Link href="/scam" className="grid min-w-0 flex-1 basis-[9rem] py-3 pl-5">
         {SCAMS.map((s, n) => (

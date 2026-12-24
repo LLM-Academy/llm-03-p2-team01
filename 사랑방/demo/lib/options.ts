@@ -1,5 +1,11 @@
 export const INTERESTS = ["시장 나들이", "산책", "노래", "요리", "화초", "사진", "바둑·장기", "옛날이야기"];
 export const RELATIONS = ["말벗", "취미 친구", "동네 친구"];
+// 홈 맨 위의 AI 캐릭터. 이름과 첫인사는 임시이며 여기서 바꾼다.
+export const BUDDY = { name: "방이", hello: "안녕하세요, 방이예요. 오늘은 어떻게 지내셨어요?" };
+export type Line = { me: boolean; text: string };
+export type Help = "109" | "119" | null;
+// 사진 이야기방의 두 갈래
+export const ROOMS: Record<string, string> = { hobby: "취미", old: "옛날 사진" };
 export const TIMES = ["오전", "오후", "저녁"];
 export const AGES = ["65~69세", "70~74세", "75~79세", "80세 이상"];
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];

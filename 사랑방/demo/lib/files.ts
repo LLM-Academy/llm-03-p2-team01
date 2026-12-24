@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
-import { ApiError, readableMedia, setPhoto } from "./api";
+import { addSnap, ApiError, readableMedia, setPhoto } from "./api";
 import { getDb, insert, MEDIA_DIR } from "./db";
 import { currentUser } from "./http";
 import { MAX_BYTES, MAX_MS } from "./options";
@@ -55,7 +55,13 @@ export async function savePhoto(req: NextRequest) {
   if (buf.length < 100 || buf.readUIntBE(0, 3) !== 0xffd8ff || buf.includes("Exif\0\0")) throw new ApiError(422, "사진을 읽지 못했어요. 다른 사진을 골라 주세요.");
   const file = randomUUID();
   await fs.writeFile(path.join(MEDIA_DIR, file), buf);
-  return Response.json(setPhoto(getDb(), me, file));
+  try {
+    // for=story: 사진 이야기방에 올릴 사진. 없으면 내 얼굴 사진이다.
+    return Response.json((req.nextUrl.searchParams.get("for") === "story" ? addSnap : setPhoto)(getDb(), me, file));
+  } catch (e) {
+    await fs.rm(path.join(MEDIA_DIR, file), { force: true });
+    throw e;
+  }
 }
 
 // Safari는 음성을 나눠서(Range) 요청하므로 부분 응답을 지원한다.

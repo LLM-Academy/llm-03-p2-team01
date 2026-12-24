@@ -5,14 +5,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { WeatherBadge } from "./daily";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; talk: boolean };
 type Session = { me: Me | null; unread: { news: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
 const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
 const NAV = [
   { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
-  { href: "/lounge", label: "고민방", d: "M4 6h20v13H13l-6 5v-5H4z" },
   { href: "/friends", label: "친구", d: "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M19 13a3.5 3.5 0 1 0-1-6.8M20 16c3 .5 5 3 5 8" },
   { href: "/inbox", label: "내 소식", d: "M4 7h20v15H4zM4 8l10 8 10-8" },
 ];
@@ -71,9 +70,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         )}
       </main>
       {me && !joining ? (
-        <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-5 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
-            const on = n.href === "/" ? ["/", "/meet", "/today", "/memory", "/welfare", "/scam"].includes(path) : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/inbox" ? data.unread.news : n.href === "/friends" ? data.unread.requests : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>

@@ -1,25 +1,64 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import Composer from "@/components/composer";
 import { Befriend } from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, Loading, Name, Said, useApi, type PostView } from "@/components/ui";
+import { api, Listen, Loading, Name, Said, useApi, type PostView } from "@/components/ui";
 
+type Prompt = { id: number; topic: string; text: string; today: number };
+
+// 위에는 사랑방이 내는 오늘의 고민, 아래에는 회원이 직접 올린 고민. 쓰는 칸은 누를 때만 열린다.
 export default function Lounge() {
   const { me } = useMe();
+  const talk = useApi<{ prompts: Prompt[]; posts: (PostView & { prompt: string })[] }>("today", 5000);
   const { data, error, reload } = useApi<{ posts: PostView[] }>("posts", 5000);
-  if (!data) return <Loading error={error} reload={reload} />;
+  const [pick, setPick] = useState(0);
+  const [answering, setAnswering] = useState(false);
+  const [telling, setTelling] = useState(false);
+  const [open, setOpen] = useState(false);
+  if (!data || !talk.data) return <Loading error={error || talk.error} reload={() => Promise.all([reload(), talk.reload()])} />;
+  const { prompts, posts } = talk.data;
+  const prompt = prompts.find((p) => p.id === pick) ?? prompts[0];
+  const answers = posts.filter((p) => p.prompt === prompt.topic);
   return (
     <div className="page">
       <h1>고민방</h1>
-      {me.admin ? null : (
-        <section className="flex flex-col gap-3">
-          <p>요즘 어떤 고민이 있으세요? 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
-          <Composer dictate tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); }} />
-        </section>
-      )}
-      <section>
+      <section aria-label="오늘의 고민" className="card">
+        <p className="font-bold text-bark">{prompt.today ? "오늘의 고민" : "지난 고민"} · {prompt.topic}</p>
+        <h2 className="text-balance">{prompt.text}</h2>
+        <div className="flex flex-wrap gap-3">
+          <Listen text={prompt.text} label="고민 듣기" />
+          {me.admin || answering ? null : <button className="btn main grow" onClick={() => setAnswering(true)}>내 생각 말하기</button>}
+        </div>
+        <button className="btn plain self-start" aria-expanded={open} aria-controls="answers" onClick={() => setOpen(!open)}>{open ? "이웃들의 생각 접기" : `이웃들의 생각 ${answers.length}개 보기`}</button>
+      </section>
+      {answering && !me.admin ? (
+        <Composer dictate key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 생각 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await talk.reload(); setAnswering(false); setOpen(true); }} />
+      ) : null}
+      <section id="answers" hidden={!open}>
+        <h2>이웃들의 생각</h2>
+        {answers.map((p) => (
+          <article key={p.id} className="item">
+            <Name who={p.author} at={p.at} />
+            <Said text={p.text} voice={p.voice} />
+            <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 이야기 보기" : "답하기"} · 답장 {p.replies}개</Link>
+          </article>
+        ))}
+        {answers.length ? null : <p className="pt-2 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
+        <h3 className="mt-6 mb-2 font-bold">다른 날의 고민</h3>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="고민 주제">
+          {prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip" onClick={() => { setPick(p.id); setAnswering(false); scrollTo(0, 0); }}>{p.topic}</button>)}
+        </div>
+      </section>
+      <section className="flex flex-col">
         <h2>이웃들의 고민</h2>
+        {me.admin ? null : telling ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <p>요즘 어떤 고민이 있으세요? 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
+            <Composer dictate tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); setTelling(false); }} />
+          </div>
+        ) : <button className="btn line mt-3 bg-butter!" onClick={() => setTelling(true)}>내 고민 말하기</button>}
         {data.posts.map((p) => (
           <article key={p.id} className="item">
             <Name who={p.author} at={p.at} />

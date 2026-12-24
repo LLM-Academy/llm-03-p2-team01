@@ -1,11 +1,12 @@
 "use client";
+import HobbyPicture from "./hobby-picture";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REPORT_REASONS } from "@/lib/options";
 
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number };
-export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number };
+export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "hobby" | "old" | null; photo: number | null; art: string | null };
 
 export async function api<T = { ok: boolean }>(method: string, path: string, body?: object): Promise<T> {
   let res: Response;
@@ -92,6 +93,18 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
 // 한 번에 한 목소리만 나온다. 글은 휴대전화에 들어 있는 음성으로 읽어 준다.
 let stopCurrent: (() => void) | undefined;
 export const stopSound = () => stopCurrent?.();
+// AI 캐릭터의 대답처럼 말로 주고받을 때만 바로 읽는다. 읽지 못하는 기기에서는 글만 보인다.
+export function readAloud(text: string) {
+  stopSound();
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ko-KR";
+  u.rate = 0.9;
+  const done = () => { speechSynthesis.cancel(); if (stopCurrent === done) stopCurrent = undefined; };
+  u.onend = () => { if (stopCurrent === done) stopCurrent = undefined; };
+  stopCurrent = done;
+  speechSynthesis.speak(u);
+}
 export function Listen({ text, voice, src, label = "듣기", className = "line" }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string }) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
@@ -141,6 +154,13 @@ export function Listen({ text, voice, src, label = "듣기", className = "line" 
     </>
   );
 }
+// 이야기에 붙은 사진. 옛날 사진의 가장자리가 잘리지 않게 통째로 보여준다.
+export const PostPhoto = ({ post }: { post: PostView }) => post.photo ? (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={`/api/media/${post.photo}`} alt={`${post.author.nick} 님이 올린 사진`} className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" />
+) : post.art ? (
+  <div className="relative overflow-hidden rounded-2xl"><HobbyPicture art={post.art} /><p className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 text-[.95rem]">시연용 그림</p></div>
+) : null;
 export const Said = ({ text, voice }: { text: string | null; voice: Voice }) => (
   <>
     {text ? <p>{text}</p> : null}

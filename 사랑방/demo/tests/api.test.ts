@@ -1,7 +1,11 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { ApiError, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, tidyInput } from "../lib/api.ts";
+import { addSnap, ApiError, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, talkInput, tidyInput } from "../lib/api.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { helpFor } from "../lib/buddy.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
 import { readWeather } from "../lib/weather.ts";
@@ -437,4 +441,81 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([many.next.interests, many.full], [["산책", "노래", "요리"], true]);
   const miss = said("글쎄 잘 모르겠네", now);
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
+});
+
+test("사진 이야기방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
+  const u = (id: number) => getUser(db, id)!;
+  const snap = addSnap(db, u(1), "none").id;
+  status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전
+  status(403, () => call(2, "POST posts", { room: "hobby", photoId: snap, text: "남의 사진" }));
+  status(422, () => call(1, "POST posts", { photoId: snap, text: "고민방에는 사진을 붙이지 않는다" }));
+  status(422, () => call(1, "POST posts", { room: "constructor", text: "없는 갈래" }));
+  status(422, () => call(1, "POST posts", { room: "old", photoId: setPhoto(db, u(1), "none").id, text: "얼굴 사진" }));
+  status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "" }));
+  const { id } = call(1, "POST posts", { room: "old", photoId: snap, text: "광안리에서 찍었어요" });
+  status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "두 번 쓰기" }));
+  const seen = (uid: number, route: string) => call(uid, route).posts.find((p: { id: number }) => p.id === id);
+  assert.deepEqual([seen(2, "GET memory").room, seen(2, "GET memory").photo, seen(2, "GET posts"), seen(2, "GET today")], ["old", snap, undefined, undefined]);
+  assert.equal(readableMedia(db, u(2), snap).id, snap);
+  // 차단하면 사진도 막힌다
+  call(3, "POST blocks", { userId: 1 });
+  status(403, () => readableMedia(db, u(3), snap));
+  // 신고하면 운영자가 사진을 보고 숨길 수 있다
+  call(2, "POST reports", { kind: "post", target: id, reason: "그 밖의 이유" });
+  const [r] = call(9, "GET admin").reports;
+  assert.equal(r.photo, snap);
+  call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
+  status(403, () => readableMedia(db, u(2), snap));
+  // 글을 지우면 사진도 지워진다
+  const again = addSnap(db, u(1), "none").id;
+  const post = call(1, "POST posts", { room: "hobby", photoId: again, text: "뜨개질" }).id;
+  call(1, `DELETE posts/${post}`);
+  status(404, () => readableMedia(db, u(1), again));
+  status(403, () => addSnap(db, u(9), "none"));
+});
+
+test("이야기방 사진은 하루 스무 장까지다", () => {
+  for (let k = 0; k < 20; k++) addSnap(db, getUser(db, 1)!, "none");
+  status(409, () => addSnap(db, getUser(db, 1)!, "none"));
+});
+
+test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-")), "old.sqlite");
+  const before = openDb(file);
+  before.exec("DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
+  const count = (d: DB) => d.prepare("SELECT COUNT(*) n FROM posts").get()!.n as number;
+  const n0 = count(before);
+  before.close();
+  for (let k = 0; k < 2; k++) { // 두 번 열어도 한 번만 더한다
+    const after = openDb(file);
+    assert.equal(count(after), n0 + 2);
+    after.close();
+  }
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, 최근 스무 마디만 보낸다", () => {
+  const u = (id: number) => getUser(db, id);
+  const ask = (lines: unknown = [{ me: true, text: "심심해요" }], id = 1) => talkInput(db, u(id), { lines });
+  status(401, () => talkInput(db, undefined, {}));
+  status(403, () => ask());
+  status(403, () => ask(undefined, 9));
+  call(1, "POST me/talk", { on: true });
+  assert.deepEqual([!!u(1)!.talk_at, !!u(1)!.speech_at], [true, false]);
+  for (const bad of [null, [], [null], [{ me: false, text: "안녕하세요" }], [{ me: true, text: " " }], [{ me: true, text: "가".repeat(501) }]]) status(422, () => ask(bad));
+  const long = Array.from({ length: 41 }, (_, i) => ({ me: i % 2 === 0, text: `말 ${i}` }));
+  const sent = ask(long);
+  assert.deepEqual([sent.length, sent[0], sent.at(-1)], [19, { me: true, text: "말 22" }, { me: true, text: "말 40" }]);
+  for (let k = 0; k < 49; k++) ask();
+  status(429, () => ask());
+  // 나눈 말은 저장하지 않는다
+  assert.deepEqual(db.prepare("SELECT DISTINCT target FROM events WHERE name='talk'").all().map((e) => e.target), [null]);
+  call(1, "POST me/speech", { on: false });
+  assert.equal(u(1)!.talk_at, null);
+});
+
+test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () => {
+  for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
+  for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
+  for (const t of ["배고파 죽겠어요", "마음이 아파요", "무릎이 아파요", "숨은 이야기 해 줄까"]) assert.equal(helpFor(t), null, t);
 });

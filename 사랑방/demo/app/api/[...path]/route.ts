@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { ApiError, getUser, handle, join, session, tidyInput } from "@/lib/api";
+import { ApiError, getUser, handle, join, session, talkInput, tidyInput } from "@/lib/api";
+import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { tidy } from "@/lib/tidy";
@@ -37,6 +38,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       return Response.json({ id });
     }
     if (key === "GET weather") return Response.json({ weather: await weather() });
+    if (key === "POST ai/buddy") return Response.json(await chat(talkInput(db, await currentUser(), body)));
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body)) });
     const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);

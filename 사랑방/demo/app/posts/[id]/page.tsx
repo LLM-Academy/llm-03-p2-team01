@@ -4,7 +4,8 @@ import { useState } from "react";
 import Composer from "@/components/composer";
 import { Befriend } from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Loading, Name, Safety, Said, useApi, type Person, type PostView, type Voice } from "@/components/ui";
+import { ROOMS } from "@/lib/options";
+import { api, Confirm, Loading, Name, PostPhoto, Safety, Said, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Reply = { id: number; author: Person; to: Person; text: string | null; voice: Voice; at: number };
 export default function Post() {
@@ -15,15 +16,17 @@ export default function Post() {
   const [to, setTo] = useState<Reply>();
   if (!data || error) return <Loading error={error} reload={reload} />;
   const mine = data.author.id === me.id;
+  const home = data.room ? "/memory" : "/lounge";
   const target = to?.author ?? (mine ? undefined : data.author);
   return (
     <div className="page">
-      {data.question ? <p className="font-bold text-bark">{data.question}</p> : null}
+      {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">사진 이야기방 · {ROOMS[data.room]}</p> : null}
       <article className="flex flex-col gap-4">
         <Name who={data.author} at={data.at} />
+        <PostPhoto post={data} />
         <Said text={data.text} voice={data.voice} />
         <Befriend who={data.author} tie={data.tie} onDone={reload} />
-        {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push("/lounge"); }} /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push("/lounge")} />}
+        {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
       </article>
       <section className="border-t-2 border-bark pt-5">
         <h2>답장 {data.list.length}개</h2>
@@ -47,7 +50,7 @@ export default function Post() {
       {target ? (
         <section className="flex flex-col gap-3">
           <h2>{target.nick}{target.admin ? "에게" : " 님께"} 답하기</h2>
-          <Composer dictate record={!!data.question} key={target.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="답장 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); setTo(undefined); await reload(); }} />
+          <Composer dictate record={!!data.question || !!data.room} key={target.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="답장 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); setTo(undefined); await reload(); }} />
         </section>
       ) : null}
     </div>

@@ -11,7 +11,7 @@ const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 개인 대화와 노래잔치에는 쓰지 않는다(외부 전송 없음).
-// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방에서만 쓴다.
+// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방의 내 고민에만 쓴다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 

@@ -1,6 +1,5 @@
 "use client";
 import { WelfareRow } from "@/components/daily";
-import Banner from "@/components/banner";
 import HomeTabs from "@/components/home-tabs";
 import ScamTicker from "@/components/scam-ticker";
 import { useMe } from "@/components/shell";
@@ -29,8 +28,9 @@ export default function Today() {
         </section>
       ) : null}
       <div className="page gap-4! pt-1!">
+        <h1 className="sr-only">오늘</h1>
         <HomeTabs festival={data.festival} admin={me.admin} />
-        <div className="overflow-hidden rounded-2xl"><Banner /><ScamTicker /></div>
+        <ScamTicker />
         <WelfareRow item={data.welfare} />
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-[.95rem] text-soft underline">날씨 자료 Open-Meteo</a>
       </div>

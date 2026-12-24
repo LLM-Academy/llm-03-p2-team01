@@ -1,48 +1,111 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useState } from "react";
-import MemoryPicture from "@/components/memory-picture";
+import { useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
-import { useMe } from "@/components/shell";
-import { api, Listen, Loading, Name, Said, useApi, type PostView } from "@/components/ui";
+import { Befriend } from "@/components/greet";
+import MemoryPicture from "@/components/memory-picture";
+import { OpenNote, useMe } from "@/components/shell";
+import { api, Listen, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type PostView } from "@/components/ui";
+import { ROOMS } from "@/lib/options";
+import { shrink } from "@/lib/shrink";
 
 type Story = { id: number; story: string };
-type Prompt = { id: number; topic: string; text: string; today: number };
-export default function MemoryTalk() {
+type Prompt = { id: number; topic: string; text: string };
+type Room = "hobby" | "old";
+type Data = { prompts: Prompt[]; posts: PostView[]; today: number; stories: Story[] };
+const KINDS = Object.entries(ROOMS) as [Room, string][];
+
+// 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
+function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => Promise<unknown>; onClose: () => void }) {
+  const [room, setRoom] = useState<Room>(first);
+  const [pic, setPic] = useState<{ blob: Blob; url: string }>();
+  const { busy, error, act } = useAction();
+  const sent = useRef<number | null>(null);
+  const url = pic?.url;
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const choose = (f: File) => act(async () => { const blob = await shrink(f); sent.current = null; setPic({ blob, url: URL.createObjectURL(blob) }); });
+  const upload = async () => {
+    if (!pic) return null;
+    if (sent.current) return sent.current;
+    const res = await fetch("/api/photo?for=story", { method: "POST", body: pic.blob }).catch(() => null);
+    const out = await res?.json().catch(() => null);
+    if (!res?.ok) throw new Error(out?.error ?? "사진을 올리지 못했어요. 다시 눌러 주세요.");
+    return (sent.current = out.id as number);
+  };
+  return (
+    <section aria-label="올리기" className="flex flex-col gap-4">
+      <div className="card">
+        <div role="group" aria-label="무엇을 올리세요?" className="flex flex-wrap gap-2">{KINDS.map(([k, label]) => <button key={k} type="button" className="chip grow justify-center" aria-pressed={room === k} onClick={() => setRoom(k)}>{label}</button>)}</div>
+        <OpenNote />
+        {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" /> : <p>{room === "old" ? "종이 사진은 휴대전화로 찍어서 올리시면 돼요." : "좋아하시는 것을 찍어서 보여 주세요. 사진이 없어도 괜찮아요."}</p>}
+        <Problem text={error} />
+        <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
+          <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
+        </label>
+        {pic ? <><button className="btn plain" onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button><p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p></> : null}
+      </div>
+      <p>{room === "old" ? "언제, 어디서 있었던 일인지 들려주세요." : "무엇을 좋아하시는지 들려주세요."}</p>
+      <Composer dictate disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room, photoId: await upload() }); await onDone(room); }} />
+      <button className="btn plain" onClick={onClose}>그만두기</button>
+    </section>
+  );
+}
+
+// 그때 그 부산: 무슨 말을 할지 막막할 때 꺼내 보는 이야깃거리
+function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown> }) {
   const { me } = useMe();
-  const { data, error, reload } = useApi<{ prompts: Prompt[]; posts: (PostView & { prompt: string })[]; today: number; stories: Story[] }>("memory");
-  const [pick, setPick] = useState(0);
-  if (!data) return <Loading error={error} reload={reload} />;
-  const prompt = data.prompts.find((p) => p.id === pick) ?? data.prompts.find((p) => p.id === data.today)!;
+  const [pick, setPick] = useState(data.today);
+  const [telling, setTelling] = useState(false);
+  const prompt = data.prompts.find((p) => p.id === pick) ?? data.prompts[0];
   const story = data.stories.find((s) => s.id === prompt.id)?.story ?? "";
-  const posts = data.posts.filter((p) => p.prompt === prompt.topic);
+  return (
+    <section aria-label="그때 그 부산" className="card">
+      <p className="font-bold text-bark">그때 그 부산 · {prompt.topic}</p>
+      <MemoryPicture id={prompt.id} className="w-full rounded-2xl" />
+      <p className="text-[.95rem] text-soft">새로 그린 그림이에요. 실제 사진이 아니에요.</p>
+      <p>{story}</p>
+      <h2>{prompt.text}</h2>
+      <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
+      {me.admin || telling ? null : <button className="btn main" onClick={() => setTelling(true)}>내 추억 말하기</button>}
+      {telling ? <Composer dictate key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await onDone(); setTelling(false); }} /> : null}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="다른 추억">
+        {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip" onClick={() => { setPick(p.id); setTelling(false); }}>{p.topic}</button>)}
+      </div>
+    </section>
+  );
+}
+
+export default function PhotoRoom() {
+  const { me } = useMe();
+  const { data, error, reload } = useApi<Data>("memory", 5000);
+  const [show, setShow] = useState<Room | "all">("all");
+  const [adding, setAdding] = useState(false);
+  if (!data) return <Loading error={error} reload={reload} />;
+  // 올리는 동안에는 올리기만 보여준다.
+  if (adding) return <div className="page"><h1>내 사진·이야기 올리기</h1><Upload first={show === "old" ? "old" : "hobby"} onClose={() => setAdding(false)} onDone={async (r) => { await reload(); setShow(r); setAdding(false); scrollTo(0, 0); }} /></div>;
+  const posts = data.posts.filter((p) => show === "all" || p.room === show);
   return (
     <div className="page">
-      <p className="font-bold text-bark">그때 그 부산 · {prompt.topic}</p>
-      <section className="flex flex-col items-start gap-3">
-        <MemoryPicture id={prompt.id} className="w-full rounded-2xl" />
-        <p className="text-[.95rem] text-soft">새로 그린 그림이에요. 실제 사진이 아니에요.</p>
-        <p>{story}</p>
-        <h1>{prompt.text}</h1>
-        <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
-        <p>듣기만 하셔도 돼요. 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
-      </section>
-      {me.admin ? null : <Composer dictate key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await reload(); }} />}
-      <section>
-        {posts.length ? posts.map((p) => (
+      <h1>사진 이야기방</h1>
+      {me.admin ? null : <button className="btn main" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 사진·이야기 올리기</button>}
+      <div role="group" aria-label="골라 보기" className="flex flex-wrap gap-2">
+        {([["all", "모두"], ...KINDS] as [Room | "all", string][]).map(([k, label]) => <button key={k} className="chip grow justify-center" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}
+      </div>
+      <section className="-mt-3">
+        {posts.map((p) => (
           <article key={p.id} className="item">
             <Name who={p.author} at={p.at} />
+            <PostPhoto post={p} />
+            <p className="font-bold text-bark">{p.room ? ROOMS[p.room] : ""}{p.prompt ? ` · ${p.prompt}` : ""}</p>
             <Said text={p.text} voice={p.voice} />
             <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 이야기 보기" : "답하기"} · 답장 {p.replies}개</Link>
+            <Befriend who={p.author} tie={p.tie} onDone={reload} />
           </article>
-        )) : <p className="text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
+        ))}
+        {posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
-      <section className="flex flex-col gap-3">
-        <h2>다른 추억</h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="추억 주제">
-          {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip" onClick={() => { setPick(p.id); scrollTo(0, 0); }}>{p.topic}</button>)}
-        </div>
-      </section>
+      {show === "old" ? <OldBusan data={data} onDone={reload} /> : null}
     </div>
   );
 }

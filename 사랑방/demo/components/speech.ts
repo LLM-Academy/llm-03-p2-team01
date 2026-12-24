@@ -17,23 +17,36 @@ const FAIL: Record<string, string> = {
   "audio-capture": "마이크를 찾지 못했어요. ‘직접 작성할게요’를 눌러 주세요.",
   network: "말씀을 글로 바꾸는 곳에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.",
 };
+// 글로 쓰는 칸이 없는 화면(AI 캐릭터)에서 쓰는 안내
+const VOICE_ONLY: Record<string, string> = {
+  "not-allowed": "마이크를 쓸 수 없어요. 휴대전화 설정에서 마이크를 허용해 주세요.",
+  "audio-capture": "마이크를 찾지 못했어요. 휴대전화를 확인해 주세요.",
+};
 const join = (a: string, b: string) => [a.trim(), b.trim()].filter(Boolean).join(" ");
 
 // 말씀하시다 잠시 쉬어도 끊기지 않도록, 직접 마칠 때까지 인식을 다시 이어 간다.
-export function useDictation(onText: (text: string) => void, onProblem: (text: string) => void) {
+// pause를 주면 말씀하신 뒤 그 시간만큼 조용할 때 저절로 마친다. 다시 말씀하시면 처음부터 다시 센다.
+export function useDictation(onText: (text: string) => void, onProblem: (text: string) => void, { typing = true, pause = 0 } = {}) {
+  const fail: Record<string, string> = typing ? FAIL : { ...FAIL, ...VOICE_ONLY };
   const [on, setOn] = useState(false);
   const [live, setLive] = useState("");
   const rec = useRef<Recognition | undefined>(undefined);
   const wanted = useRef(false);
+  const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => {
+    clearTimeout(hush.current);
     wanted.current = false;
     if (rec.current) rec.current.onend = rec.current.onresult = rec.current.onerror = null;
     rec.current?.abort();
   }, []);
 
+  const stop = () => {
+    wanted.current = false;
+    rec.current?.stop();
+  };
   const start = () => {
     const Make = maker();
-    if (!Make) return onProblem("이 브라우저는 말을 글로 바꾸지 못해요. ‘직접 작성할게요’를 눌러 주세요.");
+    if (!Make) return onProblem(`이 브라우저는 말을 글로 바꾸지 못해요. ${typing ? "‘직접 작성할게요’를 눌러 주세요." : "크롬이나 사파리로 열어 주세요."}`);
     const until = Date.now() + LIMIT;
     let done = "";
     let quiet = 0;
@@ -47,10 +60,12 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       heard = Array.from(e.results, (x) => x[0].transcript).join(" ");
       quiet = 0;
       setLive(join(done, heard));
+      clearTimeout(hush.current);
+      if (pause && join(done, heard)) hush.current = setTimeout(stop, pause);
     };
     r.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
-      problem = FAIL[e.error] ?? (e.error === "service-not-allowed" ? FAIL["not-allowed"] : FAIL.network);
+      problem = fail[e.error] ?? (e.error === "service-not-allowed" ? fail["not-allowed"] : fail.network);
       wanted.current = false;
     };
     r.onend = () => {
@@ -64,6 +79,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
           problem = FAIL.network;
         }
       }
+      clearTimeout(hush.current);
       wanted.current = false;
       rec.current = undefined;
       setOn(false);
@@ -81,10 +97,6 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       wanted.current = false;
       onProblem(FAIL.network);
     }
-  };
-  const stop = () => {
-    wanted.current = false;
-    rec.current?.stop();
   };
   return { on, live, start, stop };
 }

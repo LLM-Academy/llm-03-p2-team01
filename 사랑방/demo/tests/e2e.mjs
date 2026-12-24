@@ -13,11 +13,18 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "ongi-"));
 const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-const ai = { asked: [], broken: false };
+const ai = { asked: [], broken: false, talks: [], asleep: false };
 const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
-    ai.asked.push(JSON.parse(body));
+    const asked = JSON.parse(body);
+    if (asked.system.includes("AI 캐릭터")) {
+      ai.talks.push(asked);
+      res.writeHead(ai.asleep ? 400 : 200, { "Content-Type": "application/json" });
+      const said = asked.messages.at(-1).content;
+      return setTimeout(() => res.end(JSON.stringify(ai.asleep ? { type: "error", error: { type: "invalid_request_error", message: "x" } } : { id: "msg_2", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: `${said.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })), 300);
+    }
+    ai.asked.push(asked);
     res.writeHead(ai.broken ? 400 : 200, { "Content-Type": "application/json" });
     const text = JSON.stringify({ text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" });
     setTimeout(() => res.end(JSON.stringify(ai.broken ? { type: "error", error: { type: "invalid_request_error", message: "x" } } : { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })), 300);
@@ -65,28 +72,46 @@ try {
   const [a, b, op] = await Promise.all([open(1), open(2), open(9)]);
 
   await a.goto("/");
-  await a.getByText("예시 배너").waitFor();
+  await a.getByText("오늘의 복지 소식").waitFor();
+  assert.equal(await a.getByText("예시 배너").count(), 0);
   await a.evaluate(() => document.fonts.ready);
   assert.deepEqual(await a.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.weight).sort()), ["400", "700", "800"], "나눔스퀘어 세 굵기");
   await shot(a, "home");
-  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "고민방", "친구", "내 소식", "설정"]);
+  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "친구", "내 소식", "설정"]);
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
-  assert.deepEqual(await four.allTextContents(), ["새 이웃 만나기", "오늘의 고민", "노래잔치", "옛날 사진"]);
+  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "고민방", "노래잔치", "사진 이야기방"]);
   const tabs = await Promise.all((await four.all()).map((t) => t.boundingBox()));
+  const top = tabs.shift(); // 맨 위 한 칸은 두 칸 너비
+  assert.ok(top.y + top.height < tabs[0].y && top.x === tabs[0].x && Math.abs(top.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2, "맨 위는 넓은 한 칸이어야 한다");
   assert.ok(tabs[0].y === tabs[1].y && tabs[2].y === tabs[3].y && tabs[2].y > tabs[0].y && tabs[0].x === tabs[2].x && tabs[1].x === tabs[3].x && tabs.every((t) => Math.abs(t.width - tabs[0].width) < 3), "네 칸이 두 줄 두 칸이어야 한다");
-  const banner = await a.getByRole("region", { name: "배너" }).boundingBox();
   const welfare = await a.getByRole("link", { name: /오늘의 복지 소식/ }).boundingBox();
   const strip = await a.getByRole("region", { name: "사기 조심" }).boundingBox();
-  assert.ok(banner.height < 844 * 0.35, `배너 높이 ${banner.height}px`);
-  assert.ok(tabs[3].y + tabs[3].height < banner.y && banner.y < strip.y && strip.y < welfare.y, "네 칸 탭, 배너, 사기 조심, 복지 소식 순서여야 한다");
+  const menu = await a.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
+  const spare = menu.y - tabs[3].y - tabs[3].height;
+  assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `다섯 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
+  assert.ok(tabs[3].y + tabs[3].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
+  // 낮은 화면에서도 다섯 칸이 첫 화면에 모두 보인다
+  for (const height of [740, 660]) {
+    await a.setViewportSize({ width: 390, height });
+    const [end, nav] = await Promise.all([four.last(), a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(end.y + end.height <= nav.y, `${height}px 화면에서 다섯 칸이 잘린다`);
+    if (shots) await a.screenshot({ path: path.join(shots, `home-${height}.png`) });
+  }
+  await a.setViewportSize({ width: 390, height: 844 });
   await four.filter({ hasText: "노래잔치" }).click();
   await a.waitForURL(/festival/);
   await a.goto("/");
   assert.equal(await a.getByRole("button", { name: /말로 쓰기|직접 작성/ }).count(), 0);
-  await four.filter({ hasText: "오늘의 고민" }).click();
-  await a.waitForURL(/today/);
+  await four.filter({ hasText: "고민방" }).click();
+  await a.waitForURL(/lounge/);
   await a.getByText("고부 사이가 서먹할 때").first().waitFor();
+  // 한 화면에 오늘의 고민과 이웃들의 고민이 함께 있고, 쓰는 칸과 이웃들의 생각은 눌러야 열린다
+  await a.getByRole("heading", { name: "이웃들의 고민" }).waitFor();
+  assert.equal(await a.getByRole("heading", { name: "이웃들의 생각" }).isVisible(), false);
+  assert.equal(await btn(a, "말로 쓰기").count(), 0);
+  assert.equal(await a.getByRole("navigation", { name: "주요 메뉴" }).locator("[aria-current=page]").textContent(), "오늘");
+  await btn(a, "내 생각 말하기").click();
   await btn(a, "목소리 그대로 올리기").click();
   await btn(a, "다 말했어요").waitFor();
   await a.waitForTimeout(1500);
@@ -94,7 +119,9 @@ try {
   await btn(a, "내 목소리 듣기").waitFor();
   await btn(a, "내 생각 올리기").dblclick();
   await a.getByRole("link", { name: /내 이야기 보기/ }).first().waitFor();
+  await shot(a, "lounge-open");
   await a.reload();
+  await btn(a, "이웃들의 생각").click();
   await a.getByRole("link", { name: /내 이야기 보기/ }).first().waitFor();
   const posts = (await (await a.request.get("/api/today")).json()).posts.filter((p) => p.author.id === 1 && p.prompt === "고부 사이");
   assert.equal(posts.length, 1);
@@ -239,7 +266,7 @@ try {
     await n.locator("#nick").fill("해운대댁");
     for (let k = 0; k < 2; k++) await btn(n, "다음").click();
     await btn(n, "사랑방 들어가기").click();
-    await n.getByRole("link", { name: "오늘의 고민" }).waitFor();
+    await n.getByRole("link", { name: "고민방" }).waitFor();
     const { me } = await (await n.request.get("/api/session")).json();
     assert.deepEqual([me.nick, me.interests, me.relation, me.talkTime, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["산책", "노래"], "말벗", "오후", "70~74세", true, false, true]);
     ok("만 65세 이상 확인, 한 화면에서 말로 고르기, 가입");
@@ -278,18 +305,48 @@ try {
     await btn(d, "아침 약").click();
     await d.getByText("에 드셨어요").waitFor();
     await d.goto("/");
-    await d.getByRole("link", { name: "옛날 사진" }).click();
+    await d.getByRole("link", { name: "사진 이야기방" }).click();
     await d.waitForURL(/memory/);
+    await d.getByText("다들 무슨 꽃 키우세요?").waitFor();
+    await shot(d, "memory");
+    await btn(d, "옛날 사진").click();
     await d.getByText("실제 사진이 아니에요").waitFor();
+    assert.equal(await d.getByText("다들 무슨 꽃 키우세요?").count(), 0);
+    await btn(d, "내 추억 말하기").click();
     await btn(d, "직접 작성할게요").click();
     await d.getByRole("textbox").fill("그 시절이 그립네요.");
     await btn(d, "내 추억 올리기").click();
     await d.getByText("그 시절이 그립네요.").first().waitFor();
-    await shot(d, "memory");
+    await shot(d, "memory-old");
+    // 사진과 함께 올리면 다른 회원에게 보인다
+    const png = await d.evaluate(() => { const c = document.createElement("canvas"); c.width = 1200; c.height = 800; const g = c.getContext("2d"); g.fillStyle = "#b99f7a"; g.fillRect(0, 0, 1200, 800); g.fillStyle = "#6b5a43"; g.fillRect(150, 300, 900, 380); return c.toDataURL("image/png").split(",")[1]; });
+    await btn(d, "내 사진·이야기 올리기").click();
+    assert.equal(await d.getByRole("group", { name: "무엇을 올리세요?" }).locator("[aria-pressed=true]").textContent(), "옛날 사진");
+    assert.equal(await d.getByRole("article").count(), 0); // 올리는 동안에는 목록을 숨긴다
+    await shot(d, "memory-add");
+    await d.locator("#snap").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await d.getByAltText("고른 사진").waitFor();
+    await btn(d, "직접 작성할게요").click();
+    await d.getByRole("textbox").fill("결혼하고 처음 살던 집이에요.");
+    await shot(d, "memory-photo");
+    await btn(d, "이야기 올리기", true).dblclick();
+    const mine = d.getByRole("article").filter({ hasText: "결혼하고 처음 살던 집이에요." });
+    await mine.getByAltText("순자 님이 올린 사진").waitFor();
+    assert.equal(await mine.count(), 1);
+    await shot(d, "memory-done");
+    const peer = await open(2);
+    await peer.goto("/memory");
+    await peer.getByAltText("순자 님이 올린 사진").waitFor();
+    await mine.getByRole("link", { name: /내 이야기 보기/ }).click();
+    await d.getByText("사진 이야기방 · 옛날 사진").waitFor();
+    await d.getByAltText("순자 님이 올린 사진").waitFor();
+    await btn(d, "이 이야기 지우기").click();
+    await btn(d, "지울게요", true).click();
+    await d.waitForURL(/memory/);
     await d.goto("/welfare");
     await d.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
     await shot(d, "welfare");
-    ok("날씨, 약 챙기기, 그때 그 부산, 복지 소식, 사기 조심");
+    ok("날씨, 약 챙기기, 사진 이야기방에 사진 올리고 지우기, 그때 그 부산, 복지 소식, 사기 조심");
   };
   // 실제 인식 서버 대신, 정해진 말을 돌려주는 가짜 인식기로 화면 흐름을 확인한다.
   const dictation = async () => {
@@ -299,6 +356,7 @@ try {
     await v.getByText("이웃들의 고민").waitFor();
     assert.equal(await v.getByRole("textbox").count(), 0);
     await shot(v, "lounge");
+    await btn(v, "내 고민 말하기").click();
     assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
     await btn(v, "말로 쓰기").click();
     await v.getByText("브라우저 회사의 서버로").waitFor();
@@ -340,6 +398,7 @@ try {
     ok("고민방 글에서 글쓴이에게 친구 요청");
     // AI가 안 될 때는 말씀하신 그대로 적는다
     ai.broken = true;
+    await btn(v, "내 고민 말하기").click();
     await v.evaluate(() => window.say.push("무릎이 시려요"));
     await btn(v, "말로 쓰기").click();
     await v.getByText("무릎이 시려요").waitFor();
@@ -419,17 +478,74 @@ try {
     assert.equal((await (await m.request.get("/api/friends")).json()).requests[0].user.nick, "대변항");
     ok("사진 올리기, 이웃을 밀어서 넘기기, 인사말 확인 후 친구 요청");
   };
-  await Promise.all([festival(), admin(), joinFlow(), dictation(), daily(), meetFlow()]);
+  const buddyTalk = async () => {
+    const g = await open(3);
+    await listen(g, ["오늘 시장에 다녀왔어요"]);
+    await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => window.read.push(u.text); });
+    const talk = async (said) => {
+      await g.evaluate((t) => window.say.push(t), said);
+      await btn(g, "눌러서 말하기").click();
+      await g.getByText(said, { exact: true }).waitFor();
+      await btn(g, "다 말했어요").click();
+    };
+    await g.goto("/");
+    await g.getByRole("link", { name: /방이와 이야기하기/ }).click();
+    await g.getByText("방이는 사람이 아니라 AI예요.").waitFor();
+    // 말하기 말고는 누를 것도 쓸 것도 없다
+    assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["눌러서 말하기"]);
+    await shot(g, "buddy");
+    assert.equal((await g.request.post("/api/ai/buddy", { data: { lines: [{ me: true, text: "안녕" }] } })).status(), 403);
+    await btn(g, "눌러서 말하기").click();
+    await g.getByText("AI 회사(미국 앤트로픽)").waitFor();
+    await g.getByText("브라우저 회사의 서버로").waitFor();
+    await shot(g, "buddy-consent");
+    assert.equal(ai.talks.length, 0);
+    await btn(g, "동의하고 이야기하기").click();
+    await g.getByText("오늘 시장에 다녀왔어요").waitFor();
+    await btn(g, "다 말했어요").click();
+    await g.getByText("방이가 생각하고 있어요").waitFor();
+    await g.getByText("조금 더 들려주시겠어요?").waitFor();
+    await talk("두부를 샀지요.");
+    await g.getByText("두부를 샀지요. 그러셨군요.").waitFor();
+    assert.deepEqual(ai.talks.at(-1).messages.map((m) => m.role), ["user", "assistant", "user"]);
+    assert.equal(await g.evaluate(() => window.read.at(-1)), "두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?"); // 대답을 소리로 읽는다
+    await shot(g, "buddy-talk");
+    // '다 말했어요'를 누르지 않아도 4초 조용하면 대답한다. 그 전에는 끊지 않는다
+    await g.evaluate(() => window.say.push("국을 끓였어요."));
+    await btn(g, "눌러서 말하기").click();
+    await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
+    const [end, nav] = await Promise.all([btn(g, "다 말했어요"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(end.y + end.height <= nav.y, "듣는 칸의 버튼이 하단 메뉴에 가리지 않아야 한다");
+    await g.waitForTimeout(2500);
+    assert.equal(await btn(g, "다 말했어요").count(), 1);
+    await g.getByText("국을 끓였어요. 그러셨군요.").waitFor();
+    // AI가 안 될 때는 지어낸 대답 없이 알리고, 급한 말씀에는 도움 전화를 보여준다
+    ai.asleep = true;
+    await talk("살기 싫어요");
+    await g.getByText("방이가 쉬고 있어요").waitFor();
+    assert.equal(await g.getByRole("link", { name: "109에 전화하기" }).getAttribute("href"), "tel:109");
+    await shot(g, "buddy-help");
+    ai.asleep = false;
+    await btn(g, "다시 물어보기").click();
+    await g.getByText("살기 싫어요 그러셨군요.").waitFor();
+    await g.reload();
+    await g.getByText("오늘은 어떻게 지내셨어요?").waitFor();
+    assert.equal(await g.getByText("두부를 샀지요.").count(), 0); // 남기지 않는다
+    ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
+  };
+  await Promise.all([festival(), buddyTalk(), admin(), joinFlow(), dictation(), daily(), meetFlow()]);
 
   // 가장 좁은 화면(320px)과 글자 200%(1rem=40px)에서 옆으로 넘치지 않는지 확인
   const sizes = ["", "html{font-size:250%!important}"];
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/meet", "/today", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
+      if (url === "/memory") { await btn(pg, "옛날 사진").click(); if (i) await btn(pg, "내 사진·이야기 올리기").click(); }
+      if (url === "/lounge") { await btn(pg, "내 생각 말하기").click(); await btn(pg, "내 고민 말하기").click(); await btn(pg, "이웃들의 생각").click(); }
       assert.equal(await pg.locator("header").count(), ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
       if (["/settings", "/demo", "/admin"].includes(url)) assert.equal(await pg.evaluate(() => document.querySelector("main .page").lastElementChild.getAttribute("aria-label")), "설정 메뉴", `${url} 전환 줄은 맨 아래`);
       if (url === "/settings") {
@@ -461,7 +577,7 @@ try {
       const broken = await pg.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((x) => x.decode().catch(() => {}))); return all.filter((x) => !x.naturalWidth).map((x) => x.src); });
       if (broken.length) problems.push(`${url}: 깨진 그림 ${broken.join(", ")}`);
       if (spill) problems.push(`${i ? "200%" : "320px"} ${url}: 버튼 밖으로 나온 그림 ${spill}개`);
-      if (["/", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
+      if (["/", "/buddy", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
     }
   }));
   assert.deepEqual(problems, []);

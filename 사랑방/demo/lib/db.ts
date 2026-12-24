@@ -28,7 +28,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, talk_at INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS media (
 CREATE TABLE IF NOT EXISTS posts (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), prompt_id INTEGER REFERENCES prompts(id),
   text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
+  room TEXT, photo_id INTEGER, art TEXT,
   UNIQUE (user_id, req_key));
 CREATE TABLE IF NOT EXISTS replies (
   id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts(id), user_id INTEGER NOT NULL REFERENCES users(id), to_id INTEGER NOT NULL REFERENCES users(id),
@@ -86,8 +87,14 @@ export function openDb(file: string): DB {
   }
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "photo_id")) db.exec("ALTER TABLE users ADD COLUMN photo_id INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_at INTEGER");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "talk_at")) db.exec("ALTER TABLE users ADD COLUMN talk_at INTEGER");
+  const old = !all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "room");
+  if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
-  else addMemories(db);
+  else {
+    addMemories(db);
+    if (old) addHobbies(db);
+  }
   run(db, "UPDATE users SET nick='사랑방 운영자' WHERE role='admin' AND nick='온기마실 운영자'"); // 서비스 이름이 바뀌기 전 자료
   return db;
 }
@@ -111,6 +118,15 @@ export function resetDb(db: DB) {
 }
 
 const addMemories = (db: DB) => MEMORIES.forEach((m) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,'memory',?)", m.id, m.topic, m.text, Date.now()));
+
+// 예시 이웃의 취미 이야기. art는 직접 그린 그림의 이름이다.
+const addHobbies = (db: DB) => {
+  const add = (user_id: number, text: string, art: string, hours: number) => {
+    if (one(db, "SELECT 1 FROM users WHERE id=? AND cohort='demo' AND status='active'", user_id)) insert(db, "posts", { user_id, room: "hobby", text, art, created_at: Date.now() - hours * 3_600_000 });
+  };
+  add(4, "복지관 가기 전에 혼자 장기판을 펴 놓고 수를 둡니다. 장기 좋아하시는 분 계세요?", "janggi", 16);
+  add(3, "베란다 화분에 꽃이 피었어요. 아침마다 물 주면서 말을 겁니다. 다들 무슨 꽃 키우세요?", "flower", 4);
+};
 
 // 시연에서 고를 수 있는 계정은 박금자와 운영자뿐이다. 나머지는 사랑방을 채우는 예시 이웃이다.
 export const DEMO_USERS = [1, 9];
@@ -175,6 +191,8 @@ function seed(db: DB) {
   post(13, 2, 102, "전차 타고 온천장까지 가던 날은 소풍 같았습니다. 창가 자리가 제일 좋았어요.", now - 22 * 3_600_000);
   post(14, 4, 103, "송도에서 친구들과 노래 부르다 목이 다 쉬었습니다. 그래도 또 갔지요.", now - 12 * 3_600_000);
   reply(9, 2, 5, "저도 처음엔 역에 가서 샀습니다. 창구에서 친절하게 알려 주더라고요.", now - 26 * 3_600_000, false);
+
+  addHobbies(db);
 
   // 혼자서도 답장 확인과 친구 수락을 시연할 수 있도록 박금자에게 미리 온 소식
   reply(5, 5, 1, "시장 죽집 좋지요. 저는 팥죽을 자주 먹어요. 어떤 죽을 좋아하세요?", now - 3 * 3_600_000, false);

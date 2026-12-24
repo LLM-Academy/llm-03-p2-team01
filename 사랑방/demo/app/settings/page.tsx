@@ -1,4 +1,5 @@
 "use client";
+import { BUDDY } from "@/lib/options";
 import Link from "next/link";
 import PhotoForm from "@/components/photo-form";
 import ProfileForm from "@/components/profile-form";
@@ -18,7 +19,7 @@ export default function Settings() {
           <Link href="/meds" className="btn line">약 챙기기</Link>
           <PhotoForm key={`photo-${me.id}`} me={me} onSaved={refresh} />
           <ProfileForm key={me.id} me={me} action="저장하기" onSave={async (b) => { await api("PATCH", "me", b); refresh(); }} />
-          {me.speech || me.tidy ? <section className="flex flex-col gap-2"><h2>말로 쓰기</h2><p>말씀을 글로 바꿀 때 목소리를 브라우저 회사의 서버로 보내는 데 동의하셨어요.{me.tidy ? " 고민방에서는 그 글을 AI 회사에 보내 정리해요." : ""}</p><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("POST", "me/speech", { on: false }); refresh(); })}>동의 거두기</button></section> : null}
+          {me.speech || me.tidy || me.talk ? <section className="flex flex-col gap-2"><h2>말로 쓰기와 AI</h2><p>{[me.speech && "말씀을 글로 바꿀 때 목소리를 브라우저 회사의 서버로 보내는 데 동의하셨어요.", me.tidy && "고민방에서는 그 글을 AI 회사에 보내 정리해요.", me.talk && `${BUDDY.name}와 나눈 이야기를 AI 회사에 보내는 데 동의하셨어요.`].filter(Boolean).join(" ")}</p><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("POST", "me/speech", { on: false }); refresh(); })}>동의 거두기</button></section> : null}
           <section>
             <h2>차단한 이웃</h2>
             {blocks.data?.length ? blocks.data.map((p) => <div key={p.id} className="item"><Name who={p} /><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("DELETE", `blocks/${p.id}`); await blocks.reload(); })}>차단 풀기</button></div>) : <p className="pt-2 text-soft">차단한 이웃이 없어요.</p>}

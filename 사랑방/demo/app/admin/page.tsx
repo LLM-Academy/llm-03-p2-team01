@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { SubTabs } from "@/components/shell";
-import { api, Loading, Name, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
+import { api, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
 type Item = { photo?: number | null; id: number; title?: string; reason?: string; author: Person; text: string | null; voice: Voice };
@@ -36,7 +36,7 @@ export default function AdminPage() {
         <Gauge title="4주 반복 교류율" r={data.metrics.repeat} goal={30} note={`새 이웃과 서로 다른 2일 이상 대화를 주고받은 회원입니다. 가입한 지 28일이 지난 회원만 셉니다. 지인 여부를 모르는 ${data.metrics.repeat.unknown}명은 뺐습니다.`} />
         <Gauge title="첫 답장 도달" r={data.metrics.firstReply} goal={60} note="첫 이야기를 올리고 48시간 안에 다른 회원의 답장을 받은 회원입니다." />
       </section>
-      <section><h2>답장을 기다리는 이야기 {data.unanswered.length}개</h2>{none(data.unanswered, "모든 이야기에 답장이 있어요.")}{data.unanswered.map((p) => <div key={p.id} className="item"><Name who={p.author} at={p.at} /><Said text={p.text} voice={p.voice} /><Link className="btn line" href={`/posts/${p.id}`}>운영자로 답하기</Link></div>)}</section>
+      <section><h2>답장을 기다리는 이야기 {data.unanswered.length}개</h2>{none(data.unanswered, "모든 이야기에 답장이 있어요.")}{data.unanswered.map((p) => <div key={p.id} className="item"><Name who={p.author} at={p.at} /><PostPhoto post={p} /><Said text={p.text} voice={p.voice} /><Link className="btn line" href={`/posts/${p.id}`}>운영자로 답하기</Link></div>)}</section>
       <section><h2>노래잔치 검토 {data.entries.length}개</h2>{none(data.entries, "검토할 작품이 없어요.")}{data.entries.map((e) => (
         <div key={e.id} className="item"><Name who={e.author} /><p className="font-bold">{e.title}</p><Said text={e.text} voice={e.voice} />
           <button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/entries/${e.id}`, { action: "approve" })}>승인하기</button>

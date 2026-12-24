@@ -5,7 +5,7 @@ import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
-import { AGES, GREETING_DEFAULT, GREETINGS, GUS, INTERESTS, RELATIONS, REPORT_REASONS, TIMES } from "./options.ts";
+import { AGES, GREETING_DEFAULT, GREETINGS, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -20,10 +20,10 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; talk_at: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
-type Post = Content & { prompt_id: number | null };
+type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
 type Conn = { id: number; a: number; b: number; requester: number; status: string; greeting: string; known: string; updated_at: number };
 type Media = { id: number; user_id: number; file: string; mime: string; ms: number; purpose: string; used: number };
 type Entry = Content & { festival_id: number; title: string; status: string; note: string | null };
@@ -75,12 +75,13 @@ export function dropMedia(db: DB, id: number | null) {
   const m = id ? one<Media>(db, "SELECT * FROM media WHERE id=?", id) : undefined;
   if (!m) return;
   for (const t of ["posts", "replies", "messages", "entries"]) run(db, `UPDATE ${t} SET media_id=NULL WHERE media_id=?`, m.id);
-  run(db, "UPDATE users SET photo_id=NULL WHERE photo_id=?", m.id);
+  for (const t of ["users", "posts"]) run(db, `UPDATE ${t} SET photo_id=NULL WHERE photo_id=?`, m.id);
   run(db, "DELETE FROM media WHERE id=?", m.id);
   fs.rmSync(path.join(MEDIA_DIR, m.file), { force: true });
 }
 function erase(db: DB, table: "posts" | "replies" | "messages" | "entries", row: Content) {
   dropMedia(db, row.media_id);
+  if (table === "posts") dropMedia(db, (row as Post).photo_id);
   run(db, `UPDATE ${table} SET text=NULL, deleted_at=? WHERE id=?`, Date.now(), row.id);
 }
 
@@ -93,9 +94,12 @@ const getPost = (db: DB, me: User, id: number): Post => {
   const p = one<Post>(db, "SELECT * FROM posts WHERE id=?", id);
   return p && visible(db, me, p) ? p : fail(404, "지워졌거나 볼 수 없는 이야기예요.");
 };
+// 그때 그 부산에 답한 이야기도 옛날 사진 쪽에 함께 모은다.
+const roomOf = (db: DB, p: Post) => p.room ?? (one(db, "SELECT 1 FROM prompts WHERE id=? AND kind='memory'", p.prompt_id) ? "old" : null);
 const viewPost = (db: DB, me: User, p: Post) => ({
   id: p.id, author: card(db, p.user_id), tie: tie(db, me, p.user_id), text: p.text, voice: voice(db, p.media_id), at: p.created_at,
   prompt: one<{ topic: string }>(db, "SELECT topic FROM prompts WHERE id=?", p.prompt_id)?.topic,
+  room: roomOf(db, p), photo: p.photo_id, art: p.art,
   replies: all<Content>(db, "SELECT * FROM replies WHERE post_id=? AND deleted_at IS NULL AND hidden=0", p.id).length,
 });
 
@@ -170,6 +174,14 @@ export function setPhoto(db: DB, me: User, file: string) {
   return { id };
 }
 
+// 사진 이야기방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
+export function addSnap(db: DB, me: User, file: string) {
+  member(me);
+  const today = all<{ created_at: number }>(db, "SELECT created_at FROM media WHERE user_id=? AND purpose='snap'", me.id).filter((m) => kstDay(m.created_at) === kstDay(Date.now()));
+  if (today.length >= 20) fail(409, "사진은 하루에 스무 장까지 올릴 수 있어요. 내일 다시 올려 주세요.");
+  return { id: insert(db, "media", { user_id: me.id, file, mime: "image/jpeg", ms: 0, purpose: "snap", created_at: Date.now() }) };
+}
+
 function profile(b: Body) {
   const nick = str(b.nick, 10) || fail(422, "불러 드릴 별명을 적어 주세요.");
   const interests = Array.isArray(b.interests) ? [...new Set(b.interests)].filter((t): t is string => INTERESTS.includes(t as string)) : [];
@@ -182,7 +194,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, talk: !!u.talk_at,
 });
 
 export function join(db: DB, b: Body) {
@@ -235,6 +247,11 @@ export function readableMedia(db: DB, me: User, id: number): Media {
     const reported = me.role === "admin" && one(db, "SELECT 1 FROM reports WHERE kind='photo' AND target=? AND status='open'", id);
     return reported || (u && u.cohort === me.cohort && !blocked(db, me.id, u.id) && photoFor(me, u) === id) ? m : fail(403, "볼 수 없는 사진이에요.");
   }
+  if (m.purpose === "snap") {
+    const p = one<Post>(db, "SELECT * FROM posts WHERE photo_id=?", id);
+    const reported = p && me.role === "admin" && one(db, "SELECT 1 FROM reports WHERE kind='post' AND target=? AND status='open'", p.id);
+    return reported || visible(db, me, p) ? m : fail(403, "볼 수 없는 사진이에요.");
+  }
   const find = (t: string) => one<Content & { to_id: number; status: string; post_id: number }>(db, `SELECT * FROM ${t} WHERE media_id=?`, id);
   const [post, reply, message, entry] = [find("posts"), find("replies"), find("messages"), find("entries")];
   if (me.role === "admin") {
@@ -266,6 +283,24 @@ export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   if (today.length >= 30) fail(429, "오늘은 AI 정리를 많이 쓰셨어요. 내일 다시 쓸 수 있어요.");
   log(db, me.id, "tidy", null);
   return said;
+}
+
+// AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
+export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
+  if (!me) return fail(401, "먼저 회원을 골라 주세요.");
+  member(me);
+  if (!me.talk_at) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  const all_ = Array.isArray(b.lines) ? (b.lines as unknown[]) : [];
+  const lines = all_.slice(-20).map((x): Line => {
+    const l = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    return { me: l.me === true, text: str(l.text, l.me === true ? 500 : 600) || fail(422, "말씀을 다시 들려주세요.") };
+  });
+  while (lines.length && !lines[0].me) lines.shift();
+  if (!lines.at(-1)?.me) fail(422, "말씀을 다시 들려주세요.");
+  const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='talk'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
+  if (today.length >= 50) fail(429, "오늘은 이야기를 많이 나눴어요. 내일 또 만나요.");
+  log(db, me.id, "talk", null);
+  return lines;
 }
 
 type Ctx = { db: DB; me: User; id: number; b: Body };
@@ -302,25 +337,47 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   // 말을 글로 바꾸려면 목소리가 외부로 나가므로 따로 동의받고 언제든 거둘 수 있게 한다.
   "POST me/speech": ({ db, me, b }) => {
-    // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 둘 다 꺼진다.
+    // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 AI 대화까지 모두 꺼진다.
     run(db, "UPDATE users SET speech_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true || b.tidy === true) run(db, "UPDATE users SET tidy_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
+    if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL WHERE id=?", me.id);
+    return { ok: true };
+  },
+  "POST me/talk": ({ db, me, b }) => {
+    member(me);
+    run(db, "UPDATE users SET talk_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
+    if (b.on === true && b.speech === true) run(db, "UPDATE users SET speech_at=? WHERE id=?", Date.now(), me.id);
     return { ok: true };
   },
 
   // 고민방에는 회원이 직접 올린 고민만, 오늘의 고민 화면에는 운영자가 낸 고민의 답만 보인다.
   "GET posts": ({ db, me }) => ({
-    posts: all<Post>(db, "SELECT * FROM posts WHERE prompt_id IS NULL ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
+    posts: all<Post>(db, "SELECT * FROM posts WHERE prompt_id IS NULL AND room IS NULL ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
   }),
   "GET today": ({ db, me }) => talk(db, me, "worry"),
-  "GET memory": ({ db, me }) => ({ ...talk(db, me, "memory"), today: pickDay(MEMORIES, Date.now()).id, stories: MEMORIES }),
+  // 사진 이야기방: 회원이 올린 취미와 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
+  "GET memory": ({ db, me }) => ({
+    prompts: talk(db, me, "memory").prompts,
+    posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
+    today: pickDay(MEMORIES, Date.now()).id, stories: MEMORIES,
+  }),
   "POST posts": ({ db, me, b }) => {
     member(me);
     const req_key = reqKey(b);
     const dup = one<Post>(db, "SELECT * FROM posts WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
     const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=?", Number(b.promptId) || 0) ?? fail(422, "고민 주제를 골라 주세요.")).id;
-    const id = insert(db, "posts", { user_id: me.id, prompt_id, ...content(db, me, b), req_key, created_at: Date.now() });
+    const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "취미와 옛날 사진 중에 골라 주세요.");
+    if (room && prompt_id) fail(422, "올릴 곳을 다시 골라 주세요.");
+    let photo_id: number | null = null;
+    if (b.photoId !== undefined && b.photoId !== null) {
+      const m = one<Media>(db, "SELECT * FROM media WHERE id=?", Number(b.photoId) || 0);
+      if (!m || m.user_id !== me.id) return fail(403, "본인이 고른 사진만 올릴 수 있어요.");
+      if (!room || m.purpose !== "snap" || m.used) return fail(422, "이 사진은 쓸 수 없어요. 다시 골라 주세요.");
+      photo_id = m.id;
+    }
+    const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
+    if (photo_id) run(db, "UPDATE media SET used=1 WHERE id=?", photo_id);
     log(db, me.id, "post", id);
     return { id };
   },
@@ -590,7 +647,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       entries: all<Entry>(db, "SELECT * FROM entries WHERE status='pending' AND deleted_at IS NULL ORDER BY id").map((e) => ({ id: e.id, title: e.title, author: card(db, e.user_id), text: e.text, voice: voice(db, e.media_id) })),
       reports: all<{ id: number; kind: string; target: number; reason: string }>(db, "SELECT * FROM reports WHERE status='open' ORDER BY id").map((r) => {
         const { row } = target(db, r.kind, r.target);
-        return { id: r.id, reason: r.reason, photo: r.kind === "photo" && row ? row.id : null, text: !row || row.deleted_at ? "작성자가 지운 내용이에요." : (row.text ?? ""), voice: voice(db, row?.media_id ?? null), author: card(db, row?.user_id ?? 0) };
+        return { id: r.id, reason: r.reason, photo: r.kind === "photo" && row ? row.id : r.kind === "post" && row ? (row as unknown as Post).photo_id : null, text: !row || row.deleted_at ? "작성자가 지운 내용이에요." : (row.text ?? ""), voice: voice(db, row?.media_id ?? null), author: card(db, row?.user_id ?? 0) };
       }),
     };
   },
