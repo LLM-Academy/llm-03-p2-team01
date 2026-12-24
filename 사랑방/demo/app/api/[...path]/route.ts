@@ -31,7 +31,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       hurry(db, me.id);
       return Response.json({ done: await runComments(db) });
     }
-    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, me: null, unread: { news: 0, chats: 0, requests: 0 }, users: [] });
+    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
@@ -45,7 +45,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       return Response.json({ id });
     }
     if (key === "POST ai/buddy") return Response.json(await chat(talkInput(db, await currentUser(), body)));
-    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.chat === true) });
+    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body)) });
     const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);
   });

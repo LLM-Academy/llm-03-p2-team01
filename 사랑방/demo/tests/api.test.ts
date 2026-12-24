@@ -84,19 +84,62 @@ test("추천에 동의하지 않은 회원은 소개하지 않는다", () => {
   assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
 });
 
-test("수락 전에는 개인 대화를 보낼 수 없고 수락 후에 가능하다", () => {
+test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", () => {
   const { id, accept } = befriend();
-  status(403, () => call(1, `POST chats/${id}/messages`, { text: "안녕하세요" }));
+  status(403, () => call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" }));
   status(403, () => call(1, `PATCH connections/${id}`, { action: "accept" }));
   status(409, () => call(2, "POST connections", { userId: 1, greeting: "저도요" }));
   accept();
-  call(1, `POST chats/${id}/messages`, { text: "안녕하세요" });
-  // 채팅방 목록과 숫자는 받은 사람에게만 뜨고, 열어 보면 사라진다
-  const room = () => call(2, "GET chats").chats.find((c: { id: number }) => c.id === id);
-  assert.deepEqual([room().last, room().unread, session(db, getUser(db, 2)).unread.chats, call(4, "GET chats").chats.some((c: { id: number }) => c.id === id)], ["안녕하세요", 1, 1, false]);
-  assert.equal(call(2, `GET chats/${id}`).messages.length, 2);
-  assert.equal(room().unread, 0);
-  status(404, () => call(4, `GET chats/${id}`));
+  call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" });
+  // 편지함 목록과 숫자는 받은 사람에게만 뜨고, 편지를 열어야 사라진다
+  const box = (uid: number) => call(uid, "GET mailbox").boxes.find((c: { id: number }) => c.id === id);
+  const { letters } = call(2, `GET mailbox/${id}`);
+  assert.equal(letters.length, 2);
+  assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
+  call(2, `POST letters/${letters[0].id}/open`);
+  assert.deepEqual([box(2).unread, box(2).last], [0, "받은 편지: 안녕하세요"]);
+  status(404, () => call(4, `GET mailbox/${id}`));
+});
+
+test("편지는 글로만, 500자까지 보내고 같은 요청은 한 통만 간다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const send = (b: Record<string, unknown>) => call(1, `POST mailbox/${id}/letters`, b);
+  status(422, () => send({ text: " " }));
+  status(422, () => send({ text: "가".repeat(501) }));
+  status(422, () => send({ text: "안녕하세요", mediaId: media(1) }));
+  assert.equal(send({ text: "안녕하세요", key: "one" }).id, send({ text: "안녕하세요", key: "one" }).id);
+  assert.equal(call(1, `GET mailbox/${id}`).letters.length, 2);
+});
+
+test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 읽은 것이 된다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "비밀 이야기" });
+  const top = (uid: number) => call(uid, `GET mailbox/${id}`).letters[0];
+  const fresh = () => session(db, getUser(db, 2)).unread.letters;
+  const before = fresh();
+  assert.deepEqual([top(2).sealed, top(2).text], [true, null]);
+  assert.ok(!JSON.stringify(call(2, "GET mailbox")).includes("비밀 이야기"));
+  assert.equal(fresh(), before); // 편지함만 봐서는 읽은 것이 아니다
+  status(404, () => call(1, `POST letters/${l.id}/open`));
+  status(404, () => call(4, `POST letters/${l.id}/open`));
+  call(2, `POST letters/${l.id}/open`);
+  assert.deepEqual([top(2).sealed, top(2).text], [false, "비밀 이야기"]);
+  assert.equal(fresh(), before - 1);
+  // 보낸 사람에게는 읽었는지 알리지 않는다.
+  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "id", "mine", "sealed", "text", "voice"]);
+  assert.equal(top(1).sealed, false);
+});
+
+test("편지는 쓴 사람만 지울 수 있고, 지우면 양쪽 편지함에서 사라진다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "잘못 보낸 편지" });
+  status(403, () => call(2, `DELETE letters/${l.id}`));
+  call(1, `DELETE letters/${l.id}`);
+  for (const uid of [1, 2]) assert.equal(call(uid, `GET mailbox/${id}`).letters.length, 1);
+  status(404, () => call(2, `POST letters/${l.id}/open`));
 });
 
 test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 않는다", () => {
@@ -115,13 +158,15 @@ test("인사는 하루 세 번까지", () => {
   status(409, () => call(1, "POST connections", { userId: extra, greeting: "안녕하세요" }));
 });
 
-test("차단하면 글, 대화, 음성이 양쪽 모두에게 막힌다", () => {
+test("차단하면 글, 편지, 음성이 양쪽 모두에게 막힌다", () => {
   const { id, accept } = befriend();
   accept();
   const m = media(1);
   const post = call(1, "POST posts", { promptId: 1, mediaId: m });
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" });
   call(2, "POST blocks", { userId: 1 });
-  status(403, () => call(1, `POST chats/${id}/messages`, { text: "여보세요" }));
+  status(403, () => call(1, `POST mailbox/${id}/letters`, { text: "여보세요" }));
+  status(404, () => call(2, `POST letters/${l.id}/open`));
   status(404, () => call(2, `GET posts/${post.id}`));
   status(403, () => readableMedia(db, getUser(db, 2)!, m));
   assert.ok(!call(1, "GET today").posts.some((p: { author: { id: number } }) => p.author.id === 2));
@@ -149,11 +194,12 @@ test("신고는 운영자가 처리하고 숨긴 글은 보이지 않는다", ()
   status(404, () => call(3, "GET posts/7"));
 });
 
-test("운영자는 신고되지 않은 개인 대화의 음성을 들을 수 없다", () => {
+test("운영자는 신고되지 않은 예전 대화의 음성을 들을 수 없다", () => {
   const { id, accept } = befriend();
   accept();
   const m = media(1);
-  const msg = call(1, `POST chats/${id}/messages`, { mediaId: m });
+  // 편지로 바뀌기 전에 남긴 음성 대화
+  const msg = { id: insert(db, "messages", { connection_id: id, user_id: 1, to_id: 2, media_id: m, created_at: Date.now() }) };
   status(403, () => readableMedia(db, getUser(db, 9)!, m));
   call(2, "POST reports", { kind: "message", target: msg.id, reason: "말이 불쾌해요" });
   assert.equal(readableMedia(db, getUser(db, 9)!, m).id, m);
@@ -241,7 +287,7 @@ test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금�
   assert.equal(unreadReplies(), 1);
   const [r] = call(1, "GET friends").requests;
   call(1, `PATCH connections/${r.id}`, { action: "accept" });
-  assert.equal(call(1, `GET chats/${r.id}`).messages.length, 1);
+  assert.equal(call(1, `GET mailbox/${r.id}`).letters.length, 1);
 });
 
 test("내 소식에 본인의 걸음 수가 보이고, 안부 알림을 꺼도 남으며, 기록이 없으면 0과 구분한다", () => {
@@ -272,7 +318,7 @@ test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
 });
 
 test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, chats: 0, requests: 1 });
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, letters: 0, requests: 1 });
   assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
   assert.equal("requests" in call(1, "GET inbox"), false);
 });
@@ -290,7 +336,7 @@ test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계�
   call(4, `PATCH connections/${id}`, { action: "reject" });
   assert.equal(state(1), "sent"); // 거절한 사실은 드러나지 않는다
   run(db, "UPDATE connections SET status='accepted' WHERE id=?", id);
-  assert.deepEqual(call(1, "GET posts/10").tie, { state: "friend", chat: id });
+  assert.deepEqual(call(1, "GET posts/10").tie, { state: "friend", box: id });
 });
 
 test("노래잔치 칸은 접수와 감상 기간에 보이고 행사가 끝나면 사라진다", () => {
@@ -411,15 +457,10 @@ test("AI 정리는 따로 동의한 회원만, 하루 서른 번까지 쓴다", 
   status(403, () => ask()); // 말로 쓰기만 동의한 상태
   call(1, "POST me/speech", { on: true, tidy: true });
   status(422, () => ask(" "));
-  // 친구에게 보낼 말은 고민방 동의로 쓰지 못하고 따로 동의받는다
-  const chat = () => tidyInput(db, getUser(db, 1), { text: "내일 보입시더", chat: true });
-  status(403, chat);
-  call(1, "POST me/speech", { on: true, tidyChat: true });
-  assert.equal(chat(), "내일 보입시더");
-  for (let k = 0; k < 29; k++) assert.equal(ask(), "어 그 잠이 안 와요");
+  for (let k = 0; k < 30; k++) assert.equal(ask(), "어 그 잠이 안 와요");
   status(429, () => ask());
   call(1, "POST me/speech", { on: false });
-  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy, session(db, getUser(db, 1)).me!.tidyChat], [false, false, false]);
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy], [false, false]);
 });
 
 test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {

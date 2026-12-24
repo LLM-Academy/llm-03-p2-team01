@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, House, Listen, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
+import { api, Envelope, House, Listen, Loading, Name, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
 type Pick = Person & { same: string[] };
 type Friends = { on: boolean; requests: { id: number; user: Person; greeting: string }[]; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
@@ -18,7 +18,7 @@ export default function FriendsPage() {
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); await reload(); });
-  const answer = (id: number, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); refresh(); if (action === "accept") router.push(`/chats/${id}`); else await reload(); });
+  const answer = (id: number, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); refresh(); if (action === "accept") router.push(`/letters/${id}`); else await reload(); });
   return (
     <div className="page">
       <h1>친구</h1>
@@ -63,7 +63,7 @@ export default function FriendsPage() {
       )}
       <section>
         <h2>내 친구</h2>
-        {data.friends.length ? data.friends.map((c) => <div key={c.id} className="item"><Name who={c.user} /><Link className="btn line" href={`/chats/${c.id}`}>이야기하기</Link></div>) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
+        {data.friends.length ? data.friends.map((c) => <div key={c.id} className="item"><Name who={c.user} /><Link className="btn line" href={`/letters/${c.id}`}><Envelope />편지함 열기</Link></div>) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
     </div>
   );

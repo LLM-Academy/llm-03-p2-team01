@@ -13,7 +13,7 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-"));
 const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-const ai = { asked: [], broken: false, talks: [], asleep: false, chats: [] };
+const ai = { asked: [], broken: false, talks: [], asleep: false };
 const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
@@ -27,11 +27,6 @@ const fake = http.createServer((req, res) => {
       res.writeHead(ai.asleep ? 400 : 200, { "Content-Type": "application/json" });
       const said = asked.messages.at(-1).content;
       return setTimeout(() => res.end(JSON.stringify(ai.asleep ? { type: "error", error: { type: "invalid_request_error", message: "x" } } : { id: "msg_2", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: `${said.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })), 300);
-    }
-    if (asked.system.includes("친구에게 보낼")) {
-      ai.chats.push(asked);
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ id: "msg_3", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "내일 시장에 같이 가실래요?" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
     }
     ai.asked.push(asked);
     res.writeHead(ai.broken ? 400 : 200, { "Content-Type": "application/json" });
@@ -84,7 +79,7 @@ try {
   await a.evaluate(() => document.fonts.ready);
   assert.deepEqual(await a.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.weight).sort()), ["400", "700", "800"], "나눔스퀘어 세 굵기");
   await shot(a, "home");
-  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "친구", "채팅방", "설정"]);
+  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "친구", "편지함", "설정"]);
   await a.locator("header").getByRole("link", { name: /내 소식/ }).waitFor();
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
@@ -166,7 +161,7 @@ try {
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");
   await btn(a, "친구 할래요").click();
-  await a.waitForURL(/chats/);
+  await a.waitForURL(/letters/);
   await a.getByText("겨울에 자주 끓이는 국").waitFor();
   ok("박금자 혼자서 받은 친구 요청 수락");
 
@@ -187,49 +182,80 @@ try {
   await b.goto("/friends");
   await b.locator("[aria-controls=finder]").click();
   await btn(b, "친구 할래요").click();
-  await b.waitForURL(/chats/);
+  await b.waitForURL(/letters/);
+  await btn(b, "편지 쓰기").click();
+  await b.getByText("친구에게는 글만 가요").waitFor();
+  assert.equal(await b.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
   await btn(b, "직접 작성할게요").click();
   await b.getByRole("textbox").fill("저는 어묵 가게요.");
-  await btn(b, "보내기", true).click();
-  // 새 이야기는 채팅방 탭의 숫자로 알리고, 내 소식에는 겹쳐 보이지 않는다
-  const tab = a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /채팅방.*새 이야기/ });
-  await tab.click();
-  await a.waitForURL(/chats$/);
-  await a.getByText("새 이야기 1개").waitFor();
-  await shot(a, "chats");
-  await a.getByRole("article").filter({ hasText: "저는 어묵 가게요." }).getByRole("link", { name: "이야기하기" }).click();
-  await a.waitForURL(/chats\/\d/);
+  await shot(b, "letter-write");
+  await btn(b, "편지 보내기").click();
+  await b.getByText("편지가 박금자 님께 도착했어요.").waitFor();
+  const box = new URL(b.url()).pathname;
+  // 말로 쓴 편지. 읽어주는 소리는 어떤 글을 읽었는지만 적어 둔다.
+  const v = await open(2);
+  await listen(v, ["주말에 시장에 같이 가실래요"]);
+  await v.goto(box);
+  await btn(v, "편지 쓰기").click();
+  await btn(v, "눌러서 말로 쓰기").click();
+  await btn(v, "동의하고 말하기").click();
+  await v.getByText("주말에 시장에 같이 가실래요").waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("이렇게 적었어요").waitFor();
+  await btn(v, "편지 보내기").click();
+  await v.getByText("편지가 박금자 님께 도착했어요.").waitFor();
+  await v.context().close();
+  const r = await open(1);
+  await r.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => window.read.push(u.text); });
+  // 새 편지는 편지함 탭의 숫자로 알리고, 목록에서 골라 들어간다
+  await r.goto("/");
+  await r.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함.*2\s*통의 새 편지/ }).click();
+  await r.waitForURL(/letters$/);
+  await r.getByText("새 편지 2통").waitFor();
+  await shot(r, "mailbox");
+  await r.getByRole("article").filter({ hasText: "새 편지 2통" }).getByRole("link", { name: "편지함 열기" }).click();
+  await r.waitForURL(/letters\/\d/);
+  await btn(r, "열어서 듣기").waitFor();
+  assert.equal(await r.getByText("주말에 시장에").count() + await r.getByText("저는 어묵 가게요.").count(), 0); // 열기 전에는 내용이 없다
+  await shot(r, "letters");
+  await btn(r, "열어서 듣기").click();
+  await r.getByText("주말에 시장에 같이 가실래요").waitFor();
+  await r.waitForFunction(() => window.read.filter((t) => t.includes("주말에 시장에")).length === 1);
+  await shot(r, "letter");
+  await btn(r, "편지함으로 돌아가기").click();
+  await btn(r, "소리 없이 읽기").click();
+  await r.getByText("저는 어묵 가게요.").waitFor();
+  await r.waitForTimeout(300);
+  assert.equal(await r.evaluate(() => window.read.some((t) => t.includes("어묵"))), false);
+  await btn(r, "편지 읽어주기").click();
+  assert.equal(await r.evaluate(() => window.read.at(-1)), "저는 어묵 가게요.");
+  await btn(r, "답장 쓰기").click();
+  await r.getByRole("heading", { name: "정호 님께 편지 쓰기" }).waitFor();
+  // 뒤로 가기는 편지 쓰기 → 편지 → 편지함 → 목록 순서로 하나씩 돌아간다
+  await r.goBack();
+  await r.getByRole("heading", { name: "받은 편지" }).waitFor();
+  await btn(r, "답장 쓰기").click();
+  await btn(r, "직접 작성할게요").click();
+  await r.getByRole("textbox").fill("저도 가고 싶어요.");
+  await btn(r, "편지 보내기").click();
+  await r.getByText("편지가 정호 님께 도착했어요.").waitFor();
+  await btn(r, "뒤로").click();
+  await r.getByRole("heading", { name: "정호 님과의 편지함" }).waitFor();
+  // 내가 쓴 편지를 지우면 편지함에서 사라진다
+  await r.getByRole("article").filter({ hasText: "저도 가고 싶어요." }).getByRole("button", { name: "편지 보기" }).click();
+  await btn(r, "이 편지 지우기").click();
+  await btn(r, "지울게요").click();
+  await r.getByText("지워진 편지예요").waitFor();
+  await btn(r, "편지함으로 돌아가기").click();
+  await btn(r, "편지 쓰기").waitFor();
+  assert.equal(await r.getByText("저도 가고 싶어요.").count(), 0);
+  await r.goBack();
+  await r.waitForURL(/letters$/);
+  assert.equal(ai.asked.length, 0); // 편지는 AI에 보내지 않는다
+  await r.context().close();
+  await a.goto(box);
   await a.getByText("저는 어묵 가게요.").waitFor();
-  await shot(a, "chat");
-  // 채팅도 말로 쓰면 AI가 정리해 주고, 본인이 보고 보낸다. 개인 대화라 동의를 따로 받는다
-  const c = await open(1);
-  await listen(c, ["어 그 내일 시장에 내일 시장에 같이 가실랍니까"]);
-  await c.goto(new URL(a.url()).pathname);
-  await btn(c, "직접 작성할게요").waitFor();
-  await btn(c, "눌러서 말하기").click();
-  await c.getByText("친구가 한 말은 AI에 보내지 않아요").waitFor();
-  await shot(c, "chat-consent");
-  assert.equal(ai.chats.length, 0);
-  await btn(c, "동의하고 말하기").click();
-  await c.getByText("어 그 내일 시장에").waitFor();
-  await btn(c, "다 말했어요").click();
-  await c.getByText("AI가 이렇게 정리했어요").waitFor();
-  assert.equal(await c.getByRole("textbox").inputValue(), "내일 시장에 같이 가실래요?");
-  assert.ok(ai.chats.length === 1 && !JSON.stringify(ai.chats[0].messages).includes("어묵 가게")); // 친구의 말은 보내지 않는다
-  await shot(c, "chat-tidy");
-  // 정리된 뒤에는 세 가지만 고른다. 다시 말하기는 앞의 말에 잇지 않고 새로 정리한다
-  const card = c.locator("main .card").filter({ has: c.getByRole("textbox") });
-  assert.deepEqual(await card.getByRole("button").allTextContents(), ["보내기", "다시 말하기", "직접 고칠게요"]);
-  await c.evaluate(() => window.say.push("모레 시장에 같이 가실랍니까"));
-  await btn(c, "다시 말하기").click();
-  await c.getByText("모레 시장에 같이 가실랍니까").waitFor();
-  await btn(c, "다 말했어요").click();
-  await c.getByText("AI가 이렇게 정리했어요").waitFor();
-  assert.ok(ai.chats[1].messages[0].content.includes("모레") && !ai.chats[1].messages[0].content.includes("내일"));
-  assert.equal(await a.getByText("내일 시장에 같이 가실래요?").count(), 0); // 누르기 전에는 보내지 않는다
-  await btn(c, "보내기", true).click();
-  await a.getByText("내일 시장에 같이 가실래요?").waitFor();
-  ok("인사를 써서 보내고 수락 후 대화, 말로 쓴 채팅을 AI가 정리");
+  ok("인사 제안을 고쳐 보내고 수락 후 글과 말로 편지 쓰기, 열어서 듣기와 소리 없이 읽기");
 
   const festival = async () => {
     await a.goto("/festival");
@@ -710,14 +736,14 @@ try {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/chats", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/lounge", `/posts/${postId}`, "/friends", "/letters", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
       if (url === "/memory") { await btn(pg, "옛날 사진").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
       if (url === "/lounge") { await btn(pg, "내 생각 말하기").click(); await btn(pg, "내 고민 말하기").click(); await btn(pg, "이웃들의 생각").click(); }
-      assert.equal(await pg.locator("header").count(), ["/friends", "/chats", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
-      const inner = !["/", "/friends", "/chats", "/settings", "/demo", "/admin", "/onboarding"].includes(url);
+      assert.equal(await pg.locator("header").count(), ["/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
+      const inner = !["/", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url);
       assert.equal(await pg.locator("header").getByText("뒤로").count(), inner ? 1 : 0, `${url} 뒤로`);
       if (["/settings", "/demo", "/admin"].includes(url)) assert.equal(await pg.evaluate(() => document.querySelector("main .page").lastElementChild.getAttribute("aria-label")), "설정 메뉴", `${url} 전환 줄은 맨 아래`);
       if (url === "/settings") {
@@ -762,5 +788,5 @@ try {
   await browser?.close();
   fake.close();
   server.kill();
-  fs.rmSync(data, { recursive: true, force: true });
+  fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows에서는 서버가 꺼질 때까지 잠깐 걸린다
 }

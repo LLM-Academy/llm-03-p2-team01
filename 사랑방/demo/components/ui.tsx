@@ -5,7 +5,7 @@ import { REPORT_REASONS } from "@/lib/options";
 
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
-export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number };
+export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; box?: number };
 export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; buddy: { text: string; ready: boolean; at: number } | null; waiting: boolean; help: "109" | "119" | null };
 
 // 열린 칸(확인, 신고·차단, 인사말)은 휴대폰·브라우저 뒤로 가기를 누르면 화면을 떠나지 않고 칸만 닫는다.
@@ -118,6 +118,10 @@ export function House({ who, size = 56 }: { who: Person; size?: number }) {
   );
 }
 const time = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+// 편지함 탭과 편지 버튼에 함께 쓰는 봉투 그림
+export const ENVELOPE = "M4 7h20v15H4zM4 8l10 8 10-8";
+export const Envelope = () => <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" className="shrink-0"><path d={ENVELOPE} /></svg>;
+export const letterDate = (at: number) => time.format(at);
 export const Name = ({ who, at }: { who: Person; at?: number }) => (
   <div className="flex items-center gap-3">
     <House who={who} />
@@ -143,7 +147,7 @@ export function readAloud(text: string) {
   stopCurrent = done;
   speechSynthesis.speak(u);
 }
-export function Listen({ text, voice, src, label = "듣기", className = "line" }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string }) {
+export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto = false }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: boolean }) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
   const stop = useRef<(() => void) | undefined>(undefined);
@@ -173,7 +177,7 @@ export function Listen({ text, voice, src, label = "듣기", className = "line" 
       if (!("speechSynthesis" in window)) return setError("이 기기에서는 글을 읽어 드릴 수 없어요.");
       const u = new SpeechSynthesisUtterance(text ?? "");
       u.lang = "ko-KR";
-      u.rate = 0.9;
+      u.rate = rate;
       halt = () => speechSynthesis.cancel();
       u.onend = done;
       u.onerror = failed;
@@ -182,6 +186,13 @@ export function Listen({ text, voice, src, label = "듣기", className = "line" 
     stop.current = stopCurrent = done;
     setOn(true);
   };
+  // auto: ‘열어서 듣기’처럼 듣겠다고 누르고 들어온 화면에서만 바로 읽는다.
+  const first = useRef(play);
+  useEffect(() => {
+    if (!auto) return;
+    const t = setTimeout(() => first.current(), 0);
+    return () => clearTimeout(t);
+  }, [auto]);
   return (
     <>
       <button type="button" className={`btn ${className}`} onClick={play} aria-pressed={on}>

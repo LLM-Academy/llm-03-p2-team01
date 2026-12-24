@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, Confirm, enterAs, Loading, message, Problem, useApi, useBackClose } from "./ui";
+import { api, Confirm, enterAs, ENVELOPE, Loading, message, Problem, useApi, useBackClose } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean };
-type Session = { me: Me | null; unread: { news: number; chats: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; comment: boolean; talk: boolean };
+type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
 const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
@@ -34,14 +34,14 @@ export function useDraft(on: boolean) {
 const NAV = [
   { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
   { href: "/friends", label: "친구", d: "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M19 13a3.5 3.5 0 1 0-1-6.8M20 16c3 .5 5 3 5 8" },
-  { href: "/chats", label: "채팅방", d: "M3 5h15v11H9l-4 4v-4H3zM21 10h4v11h-2v4l-4-4h-7v-2" },
+  { href: "/letters", label: "편지함", d: ENVELOPE },
 ];
 const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
-// 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글과 대화는 바로 앞에 보던 화면으로 간다.
+// 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글과 편지는 바로 앞에 보던 화면으로 간다.
 const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/lounge": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
-const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/chats/") ? (before ?? "/chats") : undefined);
+const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/letters/") ? (before ?? "/letters") : undefined);
 
 // 누구나 들어오는 시연용 배포에서만 보인다.
 export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
@@ -107,7 +107,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           ) : step || drafts ? <button className="btn line" onClick={() => { if (drafts) setLeaving(true); else step?.close(); }}>{arrow}</button> : <Link className="btn line" href={up}>{arrow}</Link>}
         </header>
-      ) : joining || (me && ["/friends", "/chats", "/settings", "/demo", "/admin"].includes(path)) ? null : (
+      ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin"].includes(path)) ? null : (
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
           {me && path === "/" ? <Bell count={data.unread.news} /> : null}
@@ -129,12 +129,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
             const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
-            const count = n.href === "/friends" ? data.unread.requests : n.href === "/chats" ? data.unread.chats : 0;
+            const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 이야기"}</span></span> : null}
+                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
               </Link>
             );
           })}

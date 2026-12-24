@@ -22,11 +22,12 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; comment_at: number | null; talk_at: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null; ai_due: number | null; ai_text: string | null; ai_ready: number; ai_at: number | null; ai_read_at: number | null };
 type Conn = { id: number; a: number; b: number; requester: number; status: string; greeting: string; known: string; updated_at: number };
+type Letter = Content & { connection_id: number; to_id: number; read_at: number | null };
 type Media = { id: number; user_id: number; file: string; mime: string; ms: number; purpose: string; used: number };
 type Entry = Content & { festival_id: number; title: string; status: string; note: string | null };
 type Festival = { id: number; title: string; intro: string; closes_at: number; ends_at: number };
@@ -114,20 +115,20 @@ const viewPost = (db: DB, me: User, p: Post) => ({
 const conn = (db: DB, x: number, y: number) => one<Conn>(db, "SELECT * FROM connections WHERE a=? AND b=?", Math.min(x, y), Math.max(x, y));
 const other = (c: Conn, me: number) => (c.a === me ? c.b : c.a);
 // 글쓴이와 나의 관계. 거절된 요청은 신청한 사람에게 '보냄'으로만 보인다.
-function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number } {
+function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received" | "friend" | "off"; box?: number } {
   const u = getUser(db, id);
   if (!u || u.id === me.id || u.role !== "member" || me.role !== "member") return { state: "off" };
   const c = conn(db, me.id, id);
   if (!c) return { state: "none" };
-  if (c.status === "accepted") return { state: "friend", chat: c.id };
+  if (c.status === "accepted") return { state: "friend", box: c.id };
   if (c.status === "pending") return { state: c.requester === me.id ? "sent" : "received" };
   if (Date.now() - c.updated_at >= 30 * DAY) return { state: "none" };
   return { state: c.status === "rejected" && c.requester === me.id ? "sent" : "off" };
 }
 function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
   const c = one<Conn>(db, "SELECT * FROM connections WHERE id=?", id);
-  if (!c || (c.a !== me.id && c.b !== me.id)) return fail(404, "대화를 찾지 못했어요.");
-  if (c.status !== "accepted" || blocked(db, c.a, c.b)) return fail(403, "서로 친구가 된 뒤에 대화할 수 있어요.");
+  if (!c || (c.a !== me.id && c.b !== me.id)) return fail(404, "편지함을 찾지 못했어요.");
+  if (c.status !== "accepted" || blocked(db, c.a, c.b)) return fail(403, "서로 친구가 된 뒤에 편지를 보낼 수 있어요.");
   return { c, to: peer(db, me, other(c, me.id)) };
 }
 
@@ -202,7 +203,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyChat: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, comment: !!u.comment_at, talk: !!u.talk_at,
 });
 
 export function join(db: DB, b: Body) {
@@ -281,12 +282,12 @@ export function readableMedia(db: DB, me: User, id: number): Media {
   return fail(403, "들을 수 없는 목소리예요.");
 }
 
-// 말로 쓴 고민이나 친구에게 보낼 말을 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
-// 친구와의 대화는 둘만 보는 이야기라 고민방과 따로 동의받는다. 친구가 보낸 말은 보내지 않는다.
+// 말로 쓴 고민을 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
+// 친구에게 쓰는 편지는 AI에 보내지 않는다.
 export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
   member(me);
-  if (!(b.chat === true ? me.tidy_chat_at : me.tidy_at)) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
+  if (!me.tidy_at) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
   const said = str(b.text, 1000) || fail(422, "정리할 말씀이 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='tidy'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 30) fail(429, "오늘은 AI 정리를 많이 쓰셨어요. 내일 다시 쓸 수 있어요.");
@@ -349,7 +350,6 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 AI 대화까지 모두 꺼진다.
     run(db, "UPDATE users SET speech_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true || b.tidy === true) run(db, "UPDATE users SET tidy_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
-    if (b.on !== true || b.tidyChat === true) run(db, "UPDATE users SET tidy_chat_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL, comment_at=NULL WHERE id=?", me.id);
     return { ok: true };
   },
@@ -497,7 +497,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (c.status !== "pending") fail(409, "이미 답한 요청이에요.");
     peer(db, me, other(c, me.id));
     set(b.action === "accept" ? "accepted" : "rejected");
-    // 수락하면 상대가 보낸 인사가 첫 대화가 된다.
+    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다.
     if (b.action === "accept") insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
     return { ok: true };
   },
@@ -510,30 +510,52 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
         .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
   }),
-  "GET chats": ({ db, me }) => {
+  // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다.
+  "GET mailbox": ({ db, me }) => {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
-      chats: mine.filter((c) => c.status === "accepted").map((c) => {
-        const last = one<Content>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
-        const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL", c.id, me.id)!.n;
-        return { id: c.id, user: card(db, other(c, me.id)), last: last ? (last.text ?? "목소리를 남겼어요") : "", unread: n };
+      boxes: mine.filter((c) => c.status === "accepted").map((c) => {
+        const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
+        const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, me.id)!.n;
+        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? `새 편지가 ${n}통 있어요.` : `${last.user_id === me.id ? "내가 보낸 편지" : "받은 편지"}: ${last.text ?? "예전에 남긴 목소리"}`, unread: n };
       }),
     };
   },
-  "GET chats/:id": ({ db, me, id }) => {
+  // 편지함. 아직 열지 않은 편지는 내용을 보내지 않고, 열 때만 읽은 것으로 적는다.
+  "GET mailbox/:id": ({ db, me, id }) => {
     const { to } = friendship(db, me, id);
-    run(db, "UPDATE messages SET read_at=? WHERE connection_id=? AND to_id=? AND read_at IS NULL", Date.now(), id, me.id);
     return {
       user: card(db, to.id),
-      messages: all<Content>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id", id).map((m) => ({ id: m.id, mine: m.user_id === me.id, text: m.text, voice: voice(db, m.media_id), at: m.created_at })),
+      letters: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC", id).map((m) => {
+        const mine = m.user_id === me.id;
+        const sealed = !mine && !m.read_at;
+        // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
+        return { id: m.id, mine, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
+      }),
     };
   },
-  "POST chats/:id/messages": ({ db, me, id, b }) => {
+  "POST mailbox/:id/letters": ({ db, me, id, b }) => {
     const { to } = friendship(db, me, id);
     const req_key = reqKey(b);
     const dup = one<Content>(db, "SELECT * FROM messages WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
-    return { id: insert(db, "messages", { connection_id: id, user_id: me.id, to_id: to.id, ...content(db, me, b), req_key, created_at: Date.now() }) };
+    if (b.mediaId !== undefined && b.mediaId !== null) fail(422, "편지는 글로만 보낼 수 있어요.");
+    const text = str(b.text, 500) || fail(422, "편지 내용을 적어 주세요.");
+    return { id: insert(db, "messages", { connection_id: id, user_id: me.id, to_id: to.id, text, req_key, created_at: Date.now() }) };
+  },
+  "POST letters/:id/open": ({ db, me, id }) => {
+    const m = one<Letter>(db, "SELECT * FROM messages WHERE id=?", id);
+    if (!m || m.to_id !== me.id || !visible(db, me, m)) return fail(404, "지워졌거나 볼 수 없는 편지예요.");
+    friendship(db, me, m.connection_id);
+    if (!m.read_at) run(db, "UPDATE messages SET read_at=? WHERE id=?", Date.now(), id);
+    return { ok: true };
+  },
+  // 보낸 사람이 지우면 받은 사람의 편지함에서도 사라진다.
+  "DELETE letters/:id": ({ db, me, id }) => {
+    const m = one<Letter>(db, "SELECT * FROM messages WHERE id=? AND deleted_at IS NULL", id) ?? fail(404, "이미 지운 편지예요.");
+    if (m.user_id !== me.id) fail(403, "내가 쓴 편지만 지울 수 있어요.");
+    erase(db, "messages", m);
+    return { ok: true };
   },
 
   "GET festival": ({ db, me }) => {
@@ -709,12 +731,12 @@ function unread(db: DB, me: User) {
   const messages = all<Content>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m)).length;
   const requests = all<Conn>(db, "SELECT * FROM connections WHERE status='pending' AND (a=? OR b=?) AND requester<>?", me.id, me.id, me.id).length;
   const comments = one<{ n: number }>(db, "SELECT COUNT(*) n FROM posts WHERE user_id=? AND ai_text IS NOT NULL AND ai_read_at IS NULL AND deleted_at IS NULL AND hidden=0", me.id)!.n;
-  return { news: replies + comments, chats: messages, requests };
+  return { news: replies + comments, letters: messages, requests };
 }
 
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
-  unread: me ? unread(db, me) : { news: 0, chats: 0, requests: 0 },
+  unread: me ? unread(db, me) : { news: 0, letters: 0, requests: 0 },
   users: all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").filter((u) => DEMO_USERS.includes(u.id) || u.id === me?.id).map((u) => ({ id: u.id, nick: u.nick })),
 });
 

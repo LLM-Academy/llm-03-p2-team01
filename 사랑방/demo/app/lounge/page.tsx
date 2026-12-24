@@ -60,7 +60,7 @@ export default function Lounge() {
         {me.admin ? null : telling ? (
           <div className="mt-3 flex flex-col gap-3">
             <p>요즘 어떤 고민이 있으세요? 가족 이름이나 사는 곳은 빼고 말씀해 주세요.</p>
-            <Composer dictate comment tidy="worry" record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); setTelling(false); }} />
+            <Composer dictate comment tidy record={false} audience="사랑방 회원들이 보고 들을 수 있어요." action="고민 올리기" onSend={async (p) => { await api("POST", "posts", p); await reload(); setTelling(false); }} />
           </div>
         ) : <button className="btn line mt-3 bg-butter!" onClick={() => setTelling(true)}>내 고민 말하기</button>}
         {data.posts.map((p) => (

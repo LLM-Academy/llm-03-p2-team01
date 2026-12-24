@@ -11,15 +11,17 @@ const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 노래잔치에는 쓰지 않는다(외부 전송 없음).
-// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 고민방의 내 고민(worry)과 친구와의 대화(chat)에 쓰며 동의를 따로 받는다.
-// brief: 한 사람에게 보내는 짧은 말(채팅, 친구 요청의 인사)에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
+// letter: 친구에게 보내는 편지. 글로만 보내고 AI에는 보내지 않는다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
+// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 올리는 것은 본인이 정한다. 고민방의 내 고민에만 쓴다.
+// brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
-export default function Composer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy, comment = false, record = true, brief = tidy === "chat", limit = 500 }: {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: "worry" | "chat"; comment?: boolean; record?: boolean; brief?: boolean; limit?: number;
+export default function Composer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, comment = false, record = true, brief = false, letter = false, limit = 500 }: {
+  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; comment?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number;
 }) {
   const max = MAX_MS[purpose];
+  const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const [mode, setMode] = useState<"idle" | "asking" | "recording" | "sending">("idle");
   const [clip, setClip] = useState<Clip>();
   const [text, setText] = useState("");
@@ -43,7 +45,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
     // AI가 정리한 글을 고치지 않았다면 처음 말씀에 이어 붙여 한꺼번에 다시 정리한다.
     const raw = `${again ? "" : neat && text === neat.ai ? neat.raw : text} ${said}`.trim().slice(0, 1000);
     setTidying(true);
-    const ai = await api<{ text: string | null }>("POST", "ai/tidy", { text: raw, chat: tidy === "chat" }).then((r) => r.text, () => null);
+    const ai = await api<{ text: string | null }>("POST", "ai/tidy", { text: raw }).then((r) => r.text, () => null);
     if (!alive.current) return;
     setTidying(false);
     setNeat({ raw, ai });
@@ -56,13 +58,13 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
     setAgain(over);
     stopSound();
     setError("");
-    if (!me.speech || (tidy === "worry" && !me.tidy) || (tidy === "chat" && !me.tidyChat)) return setAsking(true);
+    if (!me.speech || (tidy && !me.tidy)) return setAsking(true);
     speech.start();
   };
   const agree = () => {
     setAsking(false);
     speech.start();
-    api("POST", "me/speech", { on: true, tidy: tidy === "worry", tidyChat: tidy === "chat" }).then(refresh, () => {});
+    api("POST", "me/speech", { on: true, tidy }).then(refresh, () => {});
   };
 
   useEffect(() => {
@@ -174,8 +176,8 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
     return (
       <div className="card">
         <h2>말씀을 글로 바꿔 드릴까요?</h2>
-        <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. {brief ? "상대에게는 글만 가요." : "사랑방에는 글만 남아요."}</p>
-        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. {tidy === "chat" ? "보내기 전에 꼭 보여 드려요. 친구가 한 말은 AI에 보내지 않아요." : "올리기 전에 꼭 보여 드려요."}</p> : null}
+        <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. {brief || letter ? "상대에게는 글만 가요." : "사랑방에는 글만 남아요."}</p>
+        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. 올리기 전에 꼭 보여 드려요.</p> : null}
         <button className="btn main" onClick={agree}>동의하고 말하기</button>
         <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
       </div>
@@ -187,12 +189,11 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
       <div className="card">
         {writing || text ? (
           <label className="flex flex-col gap-2 font-bold">{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}
-            <textarea className="field font-normal" rows={4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
+            <textarea className="field font-normal" rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
           </label>
         ) : null}
         {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
-        {tidy === "chat" && neat?.ai && !writing && text === neat.ai ? <p className="text-soft">뜻이 달라진 곳은 없는지 읽어 보세요.</p> : null}
-        {tidy !== "chat" && neat?.ai && !writing && text ? (
+        {neat?.ai && !writing && text ? (
           <>
             {text === neat.ai ? <p className="text-soft">뜻이 달라진 곳은 없는지 읽어 보세요.</p> : null}
             <button className="btn plain self-start" disabled={sending} onClick={() => setText(text === neat.ai ? neat.raw.slice(0, 500) : neat.ai!)}>{text === neat.ai ? "말한 그대로 보기" : "정리한 글로 보기"}</button>
@@ -203,7 +204,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
           <>
             {notice}
             <p className="font-semibold text-soft">{audience}</p>
-            <button className="btn main" disabled={disabled || sending} onClick={send}>{sending ? (brief ? "보내고 있어요…" : "올리고 있어요…") : action}</button>
+            <button className="btn main" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button>
             {brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
               <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
@@ -212,7 +213,8 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
           </>
         ) : <button className="btn main" onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
         {writing ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
-        {writing || text || !record ? null : <button className="btn plain" onClick={start}>{tidy === "chat" ? "목소리 그대로 보내기" : "목소리 그대로 올리기"}</button>}
+        {letter ? <p className="text-soft">말로 쓰면 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 친구에게는 글만 가요.</p> : null}
+        {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>
     );
   }
@@ -250,7 +252,7 @@ export default function Composer({ audience, action, onSend, purpose = "talk", p
         <>
           {notice}
           <p className="font-semibold text-soft">{audience}</p>
-          <button className="btn main" disabled={mode !== "idle" || disabled} onClick={send}>{mode === "sending" ? "올리고 있어요…" : action}</button>
+          <button className="btn main" disabled={mode !== "idle" || disabled} onClick={send}>{mode === "sending" ? busyLabel : action}</button>
         </>
       ) : null}
     </div>
