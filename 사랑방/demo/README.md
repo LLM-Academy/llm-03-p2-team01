@@ -137,4 +137,4 @@ Vercel 프로젝트 설정에 환경변수 `OPEN_DEMO=1`을 넣고 `사랑방/de
 
 ## 발표자료
 
-`public/presentation/index.html`이며 `/presentation`으로 연다. 기능마다 한 장이고 화면은 데모를 찍은 사진이라, 화면을 바꾸면 사진도 다시 찍는다. 방향키로 넘기고, 1·2·3으로 단계를 고르고, F로 전체 화면을 켠다.
+원본은 `../presentation/index.html`이고 더블클릭해 연다. `npm run dev`나 `npm run build`가 `public/presentation/`에 복사해 `/presentation` 주소로도 열린다. 배포는 demo 폴더만 올라가므로 배포 전에 `npm run build`를 실행한다. 기능마다 한 장이고 화면은 데모를 찍은 사진이라, 화면을 바꾸면 사진도 다시 찍는다. 방향키로 넘기고, 1·2·3으로 단계를 고르고, F로 전체 화면을 켠다.
