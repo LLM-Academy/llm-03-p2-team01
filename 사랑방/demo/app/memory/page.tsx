@@ -5,14 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
 import { Befriend } from "@/components/greet";
 import MemoryPicture from "@/components/memory-picture";
-import { OpenNote, useMe } from "@/components/shell";
+import { OpenNote, useBack, useDraft, useMe } from "@/components/shell";
 import { api, Listen, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type PostView } from "@/components/ui";
 import { ROOMS } from "@/lib/options";
 import { shrink } from "@/lib/shrink";
 
 type Story = { id: number; story: string };
 type Prompt = { id: number; topic: string; text: string };
-type Room = "hobby" | "old";
+type Room = "free" | "hobby" | "old";
 type Data = { prompts: Prompt[]; posts: PostView[]; today: number; stories: Story[] };
 const KINDS = Object.entries(ROOMS) as [Room, string][];
 
@@ -22,6 +22,7 @@ function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => 
   const [pic, setPic] = useState<{ blob: Blob; url: string }>();
   const { busy, error, act } = useAction();
   const sent = useRef<number | null>(null);
+  useDraft(!!pic);
   const url = pic?.url;
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   const choose = (f: File) => act(async () => { const blob = await shrink(f); sent.current = null; setPic({ blob, url: URL.createObjectURL(blob) }); });
@@ -36,16 +37,16 @@ function Upload({ first, onDone, onClose }: { first: Room; onDone: (r: Room) => 
   return (
     <section aria-label="올리기" className="flex flex-col gap-4">
       <div className="card">
-        <div role="group" aria-label="무엇을 올리세요?" className="flex flex-wrap gap-2">{KINDS.map(([k, label]) => <button key={k} type="button" className="chip grow justify-center" aria-pressed={room === k} onClick={() => setRoom(k)}>{label}</button>)}</div>
+        <div role="group" aria-label="어떤 이야기인가요?" className="flex flex-wrap gap-2">{KINDS.map(([k, label]) => <button key={k} type="button" className="chip grow justify-center" aria-pressed={room === k} onClick={() => setRoom(k)}>{label}</button>)}</div>
         <OpenNote />
-        {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" /> : <p>{room === "old" ? "종이 사진은 휴대전화로 찍어서 올리시면 돼요." : "좋아하시는 것을 찍어서 보여 주세요. 사진이 없어도 괜찮아요."}</p>}
+        {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" /> : <p>{room === "old" ? "종이 사진은 휴대전화로 찍어서 올리시면 돼요." : "사진은 없어도 괜찮아요. 보여 주고 싶은 것이 있으면 골라 주세요."}</p>}
         <Problem text={error} />
         <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
           <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
         </label>
         {pic ? <><button className="btn plain" onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button><p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p></> : null}
       </div>
-      <p>{room === "old" ? "언제, 어디서 있었던 일인지 들려주세요." : "무엇을 좋아하시는지 들려주세요."}</p>
+      <p>{room === "old" ? "언제, 어디서 있었던 일인지 들려주세요." : room === "hobby" ? "무엇을 좋아하시는지 들려주세요." : "오늘 드신 것, 손주 자랑, 무엇이든 좋아요."}</p>
       <Composer dictate disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room, photoId: await upload() }); await onDone(room); }} />
       <button className="btn plain" onClick={onClose}>그만두기</button>
     </section>
@@ -76,19 +77,21 @@ function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown>
   );
 }
 
-export default function PhotoRoom() {
+// 자유소통방: 고민이 아니어도 아무 이야기나 나누는 곳. 취미와 옛날 사진도 여기에 올린다.
+export default function FreeRoom() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>("memory", 5000);
   const [show, setShow] = useState<Room | "all">("all");
   const [adding, setAdding] = useState(false);
+  useBack(adding, () => { setAdding(false); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
   // 올리는 동안에는 올리기만 보여준다.
-  if (adding) return <div className="page"><h1>내 사진·이야기 올리기</h1><Upload first={show === "old" ? "old" : "hobby"} onClose={() => setAdding(false)} onDone={async (r) => { await reload(); setShow(r); setAdding(false); scrollTo(0, 0); }} /></div>;
+  if (adding) return <div className="page"><h1>내 이야기 올리기</h1><Upload first={show === "all" ? "free" : show} onClose={() => setAdding(false)} onDone={async (r) => { await reload(); setShow(r); setAdding(false); scrollTo(0, 0); }} /></div>;
   const posts = data.posts.filter((p) => show === "all" || p.room === show);
   return (
     <div className="page">
-      <h1>사진 이야기방</h1>
-      {me.admin ? null : <button className="btn main" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 사진·이야기 올리기</button>}
+      <div className="flex flex-col gap-2"><h1>자유소통방</h1><p>고민이 아니어도 괜찮아요. 아무 이야기나 나눠요.</p></div>
+      {me.admin ? null : <button className="btn main" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>}
       <div role="group" aria-label="골라 보기" className="flex flex-wrap gap-2">
         {([["all", "모두"], ...KINDS] as [Room | "all", string][]).map(([k, label]) => <button key={k} className="chip grow justify-center" aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>)}
       </div>
@@ -97,7 +100,7 @@ export default function PhotoRoom() {
           <article key={p.id} className="item">
             <Name who={p.author} at={p.at} />
             <PostPhoto post={p} />
-            <p className="font-bold text-bark">{p.room ? ROOMS[p.room] : ""}{p.prompt ? ` · ${p.prompt}` : ""}</p>
+            {p.room === "free" ? null : <p className="font-bold text-bark">{p.room ? ROOMS[p.room] : ""}{p.prompt ? ` · ${p.prompt}` : ""}</p>}
             <Said text={p.text} voice={p.voice} />
             <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 이야기 보기" : "답하기"} · 답장 {p.replies}개</Link>
             <Befriend who={p.author} tie={p.tie} onDone={reload} />

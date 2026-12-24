@@ -6,7 +6,7 @@ import { REPORT_REASONS } from "@/lib/options";
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; chat?: number };
-export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "hobby" | "old" | null; photo: number | null; art: string | null };
+export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; buddy: { text: string; ready: boolean; at: number } | null; waiting: boolean; help: "109" | "119" | null };
 
 export async function api<T = { ok: boolean }>(method: string, path: string, body?: object): Promise<T> {
   let res: Response;

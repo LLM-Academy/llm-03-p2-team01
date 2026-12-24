@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { ApiError, getUser, handle, join, session, talkInput, tidyInput } from "@/lib/api";
 import { chat } from "@/lib/buddy";
+import { hurry, runComments } from "@/lib/comment";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { tidy } from "@/lib/tidy";
-import { weather } from "@/lib/weather";
 import { COOKIE, currentUser, DEMO, guard, OPEN } from "@/lib/http";
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -24,7 +24,14 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
     const key = `${req.method} ${at}`;
-    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, me: null, unread: { news: 0, requests: 0 }, users: [] });
+    if (key === "GET session") after(() => runComments(db));
+    if (key === "POST demo/comments") {
+      const me = DEMO ? await currentUser() : undefined;
+      if (!me) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
+      hurry(db, me.id);
+      return Response.json({ done: await runComments(db) });
+    }
+    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, me: null, unread: { news: 0, chats: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
@@ -37,9 +44,8 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       await enter(id);
       return Response.json({ id });
     }
-    if (key === "GET weather") return Response.json({ weather: await weather() });
     if (key === "POST ai/buddy") return Response.json(await chat(talkInput(db, await currentUser(), body)));
-    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body)) });
+    if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.chat === true) });
     const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);
   });

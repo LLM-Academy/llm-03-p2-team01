@@ -5,7 +5,9 @@ import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
-import { AGES, GREETING_DEFAULT, GREETINGS, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { helpFor } from "./buddy.ts";
+import { COMMENT_AFTER } from "./comment.ts";
+import { AGES, GUS, INTERESTS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -20,10 +22,10 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; talk_at: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
-type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
+type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null; ai_due: number | null; ai_text: string | null; ai_ready: number; ai_at: number | null; ai_read_at: number | null };
 type Conn = { id: number; a: number; b: number; requester: number; status: string; greeting: string; known: string; updated_at: number };
 type Media = { id: number; user_id: number; file: string; mime: string; ms: number; purpose: string; used: number };
 type Entry = Content & { festival_id: number; title: string; status: string; note: string | null };
@@ -81,7 +83,10 @@ export function dropMedia(db: DB, id: number | null) {
 }
 function erase(db: DB, table: "posts" | "replies" | "messages" | "entries", row: Content) {
   dropMedia(db, row.media_id);
-  if (table === "posts") dropMedia(db, (row as Post).photo_id);
+  if (table === "posts") {
+    dropMedia(db, (row as Post).photo_id);
+    run(db, "UPDATE posts SET ai_text=NULL, ai_due=NULL WHERE id=?", row.id);
+  }
   run(db, `UPDATE ${table} SET text=NULL, deleted_at=? WHERE id=?`, Date.now(), row.id);
 }
 
@@ -100,6 +105,9 @@ const viewPost = (db: DB, me: User, p: Post) => ({
   id: p.id, author: card(db, p.user_id), tie: tie(db, me, p.user_id), text: p.text, voice: voice(db, p.media_id), at: p.created_at,
   prompt: one<{ topic: string }>(db, "SELECT topic FROM prompts WHERE id=?", p.prompt_id)?.topic,
   room: roomOf(db, p), photo: p.photo_id, art: p.art,
+  buddy: p.ai_text ? { text: p.ai_text, ready: !!p.ai_ready, at: p.ai_at! } : null,
+  // 글쓴이에게만: 댓글을 기다리는 중인지, 급한 말씀이라 도움 전화를 보여줄지
+  waiting: p.user_id === me.id && !!p.ai_due, help: p.user_id === me.id && p.text && !roomOf(db, p) ? helpFor(p.text) : null,
   replies: all<Content>(db, "SELECT * FROM replies WHERE post_id=? AND deleted_at IS NULL AND hidden=0", p.id).length,
 });
 
@@ -174,7 +182,7 @@ export function setPhoto(db: DB, me: User, file: string) {
   return { id };
 }
 
-// 사진 이야기방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
+// 자유소통방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
 export function addSnap(db: DB, me: User, file: string) {
   member(me);
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM media WHERE user_id=? AND purpose='snap'", me.id).filter((m) => kstDay(m.created_at) === kstDay(Date.now()));
@@ -194,7 +202,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, talk: !!u.talk_at,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyChat: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at,
 });
 
 export function join(db: DB, b: Body) {
@@ -273,11 +281,12 @@ export function readableMedia(db: DB, me: User, id: number): Media {
   return fail(403, "들을 수 없는 목소리예요.");
 }
 
-// 말로 쓴 고민을 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
+// 말로 쓴 고민이나 친구에게 보낼 말을 AI에 보내기 전에 동의, 길이, 하루 횟수를 확인한다.
+// 친구와의 대화는 둘만 보는 이야기라 고민방과 따로 동의받는다. 친구가 보낸 말은 보내지 않는다.
 export function tidyInput(db: DB, me: User | undefined, b: Body): string {
   if (!me) return fail(401, "먼저 회원을 골라 주세요.");
   member(me);
-  if (!me.tidy_at) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
+  if (!(b.chat === true ? me.tidy_chat_at : me.tidy_at)) fail(403, "AI가 말씀을 정리하는 데 먼저 동의해 주세요.");
   const said = str(b.text, 1000) || fail(422, "정리할 말씀이 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='tidy'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 30) fail(429, "오늘은 AI 정리를 많이 쓰셨어요. 내일 다시 쓸 수 있어요.");
@@ -340,7 +349,14 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 AI 대화까지 모두 꺼진다.
     run(db, "UPDATE users SET speech_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     if (b.on !== true || b.tidy === true) run(db, "UPDATE users SET tidy_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
-    if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL WHERE id=?", me.id);
+    if (b.on !== true || b.tidyChat === true) run(db, "UPDATE users SET tidy_chat_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
+    if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL, comment_at=NULL WHERE id=?", me.id);
+    return { ok: true };
+  },
+  // 고민방 글을 방이가 읽는 데 동의. 동의하지 않아도 미리 써 둔 인사는 달린다.
+  "POST me/comment": ({ db, me, b }) => {
+    member(me);
+    run(db, "UPDATE users SET comment_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     return { ok: true };
   },
   "POST me/talk": ({ db, me, b }) => {
@@ -355,7 +371,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     posts: all<Post>(db, "SELECT * FROM posts WHERE prompt_id IS NULL AND room IS NULL ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
   }),
   "GET today": ({ db, me }) => talk(db, me, "worry"),
-  // 사진 이야기방: 회원이 올린 취미와 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
+  // 자유소통방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
     prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
@@ -367,7 +383,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const dup = one<Post>(db, "SELECT * FROM posts WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
     const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=?", Number(b.promptId) || 0) ?? fail(422, "고민 주제를 골라 주세요.")).id;
-    const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "취미와 옛날 사진 중에 골라 주세요.");
+    const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "어떤 이야기인지 다시 골라 주세요.");
     if (room && prompt_id) fail(422, "올릴 곳을 다시 골라 주세요.");
     let photo_id: number | null = null;
     if (b.photoId !== undefined && b.photoId !== null) {
@@ -376,7 +392,9 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       if (!room || m.purpose !== "snap" || m.used) return fail(422, "이 사진은 쓸 수 없어요. 다시 골라 주세요.");
       photo_id = m.id;
     }
-    const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
+    // 고민방의 글에는 30분 뒤 방이가 댓글을 단다. 그때 그 부산과 자유소통방은 빼고, 오늘의 고민에 답한 글은 넣는다.
+    const worry = !room && (!prompt_id || !!one(db, "SELECT 1 FROM prompts WHERE id=? AND kind='worry'", prompt_id));
+    const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, ai_due: worry ? Date.now() + COMMENT_AFTER : null, created_at: Date.now() });
     if (photo_id) run(db, "UPDATE media SET used=1 WHERE id=?", photo_id);
     log(db, me.id, "post", id);
     return { id };
@@ -384,6 +402,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "GET posts/:id": ({ db, me, id }) => {
     const p = getPost(db, me, id);
     run(db, "UPDATE replies SET read_at=? WHERE post_id=? AND to_id=? AND read_at IS NULL", Date.now(), id, me.id);
+    if (p.ai_text) run(db, "UPDATE posts SET ai_read_at=? WHERE id=? AND user_id=? AND ai_read_at IS NULL", Date.now(), id, me.id);
     const replies = all<Content & { to_id: number }>(db, "SELECT * FROM replies WHERE post_id=? ORDER BY created_at", id)
       .filter((r) => visible(db, me, r)).map((r) => ({ id: r.id, author: card(db, r.user_id), to: card(db, r.to_id), text: r.text, voice: voice(db, r.media_id), at: r.created_at }));
     return { ...viewPost(db, me, p), question: one<{ text: string }>(db, "SELECT text FROM prompts WHERE id=?", p.prompt_id)?.text, list: replies };
@@ -445,17 +464,12 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     run(db, "UPDATE picks SET state=? WHERE user_id=? AND target=? AND day=?", state, me.id, id, kstDay(Date.now()));
     return { ok: true };
   },
-  "POST ai/greetings": ({ db, me, b }) => {
-    const u = peer(db, me, Number(b.userId) || 0);
-    // 관심사 공개에 동의한 이웃일 때만 공통 관심사로 문장을 고른다.
-    const common = u.recommend ? tags(me).find((t) => tags(u).includes(t)) : undefined;
-    return { source: "example", texts: (common && GREETINGS[common]) || GREETING_DEFAULT };
-  },
   "POST connections": ({ db, me, b }) => {
     member(me);
     const u = peer(db, me, Number(b.userId) || 0);
     if (u.id === me.id || u.role !== "member") fail(422, "인사할 이웃을 다시 골라 주세요.");
     const greeting = str(b.greeting, 200) || fail(422, "인사말을 적어 주세요.");
+    // 화면에서는 묻지 않는다. 답이 없으면 unknown이고, 지표에서 새 이웃으로 세지 않는다.
     const known = ["new", "known"].includes(b.known as string) ? (b.known as string) : "unknown";
     const old = conn(db, me.id, u.id);
     if (old?.status === "accepted") fail(409, "이미 친구예요.");
@@ -488,18 +502,22 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return { ok: true };
   },
 
-  "GET inbox": ({ db, me }) => {
+  "GET inbox": ({ db, me }) => ({
+      comments: all<Post>(db, "SELECT * FROM posts WHERE user_id=? AND ai_text IS NOT NULL AND deleted_at IS NULL AND hidden=0 ORDER BY ai_at DESC LIMIT 10", me.id)
+        .map((p) => ({ postId: p.id, text: p.ai_text!, at: p.ai_at!, unread: !p.ai_read_at })),
+      steps: me.role === "member" ? mySteps(db, me.id) : null,
+      replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
+        .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
+        .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
+  }),
+  "GET chats": ({ db, me }) => {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
-      steps: me.role === "member" ? mySteps(db, me.id) : null,
       chats: mine.filter((c) => c.status === "accepted").map((c) => {
         const last = one<Content>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
         const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL", c.id, me.id)!.n;
         return { id: c.id, user: card(db, other(c, me.id)), last: last ? (last.text ?? "목소리를 남겼어요") : "", unread: n };
       }),
-      replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
-        .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
-        .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
     };
   },
   "GET chats/:id": ({ db, me, id }) => {
@@ -690,12 +708,13 @@ function unread(db: DB, me: User) {
   const replies = all<Content>(db, "SELECT r.* FROM replies r JOIN posts p ON p.id=r.post_id WHERE r.to_id=? AND r.read_at IS NULL AND p.deleted_at IS NULL AND p.hidden=0", me.id).filter((r) => visible(db, me, r)).length;
   const messages = all<Content>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m)).length;
   const requests = all<Conn>(db, "SELECT * FROM connections WHERE status='pending' AND (a=? OR b=?) AND requester<>?", me.id, me.id, me.id).length;
-  return { news: replies + messages, requests };
+  const comments = one<{ n: number }>(db, "SELECT COUNT(*) n FROM posts WHERE user_id=? AND ai_text IS NOT NULL AND ai_read_at IS NULL AND deleted_at IS NULL AND hidden=0", me.id)!.n;
+  return { news: replies + comments, chats: messages, requests };
 }
 
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
-  unread: me ? unread(db, me) : { news: 0, requests: 0 },
+  unread: me ? unread(db, me) : { news: 0, chats: 0, requests: 0 },
   users: all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").filter((u) => DEMO_USERS.includes(u.id) || u.id === me?.id).map((u) => ({ id: u.id, nick: u.nick })),
 });
 

@@ -32,7 +32,6 @@ export default function Today() {
         <HomeTabs festival={data.festival} admin={me.admin} />
         <ScamTicker />
         <WelfareRow item={data.welfare} />
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-[.95rem] text-soft underline">날씨 자료 Open-Meteo</a>
       </div>
     </>
   );

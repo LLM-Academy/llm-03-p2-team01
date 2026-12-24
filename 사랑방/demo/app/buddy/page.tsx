@@ -1,15 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Buddy from "@/components/buddy";
+import { HelpCard } from "@/components/buddy-note";
 import { OpenNote, useMe } from "@/components/shell";
 import { useDictation } from "@/components/speech";
 import { api, message, Problem, readAloud, stopSound } from "@/components/ui";
 import { BUDDY, type Help, type Line } from "@/lib/options";
-
-const HELP = {
-  "109": { title: "혼자 견디지 않으셔도 돼요", text: "24시간 언제든 이야기를 들어 드리는 상담전화예요.", call: "109에 전화하기" },
-  "119": { title: "몸이 갑자기 안 좋으세요?", text: `${BUDDY.name}는 119를 대신 부를 수 없어요. 급하시면 바로 전화하세요.`, call: "119에 전화하기" },
-};
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
 const PAUSE = 4000;
@@ -80,10 +76,7 @@ export default function BuddyTalk() {
         {waiting ? <li role="status" className="flex items-center gap-3 self-start rounded-3xl bg-white p-4 font-bold"><span className="pulse size-4 rounded-full bg-bark" />{BUDDY.name}가 생각하고 있어요</li> : null}
       </ol>
       {help ? (
-        <section role="alert" className="flex flex-col gap-3 rounded-3xl bg-coral p-5 text-white">
-          <h2>{HELP[help].title}</h2><p>{HELP[help].text}</p>
-          <a className="btn bg-white text-coral" href={`tel:${help}`}>{HELP[help].call}</a>
-        </section>
+        <HelpCard help={help} />
       ) : null}
       <Problem text={error} />
       {speech.on ? (

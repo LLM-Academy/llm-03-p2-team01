@@ -1,25 +1,59 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
-import { WeatherBadge } from "./daily";
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, Confirm, enterAs, Loading, message, Problem, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; talk: boolean };
-type Session = { me: Me | null; unread: { news: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
-const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void }>(null!);
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyChat: boolean; comment: boolean; talk: boolean };
+type Session = { me: Me | null; unread: { news: number; chats: number; requests: number }; users: { id: number; nick: string }[]; open: boolean };
+const Ctx = createContext<{ me: Me; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
+
+// 한 화면 안에서 단계가 열려 있을 때, 맨 위의 '뒤로'가 화면을 나가지 않고 그 단계만 닫게 한다.
+export function useBack(on: boolean, close: () => void) {
+  const { setStep } = useMe();
+  const latest = useRef(close);
+  useEffect(() => { latest.current = close; });
+  useEffect(() => {
+    if (!on) return;
+    setStep({ close: () => latest.current() });
+    return () => setStep(null);
+  }, [on, setStep]);
+}
+
+// 쓰던 글, 녹음, 고른 사진이 있다고 알린다. 있는 동안 '뒤로'를 누르면 지우기 전에 한 번 묻는다.
+export function useDraft(on: boolean) {
+  const { setDrafts } = useMe();
+  useEffect(() => {
+    if (!on) return;
+    setDrafts((n) => n + 1);
+    return () => setDrafts((n) => n - 1);
+  }, [on, setDrafts]);
+}
 
 const NAV = [
   { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
   { href: "/friends", label: "친구", d: "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M19 13a3.5 3.5 0 1 0-1-6.8M20 16c3 .5 5 3 5 8" },
-  { href: "/inbox", label: "내 소식", d: "M4 7h20v15H4zM4 8l10 8 10-8" },
+  { href: "/chats", label: "채팅방", d: "M3 5h15v11H9l-4 4v-4H3zM21 10h4v11h-2v4l-4-4h-7v-2" },
 ];
 const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
+// 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글과 대화는 바로 앞에 보던 화면으로 간다.
+const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/lounge": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
+const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/chats/") ? (before ?? "/chats") : undefined);
+
 // 누구나 들어오는 시연용 배포에서만 보인다.
 export const OpenNote = () => (useMe().open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 볼 수 있는 시연용이에요. 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요.</p> : null);
+
+// 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.
+const Bell = ({ count }: { count: number }) => (
+  <Link href="/inbox" className="flex min-h-14 shrink-0 items-center gap-1 pl-3 font-bold">
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M14 4a7 7 0 0 0-7 7v5l-2.5 4h19L21 16v-5a7 7 0 0 0-7-7zM11 23.5a3 3 0 0 0 6 0" /></svg>
+    내 소식
+    {count ? <span className="min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">개의 새 소식</span></span> : null}
+  </Link>
+);
 
 export function SubTabs() {
   const { me } = useMe();
@@ -36,6 +70,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { data, error, reload } = useApi<Session>("session", 5000);
   const [problem, setProblem] = useState("");
+  const [step, setStep] = useState<{ close: () => void } | null>(null);
+  const router = useRouter();
+  const [drafts, setDrafts] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  if (leaving && !drafts) setLeaving(false);
+  // 지나온 화면. 앞 화면으로 돌아가면 하나 줄인다.
+  const [trail, setTrail] = useState([path]);
+  if (trail.at(-1) !== path) setTrail(trail.at(-2) === path ? trail.slice(0, -1) : [...trail, path]);
   useEffect(() => { reload(); }, [path, reload]);
   // 누를 때 짧은 진동. 지원하지 않는 기기에서는 아무 일도 없다.
   useEffect(() => {
@@ -48,17 +90,31 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
+  const up = me ? upFrom(path, trail.at(-2)) : undefined;
+  const arrow = <><svg width="14" height="24" viewBox="0 0 16 28" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 4 3 14l10 10" /></svg>뒤로</>;
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
-      {/* 서비스 이름 줄은 홈과 안쪽 화면에만 둔다. 다른 탭은 화면 제목이 바로 나온다. */}
-      {joining || (me && ["/lounge", "/friends", "/inbox", "/settings", "/demo", "/admin"].includes(path)) ? null : (
-        <header className="flex items-center justify-between bg-cream pr-2 pl-5 text-umber">
+      {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다. */}
+      {up ? (
+        <header className="sticky top-0 z-10 flex bg-cream px-5 py-2">
+          {leaving ? (
+            <div role="alert" className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
+              <p className="font-bold">쓰시던 내용이 지워져요. 그만 쓰실까요?</p>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(6.8rem,100%),1fr))] gap-3">
+                <button className="btn main px-2!" onClick={() => setLeaving(false)}>이어서 쓸게요</button>
+                <button className="btn line px-2!" onClick={() => { setLeaving(false); if (step) step.close(); else router.push(up); }}>그만 쓸게요</button>
+              </div>
+            </div>
+          ) : step || drafts ? <button className="btn line" onClick={() => { if (drafts) setLeaving(true); else step?.close(); }}>{arrow}</button> : <Link className="btn line" href={up}>{arrow}</Link>}
+        </header>
+      ) : joining || (me && ["/friends", "/chats", "/settings", "/demo", "/admin"].includes(path)) ? null : (
+        <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">사랑방</Link>
-          {me && path === "/" ? <WeatherBadge /> : null}
+          {me && path === "/" ? <Bell count={data.unread.news} /> : null}
         </header>
       )}
       <main className="flex grow flex-col">
-        {joining || me ? <Ctx value={{ me: me!, users, open: data.open, refresh: reload }}>{children}</Ctx> : (
+        {joining || me ? <Ctx value={{ me: me!, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx> : (
           <div className="page">
             <h1>어떤 회원으로 볼까요?</h1>
             {users.length ? <p>시연용 가상 데이터예요.{data.open ? " 누구나 볼 수 있으니 실제 이름, 전화번호, 얼굴 사진은 넣지 마세요. 올린 내용은 얼마 뒤 사라져요." : ""}</p> : null}
@@ -72,13 +128,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {me && !joining ? (
         <nav aria-label="주요 메뉴" className="sticky bottom-0 z-10 grid grid-cols-4 overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]">
           {[...NAV, last].map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
-            const count = n.href === "/inbox" ? data.unread.news : n.href === "/friends" ? data.unread.requests : 0;
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox"].includes(path) || path.startsWith("/posts/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const count = n.href === "/friends" ? data.unread.requests : n.href === "/chats" ? data.unread.chats : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 소식"}</span></span> : null}
+                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "개의 새 이야기"}</span></span> : null}
               </Link>
             );
           })}

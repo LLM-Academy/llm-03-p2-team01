@@ -8,9 +8,9 @@ import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor } from "../lib/buddy.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
-import { readWeather } from "../lib/weather.ts";
 import { DAY, insert, openDb, run, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
+import { COMMENT_AFTER, READY, runComments } from "../lib/comment.ts";
 import { usable } from "../lib/tidy.ts";
 
 let db: DB;
@@ -91,7 +91,11 @@ test("수락 전에는 개인 대화를 보낼 수 없고 수락 후에 가능�
   status(409, () => call(2, "POST connections", { userId: 1, greeting: "저도요" }));
   accept();
   call(1, `POST chats/${id}/messages`, { text: "안녕하세요" });
+  // 채팅방 목록과 숫자는 받은 사람에게만 뜨고, 열어 보면 사라진다
+  const room = () => call(2, "GET chats").chats.find((c: { id: number }) => c.id === id);
+  assert.deepEqual([room().last, room().unread, session(db, getUser(db, 2)).unread.chats, call(4, "GET chats").chats.some((c: { id: number }) => c.id === id)], ["안녕하세요", 1, 1, false]);
   assert.equal(call(2, `GET chats/${id}`).messages.length, 2);
+  assert.equal(room().unread, 0);
   status(404, () => call(4, `GET chats/${id}`));
 });
 
@@ -232,8 +236,8 @@ test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
   status(422, () => call(1, "POST care", { name: "큰딸", phone: "123", agree: true, told: true }));
 });
 
-test("고를 수 있는 계정은 박금자와 운영자뿐이고, 박금자는 받은 답장과 친구 요청으로 시작한다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "사랑방 운영자"]);
+test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금자는 받은 답장과 친구 요청으로 시작한다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "정호", "사랑방 운영자"]);
   assert.equal(unreadReplies(), 1);
   const [r] = call(1, "GET friends").requests;
   call(1, `PATCH connections/${r.id}`, { action: "accept" });
@@ -268,7 +272,7 @@ test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
 });
 
 test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, requests: 1 });
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, chats: 0, requests: 1 });
   assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
   assert.equal("requests" in call(1, "GET inbox"), false);
 });
@@ -325,12 +329,6 @@ test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소�
   const ids = (d: string) => welfareNow(Date.parse(d)).map((w) => w.id);
   assert.ok(ids("2027-04-30T12:00:00+09:00").includes("flu"));
   assert.ok(!ids("2027-05-01T00:00:00+09:00").includes("flu"));
-});
-
-test("날씨 번호를 맑음, 흐림, 비, 눈으로 바꾼다", () => {
-  const sky = (code: number) => readWeather({ current: { temperature_2m: 7.4, weather_code: code } });
-  assert.deepEqual([1, 3, 45, 61, 73, 80, 86].map((c) => sky(c).sky), ["맑음", "흐림", "흐림", "비", "눈", "비", "눈"]);
-  assert.equal(sky(1).now, 7);
 });
 
 test("나이대와 사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
@@ -413,10 +411,15 @@ test("AI 정리는 따로 동의한 회원만, 하루 서른 번까지 쓴다", 
   status(403, () => ask()); // 말로 쓰기만 동의한 상태
   call(1, "POST me/speech", { on: true, tidy: true });
   status(422, () => ask(" "));
-  for (let k = 0; k < 30; k++) assert.equal(ask(), "어 그 잠이 안 와요");
+  // 친구에게 보낼 말은 고민방 동의로 쓰지 못하고 따로 동의받는다
+  const chat = () => tidyInput(db, getUser(db, 1), { text: "내일 보입시더", chat: true });
+  status(403, chat);
+  call(1, "POST me/speech", { on: true, tidyChat: true });
+  assert.equal(chat(), "내일 보입시더");
+  for (let k = 0; k < 29; k++) assert.equal(ask(), "어 그 잠이 안 와요");
   status(429, () => ask());
   call(1, "POST me/speech", { on: false });
-  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy], [false, false]);
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy, session(db, getUser(db, 1)).me!.tidyChat], [false, false, false]);
 });
 
 test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {
@@ -443,7 +446,7 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });
 
-test("사진 이야기방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
+test("자유소통방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
   const u = (id: number) => getUser(db, id)!;
   const snap = addSnap(db, u(1), "none").id;
   status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전
@@ -457,6 +460,7 @@ test("사진 이야기방의 글은 고민방과 섞이지 않고, 사진은 글
   const seen = (uid: number, route: string) => call(uid, route).posts.find((p: { id: number }) => p.id === id);
   assert.deepEqual([seen(2, "GET memory").room, seen(2, "GET memory").photo, seen(2, "GET posts"), seen(2, "GET today")], ["old", snap, undefined, undefined]);
   assert.equal(readableMedia(db, u(2), snap).id, snap);
+  assert.equal(call(1, "GET posts/" + call(1, "POST posts", { room: "free", text: "점심 드셨어요?" }).id).room, "free"); // 사진 없이 한마디만
   // 차단하면 사진도 막힌다
   call(3, "POST blocks", { userId: 1 });
   status(403, () => readableMedia(db, u(3), snap));
@@ -488,7 +492,7 @@ test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진�
   before.close();
   for (let k = 0; k < 2; k++) { // 두 번 열어도 한 번만 더한다
     const after = openDb(file);
-    assert.equal(count(after), n0 + 2);
+    assert.equal(count(after), n0 + 3);
     after.close();
   }
   fs.rmSync(path.dirname(file), { recursive: true });
@@ -518,4 +522,33 @@ test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () 
   for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
   for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
   for (const t of ["배고파 죽겠어요", "마음이 아파요", "무릎이 아파요", "숨은 이야기 해 줄까"]) assert.equal(helpFor(t), null, t);
+});
+
+test("고민방 글에는 30분 뒤 방이가 꼭 한 번 댓글을 달고, 동의한 글만 AI가 읽는다", async () => {
+  const seen: string[] = [];
+  const ask = async (said: string) => { seen.push(said); return "들려주셔서 고마워요."; };
+  const at = (id: number, uid = 1) => call(uid, `GET posts/${id}`);
+  const news = () => session(db, getUser(db, 1)).unread.news;
+  const before = news();
+  const quiet = call(1, "POST posts", { text: "손주가 인사를 안 해요" }).id;
+  const free = call(1, "POST posts", { room: "free", text: "점심 드셨어요?" }).id;
+  assert.equal(await runComments(db, Date.now() + COMMENT_AFTER - 5000, ask), 0); // 30분 전
+  assert.deepEqual([at(quiet).buddy, at(quiet).waiting, at(quiet, 2).waiting], [null, true, false]);
+  const later = Date.now() + COMMENT_AFTER + 5000;
+  await Promise.all([runComments(db, later, ask), runComments(db, later, ask)]); // 겹쳐 불러도 한 번
+  assert.equal(news(), before + 1);
+  assert.ok(at(quiet, 2).buddy.ready && READY.includes(at(quiet, 2).buddy.text)); // 이웃에게도 보인다
+  assert.deepEqual([seen.length, at(free).buddy, at(quiet).replies], [0, null, 0]); // 동의 전에는 보내지 않고, 답장 수에 넣지 않는다
+  assert.equal(news(), before);
+  call(1, "POST me/comment", { on: true });
+  const read = call(1, "POST posts", { text: "살기 싫어요" }).id;
+  const broken = call(1, "POST posts", { text: "잠이 안 와요" }).id;
+  const gone = call(1, "POST posts", { text: "지울 글" }).id;
+  assert.deepEqual([at(read).help, at(read, 2).help], ["109", null]); // 도움 전화는 기다리지 않고 본인에게만
+  call(1, `DELETE posts/${gone}`);
+  await runComments(db, later, async (said) => (said === "잠이 안 와요" ? null : ask(said)));
+  assert.deepEqual([at(read).buddy.text, at(read).buddy.ready, at(broken).buddy.ready], ["들려주셔서 고마워요.", false, true]); // AI가 안 되면 인사
+  assert.deepEqual(seen, ["살기 싫어요"]);
+  call(1, "POST me/speech", { on: false });
+  assert.equal(session(db, getUser(db, 1)).me!.comment, false);
 });

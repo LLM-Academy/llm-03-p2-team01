@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { OpenNote, useMe } from "@/components/shell";
+import { OpenNote, useDraft, useMe } from "@/components/shell";
 import { api, Confirm, Loading, Problem, useAction, useApi } from "@/components/ui";
 
 type Care = { on: boolean; name: string; phone: string; steps: number | null; alert: { status: string; steps: number; message: string | null } | null };
@@ -9,6 +9,7 @@ const FLOW = [["저녁 8시", "하루 걸음이 10보 이하이면 먼저 괜찮
 function Form({ onSaved }: { onSaved: () => Promise<unknown> }) {
   const [f, setF] = useState({ name: "", phone: "", agree: false, told: false });
   const { busy, error, act } = useAction();
+  useDraft(!!f.name.trim() || !!f.phone.trim());
   const check = (k: "agree" | "told", label: string) => <label className="flex items-start gap-3"><input id={k} type="checkbox" className="mt-1 size-7 shrink-0 accent-bark" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} /><span>{label}</span></label>;
   return (
     <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "care", f); await onSaved(); }); }}>

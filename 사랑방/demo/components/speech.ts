@@ -32,6 +32,9 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
   const [live, setLive] = useState("");
   const rec = useRef<Recognition | undefined>(undefined);
   const wanted = useRef(false);
+  // 말하는 동안 화면이 바뀌어도, 끝났을 때의 최신 상태로 처리한다.
+  const deliver = useRef(onText);
+  useEffect(() => { deliver.current = onText; });
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => {
     clearTimeout(hush.current);
@@ -84,7 +87,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       rec.current = undefined;
       setOn(false);
       setLive("");
-      if (done) onText(done);
+      if (done) deliver.current(done);
       onProblem(problem || (done ? "" : "말씀을 듣지 못했어요. 다시 눌러 말씀해 주세요."));
     };
     wanted.current = true;

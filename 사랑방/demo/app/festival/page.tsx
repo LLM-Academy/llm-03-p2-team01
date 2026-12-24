@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Composer from "@/components/composer";
-import { useMe } from "@/components/shell";
+import { useDraft, useMe } from "@/components/shell";
 import { api, Confirm, Loading, Name, Problem, Safety, Said, useAction, useApi, type Person, type Voice } from "@/components/ui";
 
 type Entry = { id: number; title: string; author: Person; text: string | null; voice: Voice; claps: number; clapped: boolean; at: number };
@@ -13,6 +13,7 @@ export default function Festival() {
   const [title, setTitle] = useState("");
   const [agree, setAgree] = useState(false);
   const { busy, error: problem, act } = useAction();
+  useDraft(!!title.trim());
   if (!data) return <Loading error={error} reload={reload} />;
   const until = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" }).format(data.closes_at);
   return (
