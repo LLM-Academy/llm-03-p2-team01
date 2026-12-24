@@ -7,7 +7,7 @@ import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } fr
 import { metrics } from "./metrics.ts";
 import { helpFor } from "./buddy.ts";
 import { COMMENT_AFTER } from "./comment.ts";
-import { AGES, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { AGES, GUEST_LIMIT, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isTag, type Kind } from "./sort.ts";
 
@@ -332,10 +332,8 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
 }
 
 // AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
-export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
-  if (!me) return fail(401, "먼저 회원을 골라 주세요.");
-  member(me);
-  if (!me.talk_at) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+// 방이에게 보낼 말. 가장 최근 20줄만 보낸다.
+function talkLines(b: Body): Line[] {
   const all_ = Array.isArray(b.lines) ? (b.lines as unknown[]) : [];
   const lines = all_.slice(-20).map((x): Line => {
     const l = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
@@ -343,6 +341,15 @@ export function talkInput(db: DB, me: User | undefined, b: Body): Line[] {
   });
   while (lines.length && !lines[0].me) lines.shift();
   if (!lines.at(-1)?.me) fail(422, "말씀을 다시 들려주세요.");
+  return lines;
+}
+
+// 가입하지 않은 손님도 방이와 이야기할 수 있다. 회원이면 회원 규칙을 따른다.
+export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string): Line[] {
+  if (!me) return guestTalk(b, guest);
+  member(me);
+  if (!me.talk_at) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  const lines = talkLines(b);
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='talk'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 50) fail(429, "오늘은 이야기를 많이 나눴어요. 내일 또 만나요.");
   log(db, me.id, "talk", null);
@@ -355,15 +362,34 @@ const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !==
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
 const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST entries/:id/clap"];
+// 손님 제한. 누구나 쓸 수 있어 AI 사용료가 계속 나갈 수 있으므로 브라우저마다, 그리고 손님 전체로 하루 횟수를 막는다.
+// 숫자는 가정이며 팀이 정한다. 쿠키를 지우면 브라우저 제한은 풀리므로 전체 제한이 꼭 있어야 한다.
+// 기록은 서버 메모리에만 두고 대화 내용은 남기지 않는다.
+const guests = ((globalThis as unknown as { demoGuests?: { day: string; all: number; each: Map<string, number> } }).demoGuests ??= { day: "", all: 0, each: new Map() });
+function guestTalk(b: Body, guest?: string): Line[] {
+  if (!guest) fail(401, "잠시 뒤에 다시 시도해 주세요.");
+  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다.
+  if (b.agree !== true) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  const lines = talkLines(b);
+  const day = kstDay(Date.now());
+  if (guests.day !== day) Object.assign(guests, { day, all: 0, each: new Map() });
+  const used = guests.each.get(guest!) ?? 0;
+  if (used >= GUEST_LIMIT.each) fail(429, "오늘은 이야기를 많이 나눴어요. 가입하시면 더 이야기할 수 있어요.");
+  if (guests.all >= GUEST_LIMIT.all) fail(429, "오늘은 손님 이야기가 많아 쉬고 있어요. 가입하시면 이야기할 수 있어요.");
+  guests.each.set(guest!, used + 1);
+  guests.all++;
+  return lines;
+}
 
 type Ctx = { db: DB; me: User; id: number; b: Body };
 const admin = (me: User) => (me.role === "admin" ? undefined : fail(403, "운영자만 볼 수 있어요."));
 const member = (me: User) => (me.role === "member" ? undefined : fail(403, "회원 계정으로 이용해 주세요."));
 
+export const GUEST_ROUTES = ["GET home", "GET welfare"];
 const routes: Record<string, (c: Ctx) => unknown> = {
   "GET home": ({ db, me }) => ({
     festival: festivalOn(db),
-    care: me.role === "member" ? careView(db, me.id) : null,
+    care: me?.role === "member" ? careView(db, me.id) : null,
     welfare: pickDay(welfareNow(Date.now()), Date.now()),
   }),
   "PATCH me": ({ db, me, b }) => {
@@ -823,12 +849,14 @@ export function handle(db: DB, me: User | undefined, method: string, parts: stri
   const at = parts.findIndex((p) => /^\d+$/.test(p));
   const key = `${method} ${parts.map((p, i) => (i === at ? ":id" : p)).join("/")}`;
   const route = Object.hasOwn(routes, key) ? routes[key] : fail(404, "없는 주소예요.");
-  if (!me) return fail(401, "먼저 회원을 골라 주세요.");
-  if (OUTWARD.includes(key) && !(key === "PATCH connections/:id" && b.action !== "accept")) outward(me);
+  // 가입하지 않은 손님은 메인 화면과 복지 소식만 볼 수 있다. 사람과 만나는 기능은 모두 가입해야 한다.
+  if (!me && !GUEST_ROUTES.includes(key)) return fail(401, "가입하시면 이웃과 만날 수 있어요.");
+  if (me && OUTWARD.includes(key) && !(key === "PATCH connections/:id" && b.action !== "accept")) outward(me);
   // 한 요청의 변경은 모두 저장되거나 모두 취소된다.
   db.exec("BEGIN IMMEDIATE");
   try {
-    const out = route({ db, me, id: at < 0 ? 0 : Number(parts[at]), b });
+    // 손님(me 없음)은 GUEST_ROUTES에만 들어온다.
+    const out = route({ db, me: me as User, id: at < 0 ? 0 : Number(parts[at]), b });
     db.exec("COMMIT");
     return out;
   } catch (e) {

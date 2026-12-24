@@ -7,7 +7,7 @@ import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
-import { COOKIE, currentUser, DEMO, guard, OPEN } from "@/lib/http";
+import { COOKIE, currentUser, DEMO, guard, guestId, OPEN } from "@/lib/http";
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   return guard(async () => {
@@ -50,7 +50,10 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       const { kind, said, known } = sortInput(db, body);
       return Response.json({ items: await sort(kind, said, known) });
     }
-    if (key === "POST ai/buddy") return Response.json(await chat(talkInput(db, await currentUser(), body)));
+    if (key === "POST ai/buddy") {
+      const me = await currentUser();
+      return Response.json(await chat(talkInput(db, me, body, me ? undefined : await guestId())));
+    }
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body)) });
     const out = handle(db, await currentUser(), req.method, path, body);
     return Response.json(out);

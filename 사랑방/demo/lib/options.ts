@@ -1,6 +1,8 @@
 export const INTERESTS = ["시장 나들이", "산책", "노래", "요리", "화초", "사진", "바둑·장기", "옛날이야기"];
 export const RELATIONS = ["말벗", "취미 친구", "동네 친구"];
 // 홈 맨 위의 AI 캐릭터. 이름과 첫인사는 임시이며 여기서 바꾼다.
+// 가입하지 않은 손님이 방이와 이야기할 수 있는 하루 횟수. 브라우저마다, 그리고 손님 전체로 센다. 숫자는 가정이다.
+export const GUEST_LIMIT = { each: 20, all: 500 };
 export const BUDDY = { name: "방이", hello: "안녕하세요, 방이예요. 오늘은 어떻게 지내셨어요?" };
 export type Line = { me: boolean; text: string };
 export type Help = "109" | "119" | null;
