@@ -8,7 +8,7 @@ import { useMe } from "@/components/shell";
 import { Loading, Safety, useApi, type Person } from "@/components/ui";
 
 type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; age: string | null; gu: string | null };
-const SMALL = 110; // 사진은 이보다 작게 줄이지 않는다. 글자를 크게 키워 자리가 모자라면 아래로 밀어 본다.
+const SMALL = 80; // 사진은 이보다 작게 줄이지 않는다. 글자를 크게 키워 자리가 모자라면 아래로 밀어 본다.
 
 // 모든 내용이 한 화면에 들어오도록 넘치는 만큼 사진을 줄인다.
 function useFit(note: string) {

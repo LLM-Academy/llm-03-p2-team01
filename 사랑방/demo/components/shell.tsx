@@ -118,10 +118,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
-              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center py-1 text-center text-[max(19px,min(.95rem,6vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-24 flex-col items-center justify-center gap-1 py-1.5 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
+                <svg width="42" height="42" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-6 rounded-full bg-coral px-1.5 text-center text-[.95rem] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
+                {count ? <span className="absolute top-1 right-1 min-w-8 rounded-full bg-coral px-1.5 text-center text-[max(19px,min(1.425rem,6.5vw))] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
               </Link>
             );
           })}

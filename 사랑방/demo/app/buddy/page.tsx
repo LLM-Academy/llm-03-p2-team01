@@ -109,7 +109,7 @@ export default function BuddyTalk() {
           )}
         </button>
       )}
-      <div ref={foot} className="scroll-mb-24" />
+      <div ref={foot} className="scroll-mb-32" />
     </div>
   );
 }

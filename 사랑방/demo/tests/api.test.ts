@@ -109,6 +109,7 @@ test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", 
   assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
   call(2, `POST letters/${letters[0].id}/open`);
   assert.deepEqual([box(2).unread, box(2).last], [0, "안녕하세요"]);
+  assert.deepEqual([box(2).reply, box(1).reply], [true, false]); // 읽고 답장하지 않은 사람에게만 답장하기를 보여준다
   status(404, () => call(4, `GET mailbox/${id}`));
 });
 
@@ -600,17 +601,23 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("말동무의 AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
+test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "talk-")), "old.sqlite");
   const old = openDb(file);
   old.exec("UPDATE users SET talk_at=1 WHERE id=1; PRAGMA user_version = 0");
   old.close();
   const now = openDb(file);
   assert.equal(getUser(now, 1)!.talk_at, null);
-  now.exec("UPDATE users SET talk_at=2 WHERE id=1");
+  // 말동무 동의는 이미 구글로 다시 받았으므로, 글 정리와 댓글의 동의만 거둔다
+  now.exec("UPDATE users SET talk_at=2, tidy_at=2, tidy_chat_at=2, comment_at=2 WHERE id=1; PRAGMA user_version = 1");
   now.close();
+  const flags = (d: ReturnType<typeof openDb>) => { const u = getUser(d, 1)!; return [u.talk_at, u.tidy_at, u.tidy_chat_at, u.comment_at]; };
+  const next = openDb(file);
+  assert.deepEqual(flags(next), [2, null, null, null]);
+  next.exec("UPDATE users SET tidy_at=3, tidy_chat_at=3, comment_at=3 WHERE id=1");
+  next.close();
   const again = openDb(file);
-  assert.equal(getUser(again, 1)!.talk_at, 2);
+  assert.deepEqual(flags(again), [2, 3, 3, 3]);
   again.close();
   fs.rmSync(path.dirname(file), { recursive: true });
 });
