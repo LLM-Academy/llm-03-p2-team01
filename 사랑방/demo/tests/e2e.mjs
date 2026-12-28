@@ -104,12 +104,22 @@ async function games(p) {
   await p.getByText(/5문제 가운데 \d개 맞히셨어요/).waitFor();
   await btn(p, "다른 게임 고르기").click();
   await btn(p, "빨리 보고 고르기").click();
-  await btn(p, "그림 보기").click();
-  const shown = await p.locator("main [role=img]").getAttribute("aria-label");
-  await p.getByText("방금 본 그림은 무엇이었나요?").waitFor();
-  await btn(p, shown, true).click();
-  await p.getByText("맞았어요! 3초 뒤 다음 문제로 넘어가요.").waitFor();
-  await p.getByText("2번째 / 5번 · 그림은 2.5초 보여요").waitFor();
+  // 버튼 없이 3, 2, 1을 센 뒤 그림이 하나에 1초씩 차례로 나온다. 단계마다 그림이 하나씩, 보기는 본 그림 + 2개
+  const quick = async (n) => {
+    await p.getByText(`${n}단계 / 5단계 · 그림 ${n}개를 하나에 1초씩 보여요`).waitFor();
+    await p.getByText("곧 그림이 나와요. 잘 봐 두세요.").waitFor();
+    const seen = [];
+    for (let k = 0; k < n; k++) seen.push(await p.locator(`main [role=img][data-at="${k}"]`).getAttribute("aria-label"));
+    await p.locator("main [aria-pressed]").first().waitFor();
+    assert.equal(await p.locator("main [aria-pressed]").count(), n + 2);
+    for (const name of seen) await btn(p, name, true).click();
+    if (n > 1) await btn(p, "다 골랐어요").click();
+    await p.getByText(`다 맞았어요! 3초 뒤 다음 단계로 넘어가요.`).waitFor();
+  };
+  assert.equal(await btn(p, "그림 보기").count(), 0);
+  await quick(1);
+  await quick(2); // 다 맞히면 아무것도 누르지 않아도 다음 단계로 넘어간다
+  await p.getByText("3단계 / 5단계 · 그림 3개를 하나에 1초씩 보여요").waitFor();
   // 휴대폰 뒤로 가기는 게임만 닫고 게임방에 남는다
   await p.goBack();
   await p.getByRole("heading", { name: "게임방" }).waitFor();
@@ -438,11 +448,12 @@ try {
     await btn(f, "잔치 들어가기").click();
     const seats = f.getByRole("region", { name: "객석" });
     await seats.getByText("나", { exact: true }).waitFor();
-    await f.getByRole("heading", { name: "순자 님" }).waitFor();
+    await f.getByRole("heading", { name: "정호 님" }).waitFor(); // 노래가 저장된 순서대로 오른다
     assert.equal(await seats.locator('img[src="/character/full/grandma-classy.webp"]').count(), 1);
     // 관객은 네 명씩 보이고, 더 있으면 버튼으로도 넘긴다
     const seen = () => seats.locator("ul").evaluate((ul) => { const r = ul.getBoundingClientRect(); return [...ul.children].filter((li) => { const q = li.getBoundingClientRect(); return q.left >= r.left - 2 && q.right <= r.right + 2; }).map((li) => li.textContent); });
     const first = await seen();
+    assert.deepEqual(await seats.getByRole("listitem").allTextContents(), ["나", "영길", "옥자", "복순", "동수", "순자", "말순"]); // 객석도 저장된 순서, 노래하지 않은 이웃은 맨 뒤
     assert.equal(first.length, 4);
     await btn(f, "다음 관객").click();
     await f.waitForFunction(() => document.querySelector("section[aria-label=객석] ul").scrollLeft > 50);
@@ -451,8 +462,8 @@ try {
     await btn(f, "이전 관객").click();
     await f.waitForTimeout(700);
     assert.deepEqual(await seen(), first);
-    assert.equal(await seats.getByText("순자").count(), 0); // 무대에 선 분은 객석에 없다
-    await f.waitForFunction(() => window.read.some((t) => t.includes("설거지")));
+    assert.equal(await seats.getByText("정호").count(), 0); // 무대에 선 분은 객석에 없다
+    await f.waitForFunction(() => window.read.some((t) => t.includes("흥얼거리다 보면")));
     assert.equal(await seats.getByRole("listitem").count(), 7); // 여덟 명 가운데 한 분은 무대에 있다
     await shot(f, "festival");
     await quiet(); // 이웃이 노래하는 동안에는 배경음이 멎는다
@@ -464,14 +475,19 @@ try {
     // 박수 소리가 실제로 나고, 노래를 부르러 가면 멎어 녹음에 섞이지 않는다
     await f.waitForFunction(() => window.heard.length === 1 && window.heard[0].src.endsWith("/sound/cheer.wav") && window.heard[0].currentTime > 0);
     await shot(f, "festival-clap");
+    const party = async () => [await f.locator(".confetti").count() > 0, await seats.locator(".clap").count()];
+    assert.deepEqual(await party(), [false, 0]);
     await f.evaluate(() => window.endSong());
     await f.getByText("곧 다음 분이 올라와요").waitFor();
+    assert.deepEqual(await party(), [true, 14]); // 노래가 끝나면 꽃가루가 날리고 관객 일곱 명이 두 손으로 손뼉을 친다
+    await shot(f, "festival-party");
     await music(); // 노래 사이에만 나고, 버튼으로 끄고 켠다
     await btn(f, "배경음 끄기").click();
     await quiet();
     await btn(f, "배경음 켜기").click();
     await music();
-    await f.getByRole("heading", { name: "복순 님" }).waitFor(); // 누르지 않아도 다음 무대로 간다
+    await f.getByRole("heading", { name: "영길 님" }).waitFor(); // 누르지 않아도 다음 무대로 간다
+    assert.deepEqual(await party(), [false, 0]);
     await f.evaluate(() => { window.heard[0].currentTime = 0; return window.heard[0].play(); });
     await btn(f, "나도 부르기").click();
     assert.ok(await f.evaluate(() => window.heard[0].paused));

@@ -54,12 +54,17 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 }
-/* 노래잔치: 무대로 걸어 올라오고, 노래하는 동안 천천히 흔들리고, 박수를 치면 객석에서 들썩인다. 번쩍이는 효과는 쓰지 않는다. */
+/* 노래잔치: 무대로 걸어 올라오고, 노래하는 동안 천천히 흔들리고, 박수를 치면 객석에서 들썩인다. 노래가 끝나면 꽃가루가 날리고 관객이 손뼉을 친다. 번쩍이는 효과는 쓰지 않는다. */
 @media (prefers-reduced-motion: no-preference) {
   .climb { animation: climb 1.4s ease-out both; }
   .sway { transform-origin: 50% 100%; animation: sway 2.8s ease-in-out infinite; }
   .cheer { animation: cheer .5s ease-in-out 4; }
   .petal { animation: petal 3s ease-in both; }
+  .hooray { animation: cheer .6s ease-in-out 8; }
+  .clap { animation: clap .5s ease-in-out 10; }
+  .confetti { animation: confetti 3s linear both; }
+  @keyframes clap { 0%, 100% { transform: none; } 50% { transform: translateX(-9px) rotate(-14deg); } }
+  @keyframes confetti { from { transform: translate(0, -290px); } 85% { opacity: 1; } to { transform: translate(var(--drift), 200px) rotate3d(1, 1, .4, 900deg); opacity: 0; } }
   @keyframes climb { from { opacity: 0; transform: translate(-45%, 45%) scale(.5); } }
   @keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
   @keyframes cheer { 50% { transform: translateY(-8px); } }
