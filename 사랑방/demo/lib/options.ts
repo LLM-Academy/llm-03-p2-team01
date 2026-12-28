@@ -16,7 +16,9 @@ export const wear = (now: Deco[], d: Deco): Deco[] => (now.includes(d) ? now.fil
 // 모르는 이름과 그 모습에 없는 꾸미기는 버리고 차례를 맞춘다. 머리에 쓰는 것이 둘이면 앞의 것만 남긴다.
 export const decosIn = (v: unknown, look: Look | null | undefined): Deco[] => (look ? decosFor(look) : []).filter((d) => Array.isArray(v) && v.includes(d)).filter((d, _, all) => !HEAD.includes(d) || d === all.find((x) => HEAD.includes(x)));
 export const LOOKS: Look[] = [...looksOf("grandma"), ...looksOf("grandpa")].map((l) => l.look);
-export const RELATIONS = ["말벗", "취미 친구", "동네 친구"];
+// 가입할 때와 설정에서 골라 보시라고 보여주는 취미 여섯 가지. 나머지는 말로 하시면 분류해 적는다.
+export const LIKE_EXAMPLES = ["시장 나들이", "산책", "노래", "요리", "화초", "바둑·장기"];
+export const RELATIONS = ["말벗", "취미 친구", "동네 친구", "산책 친구", "노래 친구", "밥 친구"];
 // 홈 맨 위의 AI 캐릭터. 이름과 첫인사는 임시이며 여기서 바꾼다.
 // 가입하지 않은 손님이 방이와 이야기할 수 있는 하루 횟수. 브라우저마다, 그리고 손님 전체로 센다. 숫자는 가정이다.
 export const GUEST_LIMIT = { each: 20, all: 500 };
@@ -25,8 +27,6 @@ export type Line = { me: boolean; text: string };
 export type Help = "109" | "119" | null;
 // 취미 이야기방의 갈래. 글을 올릴 때 취미와 일상 중에서 고른다. 옛날 사진은 그때 그 부산에 답한 글이다.
 export const ROOMS: Record<string, string> = { hobby: "취미", free: "일상", old: "옛날 사진" };
-export const TIMES = ["오전", "오후", "저녁"];
-export const AGES = ["65~69세", "70~74세", "75~79세", "80세 이상"];
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];
 export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "잘못된 정보 같아요", "정치 이야기예요", "그 밖의 이유"];
 export const MAX_MS: Record<string, number> = { talk: 60_000, festival: 90_000 };

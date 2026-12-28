@@ -14,7 +14,7 @@ export function person<P extends { id: number; author: Author; tie: { state: str
   const posts = room<P>(db, me).posts.filter((p) => p.author.id === id);
   return {
     id, nick: u.nick, mine, posts, tie: posts[0]?.tie ?? ({ state: "off" } as P["tie"]),
-    // 나이대와 사는 곳은 공개한 것만, 관심사는 이웃 소개를 켠 회원의 것만 남에게 보여준다.
-    about: [u.show_age ? u.age : null, u.show_gu ? u.gu : null, ...(mine || u.recommend ? (JSON.parse(u.interests) as string[]) : [])].filter((x): x is string => !!x),
+    // 사는 곳은 공개한 것만, 관심사는 이웃 소개를 켠 회원의 것만 남에게 보여준다.
+    about: [u.show_gu ? u.gu : null, ...(mine || u.recommend ? (JSON.parse(u.interests) as string[]) : [])].filter((x): x is string => !!x),
   };
 }

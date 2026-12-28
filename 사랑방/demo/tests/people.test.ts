@@ -36,9 +36,9 @@ test("회원끼리만 보이고, 차단하면 서로 볼 수 없다", () => {
   status(404, () => see(3, 1));
 });
 
-test("공개하지 않은 나이, 사는 곳, 관심사는 남에게 보이지 않는다", () => {
-  assert.deepEqual(see(1, 3).about.slice(0, 2), ["75~79세", "부산진구"]);
-  run(db, "UPDATE users SET show_age=0, show_gu=0, recommend=0 WHERE id=3");
+test("공개하지 않은 사는 곳, 관심사는 남에게 보이지 않는다", () => {
+  assert.deepEqual(see(1, 3).about.slice(0, 2), ["부산진구", "화초"]);
+  run(db, "UPDATE users SET show_gu=0, recommend=0 WHERE id=3");
   assert.deepEqual(see(1, 3).about, []);
   assert.equal(see(3, 3).about.length, 3); // 본인에게는 관심사가 보인다
 });

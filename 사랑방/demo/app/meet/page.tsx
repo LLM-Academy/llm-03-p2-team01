@@ -7,7 +7,7 @@ import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
 import { api, Loading, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
-type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; age: string | null; gu: string | null };
+type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; gu: string | null };
 const SMALL = 80; // 사진은 이보다 작게 줄이지 않는다. 글자를 크게 키워 자리가 모자라면 아래로 밀어 본다.
 
 // 모든 내용이 한 화면에 들어오도록 넘치는 만큼 사진을 줄인다.
@@ -32,7 +32,6 @@ function useFit(note: string) {
 
 function Card({ who, note, onPrev, onNext, onAsk }: { who: Neighbor; note: string; onPrev?: () => void; onNext: () => void; onAsk: () => void }) {
   const box = useFit(note);
-  const facts = [who.age, who.gu].filter(Boolean).join(" · ");
   return (
     <>
       <article className="relative overflow-hidden rounded-3xl bg-white shadow-[0_4px_16px_rgb(84_80_69/.16)]">
@@ -41,7 +40,7 @@ function Card({ who, note, onPrev, onNext, onAsk }: { who: Neighbor; note: strin
         </div>
         {!who.photo && drawn(who.id) ? <p className="absolute top-3 left-3 rounded-full bg-butter px-3 text-[.95rem] whitespace-nowrap text-umber">시연용 그림</p> : null}
         <div className="flex flex-col gap-2 px-4 pt-3 pb-4">
-          <div className="flex flex-wrap items-baseline gap-x-3"><h2 className="text-[1.4rem]!">{who.nick} 님</h2>{facts ? <p>{facts}</p> : null}</div>
+          <div className="flex flex-wrap items-baseline gap-x-3"><h2 className="text-[1.4rem]!">{who.nick} 님</h2>{who.gu ? <p>{who.gu}</p> : null}</div>
           <ul aria-label="좋아하는 것" className="flex flex-wrap gap-2">{who.interests.map((t) => <li key={t} className="rounded-full bg-butter px-3 py-1 font-bold text-umber">{t}</li>)}</ul>
           <p className="leading-snug"><span className="font-bold text-bark">나와 같은 점 {who.same.length}개 </span>{who.same.join(", ")}</p>
         </div>

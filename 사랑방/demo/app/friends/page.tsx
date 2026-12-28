@@ -22,18 +22,36 @@ function Fold({ id, title, note, alert = false, d, open, onClick }: { id: string
   );
 }
 
+// 차단한 이웃. 오른쪽 위의 글자를 누르면 열린다.
+function Blocked({ onFree }: { onFree: () => Promise<unknown> }) {
+  const { data, error, reload } = useApi<Person[]>("blocks");
+  const { busy, error: problem, act } = useAction();
+  return (
+    <>
+      <h2>차단한 이웃</h2>
+      {data?.length ? data.map((p) => <div key={p.id} className="item"><Name who={p} /><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("DELETE", `blocks/${p.id}`); await reload(); await onFree(); })}>차단 풀기</button></div>) : data ? <p className="pt-2 text-soft">차단한 이웃이 없어요.</p> : null}
+      <Problem text={problem || error} />
+    </>
+  );
+}
+
 export default function FriendsPage() {
   const { me, refresh } = useMe();
   const router = useRouter();
   const { data, error, reload } = useApi<Friends>("friends", 5000);
   const [open, setOpen] = useState(false);
   const [made, setMade] = useState(""); // 방금 친구가 된 이웃
+  const [blocked, setBlocked] = useState(false);
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); refresh(); await reload(); });
   return (
     <div className="page">
-      <h1>친구</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h1>친구</h1>
+        {me.admin ? null : <button className="btn plain ml-auto" aria-expanded={blocked} aria-controls="blocked" onClick={() => setBlocked(!blocked)}>{blocked ? "차단한 이웃 접기" : "차단한 이웃"}</button>}
+      </div>
+      <section id="blocked" aria-label="차단한 이웃" hidden={!blocked}>{blocked ? <Blocked onFree={reload} /> : null}</section>
       <Fold id="finder" title="친구 요청" note={data.requests.length ? `받은 요청 ${data.requests.length}개` : "새 요청 없음"} alert={!!data.requests.length} d={ASK} open={open} onClick={() => setOpen(!open)} />
       {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
       <div id="finder" hidden={!open}>
