@@ -650,6 +650,12 @@ try {
     await n.getByRole("dialog").waitFor({ state: "detached" });
     await n.getByText("저장했어요.").waitFor();
     await n.getByText("말벗, 낚시 친구, 밥 친구", { exact: true }).waitFor();
+    // 자녀 연락처 등록까지 한 화면에 보인다
+    await n.reload();
+    const care = await n.getByRole("link", { name: "자녀 연락처 등록" }).boundingBox();
+    const menu = await n.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
+    assert.ok(care.height >= 96 && care.y + care.height <= menu.y, `자녀 연락처 칸 ${care.y + care.height} / ${menu.y}`);
+    await shot(n, "settings-390");
     ok("묻고 듣고 저절로 넘어가는 다섯 질문, 분류와 시·군·구, 가입");
     // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
     await n.goto("/memory");
@@ -942,6 +948,16 @@ try {
     const name = w.getByRole("article").getByRole("heading");
     await w.getByAltText("기장댁 님이 올린 사진").waitFor();
     await shot(w, "meet-photo");
+    // 차단한 이웃은 친구 탭 오른쪽 위에서 보고 푼다
+    assert.equal((await m.request.post("/api/blocks", { data: { userId: 5 } })).status(), 200);
+    await m.goto("/friends");
+    const [top, list] = [await m.getByRole("heading", { name: "친구", exact: true }).boundingBox(), await btn(m, "차단한 이웃").boundingBox()];
+    assert.ok(list.x > top.x + top.width && Math.abs(list.y + list.height / 2 - top.y - top.height / 2) < 12, "차단한 이웃 자리");
+    await shot(m, "friends-top");
+    await btn(m, "차단한 이웃").click();
+    await shot(m, "friends-blocked");
+    await btn(m, "차단 풀기").click();
+    await m.getByText("차단한 이웃이 없어요.").waitFor();
     // 사진을 옆으로 밀어도 넘어가지 않는다. 버튼으로만 넘긴다
     const at = await w.getByRole("article").boundingBox();
     await w.mouse.move(at.x + 250, at.y + 120);
@@ -1139,7 +1155,7 @@ try {
     for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
-      if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
+      if (url === "/friends") for (const c of ["blocked", "finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
       if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
       if (url === "/games") await btn(pg, i ? "속담 이어 말하기" : "화투 짝 맞추기").click();
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
@@ -1148,7 +1164,7 @@ try {
       assert.equal(await pg.locator("header").getByText("뒤로").count(), inner ? 1 : 0, `${url} 뒤로`);
       if (url === "/settings") {
         assert.equal(await pg.locator("main button, main summary").last().textContent(), "사랑방 떠나기"); // 맨 아래에 그대로 보인다
-        assert.equal(await pg.getByText(/약 챙기기|계정 관리/).count(), 0);
+        assert.equal(await pg.getByText(/약 챙기기|계정 관리|차단한 이웃/).count(), 0);
         if (!i) await shot(pg, "settings");
         // 사진과 이름, 그 아래 자녀 연락처와 맨 아래 떠나기만 먼저 보이고 나머지는 접혀 있다
         assert.equal(await pg.locator("details[open]").count(), 0);
