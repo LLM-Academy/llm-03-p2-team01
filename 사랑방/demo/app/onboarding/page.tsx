@@ -28,6 +28,12 @@ const Cell = ({ on, label, disabled = false, onClick }: { on: boolean; label: st
 );
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2";
 
+// 나이 질문의 두 칸. 크기와 모양은 홈의 '방이와 이야기하기', '새 이웃 만나기'(components/home-tabs.tsx)와 맞춘다.
+const OLD = [
+  { yes: true, id: "old-yes", label: "네", note: "만 65세 이상이에요", color: "bg-sun text-ink active:bg-gold", d: "M5 15l6 6L23 8" },
+  { yes: false, id: "old-no", label: "아니요", note: "아직 안 됐어요", color: "bg-bark text-white active:bg-umber", d: "M7 7l14 14M21 7L7 21" },
+];
+
 type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string; gu: string; speech: boolean };
 const EMPTY: Form = { over65: null, nick: "", interests: [], relation: "", gu: "", speech: false };
 const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation];
@@ -182,8 +188,13 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
           <>
             {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
             {step === AGE ? (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-4">
-                {[true, false].map((yes) => <button key={String(yes)} type="button" aria-pressed={f.over65 === yes} onClick={() => old(yes)} className={`min-h-40 rounded-3xl border-4 px-2 text-[1.8rem] font-extrabold ${f.over65 === yes ? "border-bark bg-bark text-white" : "border-bark bg-butter text-umber"}`}>{yes ? "네" : "아니요"}</button>)}
+              <div className="flex flex-col gap-3">
+                {OLD.map((o) => (
+                  <button key={o.label} type="button" aria-label={o.label} aria-describedby={o.id} aria-pressed={f.over65 === o.yes} onClick={() => old(o.yes)} className={`flex min-h-[calc((100svh-12.1rem)/3)] min-w-0 items-center justify-center gap-4 rounded-3xl px-4 py-2 shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${o.color}`}>
+                    <span className="grid aspect-square w-[min(110px,13svh,32%)] shrink-0 place-items-center rounded-full bg-white text-umber"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={o.d} /></svg></span>
+                    <span className="min-w-0 text-left text-[max(19px,min(1.6rem,8vw))] leading-tight font-extrabold">{o.label}<span id={o.id} className="mt-1 block text-[max(19px,min(.95rem,5vw))] font-normal">{o.note}</span></span>
+                  </button>
+                ))}
               </div>
             ) : !f.speech && !typing ? (
               <div className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
