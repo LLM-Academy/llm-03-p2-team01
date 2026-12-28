@@ -33,6 +33,16 @@ export default function Festival() {
   const [singing, setSinging] = useState(false);
   const leaveSong = useBack(singing, () => setSinging(false));
   const moveOn = useRef(() => {});
+  const crowd = useRef<HTMLAudioElement | null>(null); // 박수와 환호 소리(design/sound/cut_cheer.mjs로 만든다)
+  const hush = () => crowd.current?.pause();
+  // 노래를 듣는 중에는 노래가 묻히지 않게 작게 낸다. 소리가 나지 않아도 박수는 그대로 보낸다.
+  const applaud = () => {
+    const a = (crowd.current ??= new Audio("/sound/cheer.wav"));
+    a.volume = playing ? 0.45 : 0.9;
+    a.currentTime = 0;
+    a.play().catch(() => {});
+  };
+  useEffect(() => () => crowd.current?.pause(), []);
 
   const self: Guest = { id: me.id, nick: me.nick, admin: me.admin, look, deco };
   const acts: Act[] = !data ? [] : [
@@ -65,6 +75,7 @@ export default function Festival() {
 
   if (!inside) {
     const enter = () => {
+      crowd.current ??= new Audio("/sound/cheer.wav"); // 박수를 누르면 바로 나게 미리 받아 둔다
       wakeVoice(); // 누른 순간에 소리를 열어 두어야 노래가 저절로 나온다
       act(async () => {
         if (!me.admin && (look !== me.look || decosIn(deco, look).join() !== me.deco.join())) { await api("POST", "me/look", { look, deco }); refresh(); }
@@ -146,7 +157,7 @@ export default function Festival() {
               {over ? <p className="mt-2 font-bold text-umber">{last ? "모든 무대가 끝났어요. 함께해 주셔서 고마워요." : "노래가 끝났어요. 곧 다음 분이 올라와요."}</p> : null}
             </div>
             {!me.verified || now.own || me.admin ? null : (
-              <button className={`btn text-[1.2rem] ${now.clapped ? "bg-honey text-umber" : "main"}`} aria-pressed={now.clapped} disabled={busy} onClick={() => act(async () => { if (!now.clapped) setCheer((c) => c + 1); await api("POST", `entries/${now.id}/clap`, { on: !now.clapped }); await reload(); })}>{now.clapped ? "박수 보냈어요" : "박수 보내기"}</button>
+              <button className={`btn text-[1.2rem] ${now.clapped ? "bg-honey text-umber" : "main"}`} aria-pressed={now.clapped} disabled={busy} onClick={() => { if (now.clapped) hush(); else applaud(); act(async () => { if (!now.clapped) setCheer((c) => c + 1); await api("POST", `entries/${now.id}/clap`, { on: !now.clapped }); await reload(); }); }}>{now.clapped ? "박수 보냈어요" : "박수 보내기"}</button>
             )}
             {/* 박수 수는 비교되지 않게 노래한 본인과 운영자에게만 보여준다. */}
             {(now.own || me.admin) && now.claps ? <p className="text-center font-bold">박수 {now.claps}번 받았어요</p> : null}
@@ -158,7 +169,7 @@ export default function Festival() {
             <Problem text={problem || error} />
           </section>
         ) : <p className="text-center font-bold">아직 무대가 비어 있어요. 첫 노래를 불러 주세요.</p>}
-        {!me.verified ? <Gate /> : data.open && !me.admin ? <button className="btn line min-h-20! text-[1.2rem]" onClick={() => { stopSound(); setSinging(true); }}><Mic />나도 부르기</button> : null}
+        {!me.verified ? <Gate /> : data.open && !me.admin ? <button className="btn line min-h-20! text-[1.2rem]" onClick={() => { stopSound(); hush(); setSinging(true); }}><Mic />나도 부르기</button> : null}
         {now && !now.own ? <Safety key={now.id} who={now.who} kind="entry" target={now.id} onBlocked={reload} /> : null}
         {data.mine.length ? (
           <section>
