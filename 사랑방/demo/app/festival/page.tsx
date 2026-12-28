@@ -12,7 +12,7 @@ import { DECOS, decosFor, decosIn, KINDS, looksOf, wear, type Deco, type Kind, t
 type Entry = { id: number; title: string; author: Person; look: Look | null; deco: Deco[]; text: string | null; voice: Voice; claps: number; clapped: boolean; at: number };
 type Mine = { id: number; title: string; status: string; note: string | null; text: string | null; voice: Voice };
 type Fest = { id: number; title: string; intro: string; closes_at: number; open: boolean; entries: Entry[]; mine: Mine[]; seats: Guest[] };
-type Act = { id: number; title: string; who: Guest; text: string | null; voice: Voice; claps: number; clapped: boolean; own: boolean; waiting: boolean };
+type Act = { id: number; title: string; who: Guest; text: string | null; voice: Voice; claps: number; clapped: boolean; own: boolean; waiting: boolean; at: number };
 const STATUS: Record<string, string> = { pending: "운영자가 확인하고 있어요", approved: "잔치에 올라갔어요", revise: "조금 고쳐 주세요", closed: "공개가 끝났어요" };
 const REST = 5000; // 노래가 끝나고 박수를 칠 시간
 
@@ -25,7 +25,6 @@ export default function Festival() {
   const [deco, setDeco] = useState<Deco[]>(me.deco);
   const [picking, setPicking] = useState<"look" | "deco" | "">(me.admin ? "" : "look"); // 모습을 고르고, 꾸미고, 들어간다
   const [kind, setKind] = useState<Kind | null>(me.look ? (me.look.startsWith("grandma") ? "grandma" : "grandpa") : null);
-  const [order, setOrder] = useState<number[]>([]); // 박수를 쳐도 순서가 바뀌지 않게 들어올 때 정한다
   const [at, setAt] = useState(0);
   const [round, setRound] = useState(0); // 처음부터 다시 볼 때 같은 분도 새로 올라오게 한다
   const [playing, setPlaying] = useState(false);
@@ -51,11 +50,12 @@ export default function Festival() {
   const self: Guest = { id: me.id, nick: me.nick, admin: me.admin, look, deco };
   const acts: Act[] = !data ? [] : [
     ...data.entries.map((e) => ({ ...e, who: { ...e.author, look: e.look, deco: e.deco }, own: e.author.id === me.id, waiting: false })),
-    // 확인을 기다리는 내 노래는 나에게만 무대로 보인다.
-    ...data.mine.filter((m) => m.status === "pending").map((m) => ({ ...m, who: self, claps: 0, clapped: false, own: true, waiting: true })),
+    // 확인을 기다리는 내 노래는 나에게만 무대로 보인다. 저장한 때를 따로 받지 않으므로 먼저 저장된 노래들 바로 뒤에 둔다.
+    ...data.mine.filter((m) => m.status === "pending").map((m) => ({ ...m, who: self, claps: 0, clapped: false, own: true, waiting: true, at: Math.max(0, ...data.entries.filter((e) => e.id < m.id).map((e) => e.at)) })),
   ];
-  const rank = (id: number) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
-  acts.sort((x, y) => rank(x.id) - rank(y.id));
+  acts.sort((x, y) => x.at - y.at || x.id - y.id); // 노래가 저장된 순서대로 무대에 오른다
+  // 객석도 노래가 저장된 순서로 앉고, 노래하지 않은 이웃은 그 뒤에 앉는다
+  const turn = (id: number) => { const i = acts.findIndex((a) => a.who.id === id); return i < 0 ? acts.length : i; };
   const index = Math.max(0, acts.findIndex((a) => a.id === at));
   const now = acts[index] as Act | undefined;
   const last = index >= acts.length - 1;
@@ -86,7 +86,6 @@ export default function Festival() {
         if (!me.admin && (look !== me.look || decosIn(deco, look).join() !== me.deco.join())) { await api("POST", "me/look", { look, deco }); refresh(); }
         if (!me.admin && me.verified) await api("POST", `festivals/${data.id}/seat`, {});
         await reload();
-        setOrder(acts.map((a) => a.id));
         setInside(true);
         show(acts[0]?.id ?? 0);
       });
@@ -150,8 +149,8 @@ export default function Festival() {
   const onStage = now?.own ? me.id : now?.who.id;
   return (
     <>
-      <Stage who={now?.who ?? null} act={round} singing={playing} petals={cheer} />
-      <Seats me={me.admin || onStage === me.id ? null : self} others={data.seats.filter((s) => s.id !== onStage)} cheer={cheer} />
+      <Stage who={now?.who ?? null} act={round} singing={playing} petals={cheer} party={over} />
+      <Seats me={me.admin || onStage === me.id ? null : self} others={data.seats.filter((s) => s.id !== onStage).sort((x, y) => turn(x.id) - turn(y.id))} cheer={cheer} party={over} />
       <div className="page sheet gap-4!">
         {now ? (
           <section aria-label="지금 무대" className="flex flex-col gap-3">
