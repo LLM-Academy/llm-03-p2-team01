@@ -18,37 +18,32 @@ const fake = http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
     const asked = JSON.parse(body);
-    // 말동무는 Gemini
-    if (req.url.endsWith(":generateContent")) {
-      // 가입 때 말씀 나누기
-      const rule = asked.systemInstruction.parts[0].text;
-      if (/분류 이름으로 바꾼다|가장 가까운 하나로 나눈다/.test(rule)) {
-        ai.sorts.push(asked);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ items: rule.includes("분류 이름") ? ["등산", "노래", "<b>"] : ["말벗"] }) }] }, finishReason: "STOP" }] }));
-      }
-      ai.talks.push(asked);
-      res.writeHead(ai.asleep ? 503 : 200, { "Content-Type": "application/json" });
-      const said = asked.contents.at(-1).parts[0].text;
-      return setTimeout(() => res.end(JSON.stringify(ai.asleep ? { error: { code: 503, status: "UNAVAILABLE", message: "x" } } : { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ text: `${said.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }) }] }, finishReason: "STOP", index: 0 }] })), 300);
+    const rule = asked.systemInstruction.parts[0].text;
+    const send = (status, out, wait = 0) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      setTimeout(() => res.end(JSON.stringify(status === 200 ? { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(out) }] }, finishReason: "STOP", index: 0 }] } : { error: { code: status, message: "x" } })), wait);
+    };
+    // 가입 때 말씀 나누기
+    if (/분류 이름으로 바꾼다|가장 가까운 하나로 나눈다/.test(rule)) {
+      ai.sorts.push(asked);
+      return send(200, { items: rule.includes("분류 이름") ? ["등산", "노래", "<b>"] : ["말벗"] });
     }
-    if (asked.system.includes("짧은 댓글을 단다")) {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ id: "msg_4", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
-    }
-    if (asked.system.includes("친구에게 보낼 편지")) {
+    if (rule.includes("짧은 댓글을 단다")) return send(200, { text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." });
+    if (rule.includes("친구에게 보낼 편지")) {
       ai.letters.push(asked);
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ id: "msg_3", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text: JSON.stringify({ text: "주말에 시장에 같이 가실래요" }) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+      return send(200, { text: "주말에 시장에 같이 가실래요" });
     }
-    ai.asked.push(asked);
-    res.writeHead(ai.broken ? 400 : 200, { "Content-Type": "application/json" });
-    const text = JSON.stringify({ text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" });
-    setTimeout(() => res.end(JSON.stringify(ai.broken ? { type: "error", error: { type: "invalid_request_error", message: "x" } } : { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })), 300);
+    if (rule.includes("받아쓰기 도우미")) {
+      ai.asked.push(asked);
+      return send(ai.broken ? 400 : 200, { text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" }, 300);
+    }
+    // 말동무
+    ai.talks.push(asked);
+    send(ai.asleep ? 503 : 200, { text: `${asked.contents.at(-1).parts[0].text.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }, 300);
   });
 });
 await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, ANTHROPIC_API_KEY: "test", ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
 let out = "";
 server.stdout.on("data", (d) => (out += d));
 server.stderr.on("data", (d) => (out += d));
@@ -239,7 +234,7 @@ try {
   // 말로 쓴 편지는 AI가 정리해 보여주고, 말한 그대로로 되돌릴 수 있다. 친구가 보낸 편지는 보내지 않는다
   await v.getByText("AI가 이렇게 정리했어요").waitFor();
   assert.equal(await v.getByRole("textbox").inputValue(), "주말에 시장에 같이 가실래요");
-  assert.ok(ai.letters.length === 1 && !JSON.stringify(ai.letters[0].messages).includes("두부"));
+  assert.ok(ai.letters.length === 1 && !JSON.stringify(ai.letters[0].contents).includes("두부"));
   await shot(v, "letter-tidy");
   await btn(v, "말한 그대로 보기").click();
   assert.equal(await v.getByRole("textbox").inputValue(), "어 그 주말에 주말에 시장에 같이 가실래요");
@@ -701,7 +696,7 @@ try {
     assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
     // 다른 버튼을 더 누르지 않아도 된다. 처음 한 번만 동의를 여쭙는다
     await v.getByText("브라우저 회사의 서버로").waitFor();
-    await v.getByText("AI 회사(미국 앤트로픽)").waitFor();
+    await v.getByText("AI 회사(미국 구글)").waitFor();
     assert.equal((await v.request.post("/api/ai/tidy", { data: { text: "잠" } })).status(), 403);
     await shot(v, "speech-consent");
     await btn(v, "동의하고 말하기").click();
@@ -712,7 +707,7 @@ try {
     await btn(v, "직접 고칠게요").waitFor();
     const box = v.getByRole("textbox");
     assert.equal(await box.inputValue(), "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?");
-    assert.ok(ai.asked.length === 1 && ai.asked[0].messages[0].content.includes("어 요즘 잠이 잘 안 와요 잠이 다들"));
+    assert.ok(ai.asked.length === 1 && ai.asked[0].contents[0].parts[0].text.includes("어 요즘 잠이 잘 안 와요 잠이 다들"));
     await btn(v, "말한 그대로 보기").click();
     assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요");
     await btn(v, "정리한 글로 보기").click();
@@ -722,7 +717,7 @@ try {
     await btn(v, "다 말했어요").click();
     await btn(v, "직접 고칠게요").waitFor();
     assert.equal(await box.inputValue(), "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?");
-    assert.ok(ai.asked[1].messages[0].content.includes("어떻게 하세요 낮잠은 안 자요")); // 처음 말씀에 이어 붙인다
+    assert.ok(ai.asked[1].contents[0].parts[0].text.includes("어떻게 하세요 낮잠은 안 자요")); // 처음 말씀에 이어 붙인다
     await shot(v, "speech-done");
     // 올리는 동안에도 고민방에 녹음 버튼이 나타나지 않는지 응답을 늦춰 확인
     await v.route("**/api/posts", async (r) => { if (r.request().method() === "POST") await new Promise((x) => setTimeout(x, 400)); await r.continue(); });

@@ -117,8 +117,10 @@ export function openDb(file: string): DB {
   if (!all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "ai_due")) db.exec("ALTER TABLE posts ADD COLUMN ai_due INTEGER; ALTER TABLE posts ADD COLUMN ai_text TEXT; ALTER TABLE posts ADD COLUMN ai_ready INTEGER NOT NULL DEFAULT 0; ALTER TABLE posts ADD COLUMN ai_at INTEGER; ALTER TABLE posts ADD COLUMN ai_read_at INTEGER");
   // 가입 때 받던 동의를 이웃과 이야기하기 전으로 옮겼다. 예시 이웃만 확인을 마친 것으로 하고, 나머지 회원에게는 다시 여쭙는다.
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "id_state")) db.exec("ALTER TABLE users ADD COLUMN id_state TEXT; ALTER TABLE users ADD COLUMN id_photo INTEGER; UPDATE users SET id_state='verified' WHERE id<=5; UPDATE users SET consent_at=NULL WHERE id>9");
-  // 말동무의 AI 회사가 앤트로픽에서 구글로 바뀌었다. 예전 동의는 거두고 다시 여쭙는다.
-  if (!one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version) db.exec("UPDATE users SET talk_at=NULL; PRAGMA user_version = 1");
+  // AI 회사가 앤트로픽에서 구글로 바뀌었다(1: 말동무, 2: 글 정리와 댓글). 예전 동의는 거두고 다시 여쭙는다.
+  const version = one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version ?? 0;
+  if (version < 1) db.exec("UPDATE users SET talk_at=NULL");
+  if (version < 2) db.exec("UPDATE users SET tidy_at=NULL, tidy_chat_at=NULL, comment_at=NULL; PRAGMA user_version = 2");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "look")) db.exec("ALTER TABLE users ADD COLUMN look TEXT");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "deco")) db.exec("ALTER TABLE users ADD COLUMN deco TEXT");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
