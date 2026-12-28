@@ -595,8 +595,13 @@ try {
     assert.ok((await spoken()).at(-1).includes("어떤 것을 좋아하세요"));
     // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다
     assert.equal(ai.sorts.length, 0);
-    await reply("일요일마다 산에 가고 저녁에는 노래를 따라 불러요");
+    // 좋아하는 것은 3초 기다린다
+    const likes = "일요일마다 산에 가고 저녁에는 노래를 따라 불러요";
+    await tell(likes);
+    await n.getByText(likes, { exact: true }).waitFor();
+    const since = Date.now();
     await asks(4);
+    assert.ok(Date.now() - since > 2500 && Date.now() - since < 5500, `좋아하는 것의 조용한 시간 ${Date.now() - since}ms`);
     assert.ok((await spoken()).at(-1).startsWith("등산, 노래, 적어 두었어요.")); // 어떻게 적었는지 소리로 알려 드린다
     assert.ok(ai.sorts[0].systemInstruction.parts[0].text.includes("화초"));
     // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 멈추고 버튼을 보여준다

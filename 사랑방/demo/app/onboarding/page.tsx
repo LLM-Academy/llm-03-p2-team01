@@ -19,6 +19,7 @@ const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
 const LAST = ASKS.length;
 const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
+const LONG_PAUSE = 3000; // 좋아하는 것은 생각하며 길게 말씀하시므로 더 기다린다
 const TRIES = 3; // 이만큼 알아듣지 못하면 저절로 다시 묻기를 멈춘다
 const TOO_YOUNG = "사랑방은 만 65세 이상 어르신을 위한 곳이에요. 죄송하지만 지금은 들어오실 수 없어요.";
 
@@ -26,6 +27,12 @@ const Cell = ({ on, label, disabled = false, onClick }: { on: boolean; label: st
   <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className={`min-h-14 rounded-2xl border-2 px-1 leading-tight font-bold disabled:opacity-50 ${on ? "border-bark bg-bark text-white" : "border-line bg-white"}`}>{label}</button>
 );
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2";
+
+// 나이 질문의 두 칸. 크기와 모양은 홈의 '방이와 이야기하기', '새 이웃 만나기'(components/home-tabs.tsx)와 맞춘다.
+const OLD = [
+  { yes: true, id: "old-yes", label: "네", note: "만 65세 이상이에요", color: "bg-sun text-ink active:bg-gold", d: "M5 15l6 6L23 8" },
+  { yes: false, id: "old-no", label: "아니요", note: "아직 안 됐어요", color: "bg-bark text-white active:bg-umber", d: "M7 7l14 14M21 7L7 21" },
+];
 
 type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string; gu: string; speech: boolean };
 const EMPTY: Form = { over65: null, nick: "", interests: [], relation: "", gu: "", speech: false };
@@ -114,7 +121,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     if (heard.current < 0 || !text) return;
     // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 멈춘다.
     if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); } else setStop(text);
-  }, { pause: PAUSE });
+  }, { pause: step === LIKES ? LONG_PAUSE : PAUSE });
   useEffect(() => { ear.current = speech; });
   const speak = () => { missed.current = 0; setStop(""); listen(); };
   const begin = () => { set({ speech: true }); setTyping(false); missed.current = 0; ask(now.current === NICK ? "안녕하세요, 사랑방이에요." : ""); };
@@ -181,8 +188,13 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
           <>
             {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
             {step === AGE ? (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-4">
-                {[true, false].map((yes) => <button key={String(yes)} type="button" aria-pressed={f.over65 === yes} onClick={() => old(yes)} className={`min-h-40 rounded-3xl border-4 px-2 text-[1.8rem] font-extrabold ${f.over65 === yes ? "border-bark bg-bark text-white" : "border-bark bg-butter text-umber"}`}>{yes ? "네" : "아니요"}</button>)}
+              <div className="flex flex-col gap-3">
+                {OLD.map((o) => (
+                  <button key={o.label} type="button" aria-label={o.label} aria-describedby={o.id} aria-pressed={f.over65 === o.yes} onClick={() => old(o.yes)} className={`flex min-h-[calc((100svh-12.1rem)/3)] min-w-0 items-center justify-center gap-4 rounded-3xl px-4 py-2 shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${o.color}`}>
+                    <span className="grid aspect-square w-[min(110px,13svh,32%)] shrink-0 place-items-center rounded-full bg-white text-umber"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={o.d} /></svg></span>
+                    <span className="min-w-0 text-left text-[max(19px,min(1.6rem,8vw))] leading-tight font-extrabold">{o.label}<span id={o.id} className="mt-1 block text-[max(19px,min(.95rem,5vw))] font-normal">{o.note}</span></span>
+                  </button>
+                ))}
               </div>
             ) : !f.speech && !typing ? (
               <div className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
