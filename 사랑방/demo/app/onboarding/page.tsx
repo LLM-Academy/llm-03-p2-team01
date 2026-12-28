@@ -269,7 +269,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
         )}
         <Problem text={stop} />
         <div className="mt-auto flex flex-col gap-2">
-          {step === LAST ? <><button type="button" className="btn line w-full" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
+          {step === LAST ? <><button type="button" className="btn min-h-24! w-full bg-bark text-[max(19px,min(1.5rem,9vw))]! text-white active:bg-umber" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
           {step && step < LAST && !sorting ? <button type="button" className="btn plain self-start" onClick={() => history.back()}>이전</button> : null}
           {step ? null : <Link className="btn plain self-start" href="/" onClick={markHere}>가입하지 않고 둘러보기</Link>}
         </div>
