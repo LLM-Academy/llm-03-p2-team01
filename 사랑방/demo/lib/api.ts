@@ -7,7 +7,7 @@ import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } fr
 import { metrics } from "./metrics.ts";
 import { helpFor } from "./buddy.ts";
 import { COMMENT_AFTER } from "./comment.ts";
-import { AGES, GUEST_LIMIT, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line } from "./options.ts";
+import { AGES, decosIn, GUEST_LIMIT, LOOKS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isTag, type Kind } from "./sort.ts";
 
@@ -24,7 +24,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
+  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; look: Look | null; deco: string | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null; ai_due: number | null; ai_text: string | null; ai_ready: number; ai_at: number | null; ai_read_at: number | null };
@@ -225,7 +225,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidy: agreedTo(u.tidy_at), tidyLetter: agreedTo(u.tidy_chat_at), comment: !!u.comment_at, talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidy: agreedTo(u.tidy_at), tidyLetter: agreedTo(u.tidy_chat_at), comment: !!u.comment_at, talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, look: u.look, deco: decosOf(u),
 });
 
 export function join(db: DB, b: Body) {
@@ -242,20 +242,23 @@ export function join(db: DB, b: Body) {
 const FLAGS = { speech: "speech_at", tidy: "tidy_at", tidyLetter: "tidy_chat_at", comment: "comment_at", talk: "talk_at" } as const;
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at, look: v.look, deco: v.deco };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
   if (!Number.isSafeInteger(id) || id < 1000 || b.id !== id) return getUser(db, id);
   const old = one<User>(db, "SELECT * FROM users WHERE id=?", id);
   if (old && (old.status !== "active" || JSON.stringify(snapshot(old)) === JSON.stringify(b))) return getUser(db, id);
-  const row: Record<string, string | number | null> = { ...profile(b) };
+  const row: Record<string, string | number | null> = { ...profile(b), look: lookIn(b.look) ?? old?.look ?? null, deco: Array.isArray(b.deco) ? decosIn(b.deco, lookIn(b.look) ?? old?.look).join() : (old?.deco ?? null) };
   for (const [k, col] of Object.entries(FLAGS)) row[col] = b[k] === true ? (old?.[col] ?? Date.now()) : null;
   if (old) run(db, `UPDATE users SET ${Object.keys(row).map((k) => `${k}=?`).join(", ")} WHERE id=?`, ...Object.values(row), id);
   else insert(db, "users", { id, cohort: "demo", ...row, created_at: Date.now() });
   return getUser(db, id);
 }
 
+const lookIn = (v: unknown) => LOOKS.find((l) => l === v) ?? null;
+const decosOf = (u: User | undefined) => decosIn(u?.deco?.split(","), u?.look);
+const lookOf = (db: DB, id: number) => { const u = getUser(db, id); return { look: u?.look ?? null, deco: decosOf(u) }; };
 function festival(db: DB) {
   return one<Festival>(db, "SELECT * FROM festivals ORDER BY id DESC LIMIT 1") ?? fail(404, "열린 잔치가 없어요.");
 }
@@ -382,7 +385,7 @@ const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !==
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
-const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST entries/:id/clap"];
+const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST festivals/:id/seat", "POST entries/:id/clap"];
 // 손님 제한. 누구나 쓸 수 있어 AI 사용료가 계속 나갈 수 있으므로 브라우저마다, 그리고 손님 전체로 하루 횟수를 막는다.
 // 숫자는 가정이며 팀이 정한다. 쿠키를 지우면 브라우저 제한은 풀리므로 전체 제한이 꼭 있어야 한다.
 // 기록은 서버 메모리에만 두고 대화 내용은 남기지 않는다.
@@ -424,9 +427,9 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "seats", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
-    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL WHERE id=?", me.id);
+    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
   },
 
@@ -465,6 +468,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return { ok: true };
   },
   // 고민방 글을 방이가 읽는 데 동의. 동의하지 않아도 미리 써 둔 인사는 달린다.
+  "POST me/look": ({ db, me, b }) => {
+    member(me);
+    run(db, "UPDATE users SET look=?, deco=? WHERE id=?", lookIn(b.look) ?? fail(422, "할머니와 할아버지 중에서 골라 주세요."), decosIn(b.deco, lookIn(b.look)).join(), me.id);
+    return { ok: true };
+  },
   "POST me/comment": ({ db, me, b }) => {
     member(me);
     run(db, "UPDATE users SET comment_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
@@ -677,10 +685,23 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return {
       ...f, open: f.closes_at > Date.now(),
       // 응원이 적은 작품을 먼저 보여준다. 순위는 만들지 않는다.
-      entries: list.map((e) => ({ id: e.id, title: e.title, author: card(db, e.user_id), text: e.text, voice: voice(db, e.media_id), claps: claps(db, e.id), clapped: !!one(db, "SELECT 1 FROM claps WHERE entry_id=? AND user_id=?", e.id, me.id), at: e.created_at }))
+      entries: list.map((e) => ({ id: e.id, title: e.title, author: card(db, e.user_id), ...lookOf(db, e.user_id), text: e.text, voice: voice(db, e.media_id), claps: claps(db, e.id), clapped: !!one(db, "SELECT 1 FROM claps WHERE entry_id=? AND user_id=?", e.id, me.id), at: e.created_at }))
         .sort((x, y) => x.claps - y.claps || y.at - x.at),
-      mine: all<Entry>(db, "SELECT * FROM entries WHERE festival_id=? AND user_id=? AND deleted_at IS NULL ORDER BY id DESC", f.id, me.id).map((e) => ({ id: e.id, title: e.title, status: e.status, note: e.note })),
+      mine: all<Entry>(db, "SELECT * FROM entries WHERE festival_id=? AND user_id=? AND deleted_at IS NULL ORDER BY id DESC", f.id, me.id).map((e) => ({ id: e.id, title: e.title, status: e.status, note: e.note, text: e.text, voice: voice(db, e.media_id) })),
+      // 이번 잔치에 실제로 들어온 이웃만 앉힌다. 차단했거나 떠난 이웃은 뺀다.
+      seats: all<{ user_id: number }>(db, "SELECT user_id FROM seats WHERE festival_id=? AND user_id<>? ORDER BY at DESC", f.id, me.id).flatMap(({ user_id }) => {
+        const u = getUser(db, user_id);
+        return u && u.cohort === me.cohort && !blocked(db, me.id, u.id) ? [{ ...card(db, u.id), look: u.look, deco: decosOf(u) }] : [];
+      }),
     };
+  },
+  "POST festivals/:id/seat": ({ db, me, id }) => {
+    member(me);
+    const f = festival(db);
+    if (f.id !== id || f.ends_at <= Date.now()) fail(409, "잔치가 끝났어요. 다음 잔치에서 만나요.");
+    if (!me.look) fail(422, "먼저 내 모습을 골라 주세요.");
+    run(db, "INSERT INTO seats (festival_id, user_id, at) VALUES (?,?,?) ON CONFLICT DO UPDATE SET at=excluded.at", id, me.id, Date.now());
+    return { ok: true };
   },
   "POST festivals/:id/entries": ({ db, me, id, b }) => {
     member(me);

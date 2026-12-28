@@ -333,24 +333,79 @@ try {
   ok("인사 제안을 고쳐 보내고 수락 후 글과 말로 편지 쓰기, 봉투를 눌러 펼치고 다 읽으면 글로 남기");
 
   const festival = async () => {
+    const f = await open(1);
+    // 읽어 주는 소리는 정해 둔 때에 끝난 것으로 한다
+    await f.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.read.push(u.text); window.endSong = () => u.onend?.(); }; });
+    await f.goto("/festival");
+    // 들어가기 전에는 소리가 나지 않고, 들어가면 객석에 앉아 첫 무대를 본다
+    await btn(f, "다정한").waitFor();
+    await shot(f, "festival-door");
+    assert.deepEqual(await f.evaluate(() => window.read), []);
+    // 모습 고르기 → 꾸미기 → 무대, 한 길로만 간다. 모습은 여섯 가지씩이다
+    for (const name of ["내 모습 바꾸기", "꾸미기", "잔치 들어가기"]) assert.equal(await btn(f, name).count(), 0, name);
+    assert.equal(await f.getByRole("region", { name: "내 모습 고르기" }).locator("button img").count(), 6);
+    await shot(f, "festival-look");
+    await btn(f, "할아버지").click();
+    assert.equal(await btn(f, "잔치 들어가기").count(), 0); // 모습을 고른 뒤에 들어간다
+    await btn(f, "할머니").click();
+    await btn(f, "점잖은").click();
+    // 머리에는 하나만 쓰고, 선글라스와는 함께 쓴다
+    await btn(f, "꽃핀").click();
+    await btn(f, "선글라스").click();
+    await btn(f, "꽃모자").click();
+    const on = (name) => btn(f, name).getAttribute("aria-pressed");
+    assert.deepEqual([await on("꽃핀"), await on("선글라스"), await on("꽃모자")], ["false", "true", "true"]);
+    assert.equal(await btn(f, "진주 목걸이").count(), 0); // 스카프를 두른 캐릭터에는 목걸이를 권하지 않는다
+    for (const name of ["중절모", "여름 모자", "반짝이 넥타이"]) assert.equal(await btn(f, name).count(), 0, name); // 할아버지 꾸미기
+    await shot(f, "festival-deco");
+    await btn(f, "잔치 들어가기").click();
+    const seats = f.getByRole("region", { name: "객석" });
+    await seats.getByText("나", { exact: true }).waitFor();
+    await f.getByRole("heading", { name: "순자 님" }).waitFor();
+    assert.equal(await seats.locator('img[src="/character/full/grandma-classy.webp"]').count(), 1);
+    // 관객은 네 명씩 보이고, 더 있으면 버튼으로도 넘긴다
+    const seen = () => seats.locator("ul").evaluate((ul) => { const r = ul.getBoundingClientRect(); return [...ul.children].filter((li) => { const q = li.getBoundingClientRect(); return q.left >= r.left - 2 && q.right <= r.right + 2; }).map((li) => li.textContent); });
+    const first = await seen();
+    assert.equal(first.length, 4);
+    await btn(f, "다음 관객").click();
+    await f.waitForFunction(() => document.querySelector("section[aria-label=객석] ul").scrollLeft > 50);
+    await f.waitForTimeout(700);
+    assert.notDeepEqual(await seen(), first);
+    await btn(f, "이전 관객").click();
+    await f.waitForTimeout(700);
+    assert.deepEqual(await seen(), first);
+    assert.equal(await seats.getByText("순자").count(), 0); // 무대에 선 분은 객석에 없다
+    await f.waitForFunction(() => window.read.some((t) => t.includes("설거지")));
+    assert.equal(await seats.getByRole("listitem").count(), 7); // 여덟 명 가운데 한 분은 무대에 있다
+    await shot(f, "festival");
+    const clap = await btn(f, "박수 보내기").boundingBox();
+    assert.ok(clap.y + clap.height <= (await f.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y, "박수 버튼은 내리지 않아도 보여야 한다");
+    await btn(f, "박수 보내기").click();
+    await btn(f, "박수 보냈어요").waitFor();
+    assert.equal(await f.locator(".petal").count(), 8);
+    await shot(f, "festival-clap");
+    await f.evaluate(() => window.endSong());
+    await f.getByText("곧 다음 분이 올라와요").waitFor();
+    await f.getByRole("heading", { name: "복순 님" }).waitFor(); // 누르지 않아도 다음 무대로 간다
+    await btn(f, "나도 부르기").click();
+    assert.equal(await f.locator("main").getByRole("textbox").count(), 0); // 글자를 치는 칸은 없다
+    await btn(f, "노래 부르기").click();
+    await btn(f, "다 불렀어요").waitFor();
+    await f.waitForTimeout(1200);
+    await btn(f, "다 불렀어요").click();
+    await btn(f, "내 노래 듣기").waitFor();
+    await shot(f, "festival-sung");
+    await btn(f, "동의하고 저장하기").click();
+    await f.getByRole("heading", { name: "내 무대예요" }).waitFor();
+    await f.getByText("지금은 나에게만 보여요").waitFor();
+    await f.getByText("운영자가 확인하고 있어요").waitFor();
+    assert.equal(await seats.getByText("나", { exact: true }).count(), 0);
+    await f.getByText("모든 무대가 끝났어요").waitFor(); // 녹음한 목소리가 저절로 끝까지 나온다
+    assert.equal(await f.evaluate(() => scrollY), 0, "저장하면 무대가 보여야 한다");
+    await shot(f, "festival-mine");
     await a.goto("/festival");
-    await btn(a, "박수 보내기").click();
-    await btn(a, "박수 보냈어요").waitFor();
-    await shot(a, "festival");
-    // 맨 위에서 바로 노래를 부르고, 글자를 치는 칸은 없다
-    assert.equal(await a.locator("main").getByRole("textbox").count(), 0);
-    const sing = await btn(a, "노래 부르기").boundingBox();
-    assert.ok(sing.y < (await a.getByRole("heading", { name: "이웃의 무대" }).boundingBox()).y);
-    await btn(a, "노래 부르기").click();
-    await btn(a, "다 불렀어요").waitFor();
-    await a.waitForTimeout(1200);
-    await btn(a, "다 불렀어요").click();
-    await btn(a, "내 노래 듣기").waitFor();
-    await shot(a, "festival-sung");
-    await btn(a, "동의하고 잔치에 내기").click();
-    await a.getByText("박금자 님의 노래").waitFor();
-    await a.getByText("운영자가 확인하고 있어요").waitFor();
-    ok("노래잔치 박수, 노래 불러 내기");
+    await btn(a, "다정한").waitFor(); // 다시 와도 모습 고르기부터 시작한다
+    ok("노래잔치 객석 입장, 박수, 저절로 다음 무대, 저장하면 내 캐릭터가 무대에 서기");
     await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
     await a.getByRole("link", { name: "자녀 연락처 등록" }).click();
     await a.locator("#care-name").fill("큰딸");
@@ -977,6 +1032,7 @@ try {
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
       if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
+      if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
       if (url === "/lounge") { if (i) await btn(pg, "내 고민 말하기").click(); }
       assert.equal(await pg.locator("header").count(), ["/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
       const inner = !["/", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url);
@@ -1014,7 +1070,7 @@ try {
       const broken = await pg.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((x) => x.decode().catch(() => {}))); return all.filter((x) => !x.naturalWidth).map((x) => x.src); });
       if (broken.length) problems.push(`${url}: 깨진 그림 ${broken.join(", ")}`);
       if (spill) problems.push(`${i ? "200%" : "320px"} ${url}: 버튼 밖으로 나온 그림 ${spill}개`);
-      if (["/", "/buddy", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
+      if (["/", "/buddy", "/meet", "/festival", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
     }
   }));
   assert.deepEqual(problems, []);
