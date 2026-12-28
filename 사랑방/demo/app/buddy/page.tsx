@@ -5,11 +5,16 @@ import Buddy from "@/components/buddy";
 import { HelpCard } from "@/components/buddy-note";
 import { useMe } from "@/components/shell";
 import { useDictation } from "@/components/speech";
-import { api, message, Problem, readAloud, stopSound } from "@/components/ui";
+import { api, Listen, message, Problem, readAloud, stopSound } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
-const PAUSE = 4000;
+const PAUSE = 3000;
+
+// 방이의 말: 왼쪽에 방이 그림과 듣기 버튼, 오른쪽에 말풍선
+const ROW = "flex w-full flex-wrap items-start gap-2";
+const SAYS = "min-w-[min(8.5rem,100%)] flex-1 rounded-3xl rounded-tl-sm bg-white p-4"; // 큰 글자에서는 그림 아래로 내려간다
+const FACE = "w-[min(3.5rem,20vw)]";
 
 // 말로만 주고받는다. 눌러서 말하면 방이가 글과 소리로 대답한다.
 // 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다.
@@ -68,15 +73,20 @@ export default function BuddyTalk() {
   return (
     <div className="page grow">
       <div className="flex flex-col items-center text-center">
-        <Buddy className={lines.length ? "w-[min(120px,40vw)]" : "w-[min(220px,60vw)]"} />
         <h1>{BUDDY.name}와 이야기하기</h1>
         <p className="text-soft">{BUDDY.name}는 사람이 아니라 AI예요.</p>
       </div>
       <ol className="flex flex-col gap-4">
-        {[{ me: false, text: BUDDY.hello }, ...lines].map((l, i) => (
-          <li key={i} className={`max-w-[92%] rounded-3xl p-4 ${l.me ? "self-end bg-bark text-white" : "self-start bg-white text-[1.1rem]"}`}><span className="sr-only">{l.me ? "나" : BUDDY.name}</span><p>{l.text}</p></li>
+        {[{ me: false, text: BUDDY.hello }, ...lines].map((l, i) => l.me ? (
+          <li key={i} className="max-w-[92%] self-end rounded-3xl rounded-tr-sm bg-bark p-4 text-white"><span className="sr-only">나</span><p>{l.text}</p></li>
+        ) : (
+          <li key={i} className={ROW}>
+            {/* 듣는 동안에는 방이의 목소리가 마이크로 들어가지 않게 듣기를 막는다. */}
+            <div className="flex flex-col items-center gap-1"><Buddy className={FACE} /><div inert={speech.on} className={speech.on ? "opacity-50" : ""}><Listen speaker text={l.text} /></div></div>
+            <div className={`${SAYS} text-[1.1rem]`}><span className="sr-only">{BUDDY.name}</span><p>{l.text}</p></div>
+          </li>
         ))}
-        {waiting ? <li role="status" className="flex items-center gap-3 self-start rounded-3xl bg-white p-4 font-bold"><span className="pulse size-4 rounded-full bg-bark" />{BUDDY.name}가 생각하고 있어요</li> : null}
+        {waiting ? <li role="status" className={ROW}><Buddy className={FACE} /><p className={`flex items-center gap-3 font-bold ${SAYS}`}><span className="pulse size-4 shrink-0 rounded-full bg-bark" />{BUDDY.name}가 생각하고 있어요</p></li> : null}
       </ol>
       {help ? (
         <HelpCard help={help} />
