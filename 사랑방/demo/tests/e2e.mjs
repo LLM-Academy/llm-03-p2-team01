@@ -154,32 +154,29 @@ try {
   await a.locator("header").getByRole("link", { name: /내 소식/ }).waitFor();
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
-  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "취미 이야기방", "노래잔치", "게임방"]);
+  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "취미 이야기방", "게임방"]);
   const tabs = await Promise.all((await four.all()).map((t) => t.boundingBox()));
-  const top = tabs.shift(); // 맨 위 한 칸은 두 칸 너비
-  assert.ok(top.y + top.height < tabs[0].y && top.x === tabs[0].x && Math.abs(top.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2, "맨 위는 넓은 한 칸이어야 한다");
-  assert.ok(tabs[0].y === tabs[1].y && tabs[2].y === tabs[3].y && tabs[2].y > tabs[0].y && tabs[0].x === tabs[2].x && tabs[1].x === tabs[3].x && tabs.every((t) => Math.abs(t.width - tabs[0].width) < 3), "네 칸이 두 줄 두 칸이어야 한다");
+  const wide = tabs.splice(0, 2); // 위의 두 칸은 두 칸 너비
+  assert.ok(wide[0].y + wide[0].height < wide[1].y && wide[1].y + wide[1].height < tabs[0].y && wide.every((t) => t.x === tabs[0].x && Math.abs(t.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2), "위의 두 칸은 한 줄에 하나씩 넓어야 한다");
+  assert.ok(tabs[0].y === tabs[1].y && tabs[0].x < tabs[1].x && Math.abs(tabs[0].width - tabs[1].width) < 3, "마지막 줄은 두 칸이어야 한다");
   const welfare = await a.getByRole("link", { name: /오늘의 복지 소식/ }).boundingBox();
   const strip = await a.getByRole("region", { name: "사기 조심" }).boundingBox();
   const menu = await a.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
-  const spare = menu.y - tabs[3].y - tabs[3].height;
-  assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `다섯 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
-  assert.ok(tabs[3].y + tabs[3].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
-  // 낮은 화면에서도 다섯 칸이 첫 화면에 모두 보인다
+  const spare = menu.y - tabs[1].y - tabs[1].height;
+  assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `네 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
+  assert.ok(tabs[1].y + tabs[1].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
+  // 낮은 화면에서도 네 칸이 첫 화면에 모두 보인다
   for (const height of [740, 660]) {
     await a.setViewportSize({ width: 390, height });
     const [end, nav] = await Promise.all([four.last(), a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-    assert.ok(end.y + end.height <= nav.y, `${height}px 화면에서 다섯 칸이 잘린다`);
+    assert.ok(end.y + end.height <= nav.y, `${height}px 화면에서 네 칸이 잘린다`);
     if (shots) await a.screenshot({ path: path.join(shots, `home-${height}.png`) });
   }
-  // 좁은 휴대전화에서도 알림이 한 줄에 들어가고 다섯 칸이 모두 보인다
+  // 좁은 휴대전화에서도 알림이 한 줄에 들어가고 네 칸이 모두 보인다
   await a.setViewportSize({ width: 320, height: 700 });
   const [low, bar] = await Promise.all([four.last(), a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  assert.ok(low.y + low.height <= bar.y + 1, "320px에서 다섯 칸이 첫 화면에 들어가야 한다");
+  assert.ok(low.y + low.height <= bar.y + 1, "320px에서 네 칸이 첫 화면에 들어가야 한다");
   await a.setViewportSize({ width: 390, height: 844 });
-  await four.filter({ hasText: "노래잔치" }).click();
-  await a.waitForURL(/festival/);
-  await a.goto("/");
   assert.equal(await a.getByRole("button", { name: /말로 쓰기|직접 작성/ }).count(), 0);
   await four.filter({ hasText: "게임방" }).click();
   await a.waitForURL(/games/);
@@ -566,25 +563,36 @@ try {
     const reply = async (said) => { await tell(said); await n.getByText(said, { exact: true }).waitFor(); await btn(n, "다 말했어요").click(); };
     const asks = (k) => n.getByText(`질문 ${k} / 5`).waitFor();
     const spoken = () => n.evaluate(() => window.read);
+    // 첫 질문은 나이다. 큰 칸 두 개 중에서 누르고, 네를 누르면 바로 별명으로 간다
+    const box = (name) => n.getByRole("button", { name, exact: true });
+    await asks(1);
+    for (const name of ["네", "아니요"]) assert.ok((await box(name).boundingBox()).height >= 150);
+    await shot(n, "onboarding-age");
+    await box("아니요").click();
+    await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
+    await box("네").click();
+    await asks(2);
     await btn(n, "시작하기", true).waitFor();
     assert.equal(await n.getByText("동의").count(), 0); // 가입할 때는 동의를 묻지 않는다
     await shot(n, "onboarding");
     assert.deepEqual(await spoken(), []); // 누르기 전에는 읽지도 듣지도 않는다
     await btn(n, "시작하기", true).click();
-    // 한 번 누르면 묻고, 듣고, 3초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
+    // 한 번 누르면 묻고, 듣고, 2초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
     await tell("박금자라고 불러 주세요");
     await n.getByText("박금자라고 불러 주세요", { exact: true }).waitFor();
     const from = Date.now();
     await shot(n, "onboarding-say");
-    await asks(2);
-    assert.ok(Date.now() - from > 2000 && Date.now() - from < 5000, `조용한 시간 ${Date.now() - from}ms`);
+    await asks(3);
+    assert.ok(Date.now() - from > 1500 && Date.now() - from < 4000, `조용한 시간 ${Date.now() - from}ms`);
     assert.ok((await spoken())[0].includes("어떻게 불러 드릴까요"));
-    await reply("몰라");
-    await n.getByText("만으로 예순다섯이 넘으셨으면").waitFor(); // 못 알아들으면 다시 여쭙고 또 듣는다
-    await reply("아니요 아직이요");
-    await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
-    await btn(n, "다시 말하기").click();
-    await reply("네 일흔두 살이에요");
+    // 앞으로 돌아가 나이를 다시 눌러도 적어 둔 별명은 남는다
+    await n.evaluate(() => history.go(-2));
+    await asks(1);
+    assert.equal(await box("네").getAttribute("aria-pressed"), "true");
+    await box("네").click();
+    await asks(2);
+    await n.getByText("박금자", { exact: true }).waitFor();
+    await btn(n, "맞아요").click();
     await asks(3);
     assert.ok((await spoken()).at(-1).includes("어떤 것을 좋아하세요"));
     // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다
@@ -608,13 +616,13 @@ try {
     await asks(5);
     await reply("적적해서 이야기 나눌 사람이요");
     await n.getByText("마지막 확인").waitFor();
-    assert.deepEqual(await n.locator("dl dd.break-all").allTextContents(), ["박금자", "만 65세 이상 (70~74세)", "등산, 노래", "해운대구", "말벗"]);
+    assert.deepEqual(await n.locator("dl dd.break-all").allTextContents(), ["만 65세 이상", "박금자", "등산, 노래", "해운대구", "말벗"]);
     // 버튼은 둘뿐이고, 별명만 바꾸면 바로 마지막 화면으로 돌아온다
     assert.deepEqual(await n.locator("form button").allTextContents(), ["별명을 바꿀래요", "사랑방 들어가기"]);
     assert.equal(await n.getByText("동의").count(), 0);
     await shot(n, "onboarding-5");
     await btn(n, "별명을 바꿀래요").click();
-    await asks(1);
+    await asks(2);
     await reply("박금자라고 불러 주세요");
     await n.getByText("마지막 확인").waitFor();
     await btn(n, "사랑방 들어가기").click();
@@ -625,7 +633,7 @@ try {
     await btn(n, "사랑방 들어가기").click();
     await n.getByRole("link", { name: "게임방" }).waitFor();
     const { me } = await (await n.request.get("/api/session")).json();
-    assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], "말벗", "해운대구", false, "70~74세", false, false, false]);
+    assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.age, me.showAge, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], "말벗", "해운대구", false, null, false, false, false]);
     // 새 분류는 설정에서도 보이고 저장된다
     await n.goto("/settings");
     await n.getByText("내 정보 고치기").click();
@@ -1146,7 +1154,7 @@ try {
         if (!i) await shot(pg, "settings-open");
         await btn(pg, "사랑방 떠나기").waitFor();
       }
-      if (url === "/onboarding") { await btn(pg, "직접 작성할게요").click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); for (const v of ["네", "바둑·장기"]) { await btn(pg, v, true).click(); await btn(pg, "다음").click(); } await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); await btn(pg, "동네 친구").click(); await btn(pg, "다음").click(); await pg.getByText("마지막 확인").waitFor(); }
+      if (url === "/onboarding") { await btn(pg, "네", true).click(); await btn(pg, "직접 작성할게요").click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); await btn(pg, "바둑·장기", true).click(); await btn(pg, "다음").click(); await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); await btn(pg, "동네 친구").click(); await btn(pg, "다음").click(); await pg.getByText("마지막 확인").waitFor(); }
       if (css) await pg.addStyleTag({ content: css });
       const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 56).length }));
       // 팀 규칙: 글자는 최소 14pt(약 19px)
