@@ -60,7 +60,7 @@ export async function savePhoto(req: NextRequest) {
   const file = randomUUID();
   await fs.writeFile(path.join(MEDIA_DIR, file), buf);
   try {
-    // for=story: 자유소통방에 올릴 사진. for=id: 뒷자리를 지운 신분증. 없으면 내 얼굴 사진이다.
+    // for=story: 취미 이야기방에 올릴 사진. for=id: 뒷자리를 지운 신분증. 없으면 내 얼굴 사진이다.
     return Response.json((what === "id" ? addId : what === "story" ? addSnap : setPhoto)(getDb(), me, file));
   } catch (e) {
     await fs.rm(path.join(MEDIA_DIR, file), { force: true });

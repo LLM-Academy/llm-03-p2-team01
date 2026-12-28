@@ -154,7 +154,7 @@ export function resetDb(db: DB) {
 
 const addMemories = (db: DB) => MEMORIES.forEach((m) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,'memory',?)", m.id, m.topic, m.text, Date.now()));
 
-// 예시 이웃의 자유소통방 이야기. art는 직접 그린 그림의 이름이다.
+// 예시 이웃의 취미 이야기방 이야기. art는 직접 그린 그림의 이름이다.
 const addHobbies = (db: DB) => {
   const add = (user_id: number, text: string, art: string | null, hours: number, room = "hobby") => {
     if (one(db, "SELECT 1 FROM users WHERE id=? AND cohort='demo' AND status='active'", user_id)) insert(db, "posts", { user_id, room, text, art, created_at: Date.now() - hours * 3_600_000 });
