@@ -376,7 +376,7 @@ try {
   const festival = async () => {
     const f = await open(1);
     // 읽어 주는 소리는 정해 둔 때에 끝난 것으로 한다
-    await f.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.read.push(u.text); window.endSong = () => u.onend?.(); }; });
+    await f.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.read.push(u.text); window.endSong = () => u.onend?.(); }; window.heard = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.heard.push(this); return play.call(this); }; });
     await f.goto("/festival");
     // 들어가기 전에는 소리가 나지 않고, 들어가면 객석에 앉아 첫 무대를 본다
     await btn(f, "다정한").waitFor();
@@ -424,11 +424,15 @@ try {
     await btn(f, "박수 보내기").click();
     await btn(f, "박수 보냈어요").waitFor();
     assert.equal(await f.locator(".petal").count(), 8);
+    // 박수와 환호 소리가 실제로 나고, 노래를 부르러 가면 멎어 녹음에 섞이지 않는다
+    await f.waitForFunction(() => window.heard.length === 1 && window.heard[0].src.endsWith("/sound/cheer.wav") && window.heard[0].currentTime > 0);
     await shot(f, "festival-clap");
     await f.evaluate(() => window.endSong());
     await f.getByText("곧 다음 분이 올라와요").waitFor();
     await f.getByRole("heading", { name: "복순 님" }).waitFor(); // 누르지 않아도 다음 무대로 간다
+    await f.evaluate(() => { window.heard[0].currentTime = 0; return window.heard[0].play(); });
     await btn(f, "나도 부르기").click();
+    assert.ok(await f.evaluate(() => window.heard[0].paused));
     assert.equal(await f.locator("main").getByRole("textbox").count(), 0); // 글자를 치는 칸은 없다
     await btn(f, "노래 부르기").click();
     await btn(f, "다 불렀어요").waitFor();
