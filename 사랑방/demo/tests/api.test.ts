@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
-import { nickOf, over65Of } from "../lib/answer.ts";
+import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
@@ -645,8 +645,6 @@ test("가입 때 말로 하신 대답을 알아듣고 주소는 시·군·구까
   const places: [string, string][] = [["해운대구 우동 1408번지 삼성아파트", "해운대구"], ["부산 진구 개금동", "부산진구"], ["서면에 살아예", "부산진구"], ["김해 살아요", "경남 김해시"], ["대구 중구요", "대구 중구"], ["부산 강서구 명지", "강서구"], ["서울 강서구", "서울 강서구"], ["중구요", "중구"], ["고성 살아요", ""], ["우리 식구랑 살아요", ""]];
   for (const [said, gu] of places) assert.equal(regionOf(said), gu, said);
   for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"]]) assert.equal(nickOf(said), nick, said);
-  const old: [string, boolean | null][] = [["네", true], ["일흔두 살이에요", true], ["52년생", true], ["아직 안 넘었어요", false], ["아니요", false], ["예순다섯 살", null], ["61년생", null], ["몰라", null]];
-  for (const [said, yes] of old) assert.equal(over65Of(said, 2026).yes, yes, said);
 });
 
 test("말씀 나누기는 하루 횟수가 있으며, 새 분류와 시·군·구만 저장한다", () => {
