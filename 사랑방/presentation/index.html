@@ -104,8 +104,8 @@ const F = [
   { id: "festival", name: "노래잔치", bg: "#ffcc00", lead: "2주에 한 번, 집에서 참가하는 부산 노래잔치입니다.",
     steps: [["누르고 바로 부릅니다", "제목이나 글을 적지 않아도 됩니다.", 50, 52.5], ["최대 90초까지 녹음합니다", "먼저 들어 보고, 마음에 들면 냅니다.", 50, 63], ["이웃의 무대에 박수를 보냅니다", "듣기만 하셔도 좋습니다."]],
     note: "운영자가 확인한 노래만 공개하고, 잔치가 끝나면 비공개로 바꿉니다." },
-  { id: "memory", name: "자유소통방", bg: "#faf8f3", lead: "오늘 먹은 점심부터 옛 추억까지, 아무 이야기나 나눕니다.",
-    steps: [["이웃의 하루를 읽고 답합니다", "마음이 맞으면 글에서 바로 친구를 요청합니다.", 50, 32], ["사진 한 장, 말 한마디로 올립니다", "사진 없이 이야기만 올려도 됩니다."], ["옛 부산 이야기가 말문을 엽니다", "영도다리, 전차, 송도해수욕장의 추억을 꺼내 봅니다."]],
+  { id: "memory", name: "취미 이야기방", bg: "#faf8f3", lead: "취미부터 오늘 먹은 점심까지, 이웃과 이야기를 나눕니다.",
+    steps: [["이웃의 하루를 읽고 답합니다", "이름을 누르면 그분의 글을 모아 보고 친구를 요청합니다.", 50, 79.6], ["취미나 일상을 골라 올립니다", "말로 쓰거나 직접 쓰고, 사진도 함께 올릴 수 있습니다."], ["옛 부산 이야기가 말문을 엽니다", "영도다리, 전차, 송도해수욕장의 추억을 꺼내 봅니다."]],
     note: "올린 사진은 회원에게만 보이고, 글을 지우면 함께 지워집니다." },
   { id: "letter", name: "편지함", bg: "#fff1c4", lead: "친구가 된 이웃과는 채팅 대신 편지를 주고받습니다.",
     steps: [["새 편지가 도착합니다", "새 편지가 온 대화를 누르면 편지지가 저절로 펼쳐집니다.", 50, 32], ["편지를 소리로 읽어 드립니다", "‘천천히 듣기’도 있습니다."], ["답장을 보냅니다", "말로 쓰거나 직접 쓰고, 한 번 더 확인한 뒤 보냅니다."]],
@@ -127,7 +127,7 @@ ${F.map((f) => `<section class="slide" id="${f.id}" style="--bg:${f.bg};${f.fg ?
 </section>`).join("")}
 <section class="slide" id="end" style="--bg:#545045;--fg:#fff" aria-label="마무리">
   <h2>말문을 열고, 이웃을 만나, 편지로 이어집니다</h2>
-  <div class="path">${[["buddy-1.jpg", "방이와 말문 열기", 26], ["memory-1.jpg", "이웃과 이야기 나누기", 22], ["meet-1.jpg", "새 이웃 만나기", 34], ["letter-2.jpg", "편지로 이어 가기", 40]].map(([s, c, y]) => `<figure><div class="crop"><img src="images/${s}" alt="" style="margin-top:-${y}%"></div><figcaption>${c}</figcaption></figure>`).join("")}</div>
+  <div class="path">${[["buddy-1.jpg", "방이와 말문 열기", 26], ["memory-1.jpg", "이웃과 이야기 나누기", 17], ["meet-1.jpg", "새 이웃 만나기", 34], ["letter-2.jpg", "편지로 이어 가기", 40]].map(([s, c, y]) => `<figure><div class="crop"><img src="images/${s}" alt="" style="margin-top:-${y}%"></div><figcaption>${c}</figcaption></figure>`).join("")}</div>
   <div class="try">${QR}<p><a href="https://busan-sarangbang.vercel.app">busan-sarangbang.vercel.app</a><br>지금은 가상 회원으로 만든 시연용 데모입니다.<br>실제 어르신과 함께 써 보며 고치는 일이 다음 단계입니다.</p></div>
 </section>`;
 

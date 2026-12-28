@@ -104,12 +104,22 @@ async function games(p) {
   await p.getByText(/5문제 가운데 \d개 맞히셨어요/).waitFor();
   await btn(p, "다른 게임 고르기").click();
   await btn(p, "빨리 보고 고르기").click();
-  await btn(p, "그림 보기").click();
-  const shown = await p.locator("main [role=img]").getAttribute("aria-label");
-  await p.getByText("방금 본 그림은 무엇이었나요?").waitFor();
-  await btn(p, shown, true).click();
-  await p.getByText("맞았어요! 3초 뒤 다음 문제로 넘어가요.").waitFor();
-  await p.getByText("2번째 / 5번 · 그림은 2.5초 보여요").waitFor();
+  // 버튼 없이 3, 2, 1을 센 뒤 그림이 하나에 1초씩 차례로 나온다. 단계마다 그림이 하나씩, 보기는 본 그림 + 2개
+  const quick = async (n) => {
+    await p.getByText(`${n}단계 / 5단계 · 그림 ${n}개를 하나에 1초씩 보여요`).waitFor();
+    await p.getByText("곧 그림이 나와요. 잘 봐 두세요.").waitFor();
+    const seen = [];
+    for (let k = 0; k < n; k++) seen.push(await p.locator(`main [role=img][data-at="${k}"]`).getAttribute("aria-label"));
+    await p.locator("main [aria-pressed]").first().waitFor();
+    assert.equal(await p.locator("main [aria-pressed]").count(), n + 2);
+    for (const name of seen) await btn(p, name, true).click();
+    if (n > 1) await btn(p, "다 골랐어요").click();
+    await p.getByText(`다 맞았어요! 3초 뒤 다음 단계로 넘어가요.`).waitFor();
+  };
+  assert.equal(await btn(p, "그림 보기").count(), 0);
+  await quick(1);
+  await quick(2); // 다 맞히면 아무것도 누르지 않아도 다음 단계로 넘어간다
+  await p.getByText("3단계 / 5단계 · 그림 3개를 하나에 1초씩 보여요").waitFor();
   // 휴대폰 뒤로 가기는 게임만 닫고 게임방에 남는다
   await p.goBack();
   await p.getByRole("heading", { name: "게임방" }).waitFor();
@@ -140,7 +150,7 @@ try {
   await a.evaluate(() => document.fonts.ready);
   assert.deepEqual(await a.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.weight).sort()), ["400", "700", "800"], "나눔스퀘어 세 굵기");
   await shot(a, "home");
-  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["오늘", "친구", "편지함", "설정"]);
+  assert.deepEqual((await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link").allTextContents()).map((t) => t.replace(/\d.*/, "")), ["홈", "친구", "편지함", "설정"]);
   await a.locator("header").getByRole("link", { name: /내 소식/ }).waitFor();
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");

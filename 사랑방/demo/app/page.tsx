@@ -28,7 +28,7 @@ export default function Today() {
         </section>
       ) : null}
       <div className="page gap-4! pt-1!">
-        <h1 className="sr-only">오늘</h1>
+        <h1 className="sr-only">홈</h1>
         <HomeTabs festival={data.festival} admin={me.admin} />
         <ScamTicker />
         <WelfareRow item={data.welfare} />
