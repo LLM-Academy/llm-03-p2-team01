@@ -260,21 +260,19 @@ try {
   assert.equal(new URL(a.url()).pathname, "/friends"); // 수락해도 편지함으로 넘어가지 않는다
   ok("박금자 혼자서 받은 친구 요청 수락");
 
-  await a.goto("/friends");
-  const picks = a.getByRole("article").filter({ hasText: "나와 같은 점" });
-  await a.locator("[aria-controls=picks]").filter({ hasText: "추천 친구" }).filter({ hasText: "3명" }).waitFor();
-  assert.equal(await picks.first().isVisible(), false);
-  await a.locator("[aria-controls=picks]").click();
-  await picks.first().waitFor();
-  assert.equal(await picks.count(), 3);
-  await shot(a, "friends");
-  await picks.filter({ hasText: "정호" }).getByRole("button", { name: "친구 요청하기" }).click();
+  // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
+  assert.equal(await a.getByText("추천 친구").count(), 0);
+  await a.goto("/meet");
+  await a.getByText("1 / 3").waitFor();
+  await a.getByRole("article").filter({ hasText: "정호 님" }).filter({ hasText: "나와 같은 점 5개" }).waitFor();
+  await btn(a, "친구 요청").click();
   assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
   await btn(a, "직접 작성할게요").click();
   await a.getByRole("textbox").fill("시장에 가시면 꼭 들르는 가게가 있으세요? 저는 두부 가게요.");
   await shot(a, "greeting");
   await btn(a, "친구 요청 보내기").click();
-  await picks.nth(1).waitFor();
+  await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
+  await a.goto("/friends");
   await a.locator("[aria-controls=finder]").click();
   await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
   await b.goto("/friends");
@@ -987,6 +985,11 @@ try {
     await w.getByText("모두 보셨어요").waitFor();
     await btn(w, "처음부터 다시 보기").click();
     await w.getByText("1 / 2").waitFor();
+    // 숨기면 그 자리에 다음 이웃이 온다
+    const gone = await name.textContent();
+    await btn(w, `${gone} 숨기기`).click();
+    await w.getByText("1 / 1").waitFor();
+    assert.notEqual(await name.textContent(), gone);
     assert.equal((await (await m.request.get("/api/friends")).json()).requests[0].user.nick, "대변항");
     ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 확인 후 친구 요청");
   };
@@ -1137,7 +1140,7 @@ try {
     for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
-      if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
+      if (url === "/friends") await pg.locator("[aria-controls=finder]").click();
       if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
       if (url === "/games") await btn(pg, i ? "속담 이어 말하기" : "화투 짝 맞추기").click();
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }

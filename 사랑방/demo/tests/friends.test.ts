@@ -23,3 +23,12 @@ test("새로 가입한 회원에게 가상 친구 세 명과 대화 세 개를 �
   addDemoFriends(db, a);
   assert.equal(get(db, a, "mailbox").boxes.length, 2);
 });
+
+test("박금자가 처음 이웃과 모두 친구가 되어도 새 가상 이웃 세 명을 소개한다", () => {
+  const db = openDb(":memory:");
+  const picks = () => (handle(db, getUser(db, 1), "GET", ["meet"]) as { picks: { nick: string }[] }).picks.map((p) => p.nick);
+  assert.deepEqual(picks(), ["정호", "동수", "순자"]); // 처음 자료의 순서는 그대로다
+  run(db, "DELETE FROM picks");
+  run(db, "UPDATE users SET recommend=0 WHERE id IN (2,3,4,5)");
+  assert.deepEqual(picks(), ["미자", "상철", "기태"]);
+});

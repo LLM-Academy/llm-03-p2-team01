@@ -5,7 +5,7 @@ import Gate from "@/components/gate";
 import Greet from "@/components/greet";
 import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
-import { Loading, Safety, useApi, type Person } from "@/components/ui";
+import { api, Loading, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
 type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; age: string | null; gu: string | null };
 const SMALL = 80; // 사진은 이보다 작게 줄이지 않는다. 글자를 크게 키워 자리가 모자라면 아래로 밀어 본다.
@@ -30,7 +30,7 @@ function useFit(note: string) {
   return box;
 }
 
-function Card({ who, note, onNext, onAsk }: { who: Neighbor; note: string; onNext: () => void; onAsk: () => void }) {
+function Card({ who, note, onPrev, onNext, onAsk }: { who: Neighbor; note: string; onPrev?: () => void; onNext: () => void; onAsk: () => void }) {
   const box = useFit(note);
   const facts = [who.age, who.gu].filter(Boolean).join(" · ");
   return (
@@ -43,12 +43,14 @@ function Card({ who, note, onNext, onAsk }: { who: Neighbor; note: string; onNex
         <div className="flex flex-col gap-2 px-4 pt-3 pb-4">
           <div className="flex flex-wrap items-baseline gap-x-3"><h2 className="text-[1.4rem]!">{who.nick} 님</h2>{facts ? <p>{facts}</p> : null}</div>
           <ul aria-label="좋아하는 것" className="flex flex-wrap gap-2">{who.interests.map((t) => <li key={t} className="rounded-full bg-butter px-3 py-1 font-bold text-umber">{t}</li>)}</ul>
-          <p className="leading-snug"><span className="font-bold text-bark">나와 같은 점 </span>{who.same.join(", ")}</p>
+          <p className="leading-snug"><span className="font-bold text-bark">나와 같은 점 {who.same.length}개 </span>{who.same.join(", ")}</p>
         </div>
       </article>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))] gap-3">
-        <button className="btn line" onClick={onNext}>다음 이웃</button>
-        <button className="btn main" onClick={onAsk}>친구 요청</button>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5rem,100%),1fr))] gap-3">
+        {/* 첫 이웃에서도 자리를 지켜 "다음 이웃" 버튼이 움직이지 않게 한다. */}
+        <button className="btn line px-1!" disabled={!onPrev} onClick={onPrev}>이전 이웃</button>
+        <button className="btn line px-1!" onClick={onNext}>다음 이웃</button>
+        <button className="btn main px-1!" onClick={onAsk}>친구 요청</button>
       </div>
     </>
   );
@@ -60,8 +62,11 @@ export default function Meet() {
   const [at, setAt] = useState(0);
   const [asking, setAsking] = useState(false);
   const [sent, setSent] = useState("");
+  const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const who = data.picks[at];
+  // 숨기면 목록에서 빠지고 같은 자리에 다음 이웃이 온다.
+  const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); setSent(""); await reload(); });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
     <div className="page gap-3! overflow-x-clip pt-1! pb-2!">
@@ -73,11 +78,12 @@ export default function Meet() {
         <Greet key={who.id} who={who} onCancel={() => setAsking(false)} onDone={() => { setSent(who.nick); reload().then(() => setAsking(false)); }} />
       ) : who ? (
         <>
-          <Card key={who.id} who={who} note={sent} onNext={() => move(at + 1)} onAsk={() => { setSent(""); setAsking(true); }} />
+          <Card key={who.id} who={who} note={sent} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} onAsk={() => { setSent(""); setAsking(true); }} />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {at ? <button className="btn plain" onClick={() => move(at - 1)}>이전 이웃</button> : <span />}
+            <button className="btn plain" disabled={busy} aria-label={`${who.nick} 님 숨기기`} onClick={() => hide(who.id)}>숨기기</button>
             <Safety key={who.id} who={who} kind={who.photo ? "photo" : undefined} target={who.photo ?? undefined} onBlocked={reload} />
           </div>
+          <Problem text={problem} />
         </>
       ) : (
         <div className="card">
