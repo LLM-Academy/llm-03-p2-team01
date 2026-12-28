@@ -38,7 +38,7 @@ const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation
 const GUEST_PATHS = ["/", "/buddy", "/games", "/welfare", "/scam", "/onboarding"];
 
 const NAV = [
-  { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
+  { href: "/", label: "홈", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
   { href: "/friends", label: "친구", d: "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M19 13a3.5 3.5 0 1 0-1-6.8M20 16c3 .5 5 3 5 8" },
   { href: "/letters", label: "편지함", d: ENVELOPE },
 ];
