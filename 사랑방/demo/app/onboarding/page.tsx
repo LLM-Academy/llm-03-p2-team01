@@ -19,6 +19,7 @@ const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
 const LAST = ASKS.length;
 const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
+const LONG_PAUSE = 3000; // 좋아하는 것은 생각하며 길게 말씀하시므로 더 기다린다
 const TRIES = 3; // 이만큼 알아듣지 못하면 저절로 다시 묻기를 멈춘다
 const TOO_YOUNG = "사랑방은 만 65세 이상 어르신을 위한 곳이에요. 죄송하지만 지금은 들어오실 수 없어요.";
 
@@ -114,7 +115,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     if (heard.current < 0 || !text) return;
     // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 멈춘다.
     if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); } else setStop(text);
-  }, { pause: PAUSE });
+  }, { pause: step === LIKES ? LONG_PAUSE : PAUSE });
   useEffect(() => { ear.current = speech; });
   const speak = () => { missed.current = 0; setStop(""); listen(); };
   const begin = () => { set({ speech: true }); setTyping(false); missed.current = 0; ask(now.current === NICK ? "안녕하세요, 사랑방이에요." : ""); };
