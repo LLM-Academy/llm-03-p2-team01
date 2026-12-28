@@ -1,0 +1,39 @@
+# main이 바뀌면 사랑방/demo를 Vercel(busan-sarangbang)에 배포한다.
+# GitHub 환경 production에 비밀값 VERCEL_TOKEN과 변수 VERCEL_ORG_ID, VERCEL_PROJECT_ID가 있어야 한다.
+name: 사랑방 데모 배포
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 병합이 이어지면 앞의 배포를 끝낸 뒤 가장 최근 것만 배포한다.
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: 사랑방/demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24
+      # Vercel에는 demo 폴더만 올라가므로 발표자료를 먼저 복사한다.
+      - run: node scripts/presentation.mjs
+      - name: Vercel에 배포
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@69.10.0 deploy --prod --yes
