@@ -768,7 +768,7 @@ try {
     for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
     const under = async () => (await btn(w, "친구 요청").boundingBox()).y + 56 - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y;
     const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
-    assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 280, `사진은 정사각형 ${photo.width}x${photo.height}`);
+    assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 250, `사진은 정사각형 ${photo.width}x${photo.height}`);
     assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
     // 모든 내용이 한 화면에 들어온다
     const fits = () => w.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
@@ -986,7 +986,7 @@ try {
         if (!i) await shot(pg, "settings");
         // 사진과 이름, 그 아래 두 버튼만 먼저 보이고 나머지는 접혀 있다
         assert.equal(await pg.locator("details[open]").count(), 0);
-        if (!i) assert.ok(await pg.evaluate(() => [...document.querySelectorAll('main a[href="/care"], main a[href="/meds"]')].every((x) => x.getBoundingClientRect().bottom < innerHeight - 90)));
+        if (!i) assert.ok(await pg.evaluate(() => [...document.querySelectorAll('main a[href="/care"], main a[href="/meds"]')].every((x) => x.getBoundingClientRect().bottom < innerHeight - 122)));
         for (const f of await pg.locator("details > summary").all()) await f.click();
         if (!i) await shot(pg, "settings-open");
         await btn(pg, "사랑방 떠나기").waitFor();

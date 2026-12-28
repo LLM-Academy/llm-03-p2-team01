@@ -13,11 +13,11 @@ const TABS = [
 ];
 
 // 홈 맨 위의 한 칸, 두 칸, 두 칸. 운영자에게는 방이와 이웃 만나기가, 노래잔치가 끝나면 그 칸이 빠지고 마지막 칸이 넓어진다.
-// 높이는 화면에서 윗줄과 하단 메뉴(합쳐서 8.6rem)를 뺀 만큼이라, 첫 화면이 다섯 칸으로 가득 찬다. 낮은 화면에서는 그림이 작아진다.
+// 높이는 화면에서 윗줄과 하단 메뉴(합쳐서 10.6rem)를 뺀 만큼이라, 첫 화면이 다섯 칸으로 가득 찬다. 낮은 화면에서는 그림이 작아진다.
 export default function HomeTabs({ festival, admin }: { festival: boolean; admin: boolean }) {
   const tabs = TABS.filter((t) => (t.href !== "/festival" || festival) && (t.href !== "/meet" || !admin));
   return (
-    <nav aria-label="오늘의 이야기" className="grid min-h-[calc(100svh-8.6rem-env(safe-area-inset-bottom))] auto-rows-fr grid-cols-2 gap-3">
+    <nav aria-label="오늘의 이야기" className="grid min-h-[calc(100svh-10.6rem-env(safe-area-inset-bottom))] auto-rows-fr grid-cols-2 gap-3">
       {admin ? null : (
         <Link href="/buddy" className="col-span-2 flex min-w-0 items-center justify-center gap-4 rounded-3xl bg-sun px-4 py-2 text-ink shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-gold">
           <Buddy className="w-[min(140px,16svh,38%)] shrink-0" />

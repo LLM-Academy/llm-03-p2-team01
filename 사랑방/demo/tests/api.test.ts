@@ -109,6 +109,7 @@ test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", 
   assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
   call(2, `POST letters/${letters[0].id}/open`);
   assert.deepEqual([box(2).unread, box(2).last], [0, "안녕하세요"]);
+  assert.deepEqual([box(2).reply, box(1).reply], [true, false]); // 읽고 답장하지 않은 사람에게만 답장하기를 보여준다
   status(404, () => call(4, `GET mailbox/${id}`));
 });
 
