@@ -22,13 +22,13 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, look TEXT, deco TEXT, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS entries (
   text TEXT, media_id INTEGER REFERENCES media(id), status TEXT NOT NULL DEFAULT 'pending', note TEXT, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
   UNIQUE (user_id, req_key));
 CREATE TABLE IF NOT EXISTS claps (entry_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (entry_id, user_id));
+CREATE TABLE IF NOT EXISTS seats (festival_id INTEGER NOT NULL, user_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (festival_id, user_id));
 CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL, reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL);
@@ -76,6 +77,24 @@ CREATE TABLE IF NOT EXISTS care_alerts (
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
 // 가상 회원의 나이대
 const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
+// 가상 회원의 노래잔치 캐릭터와 객석. 화면에 가상 자료라고 밝힌다.
+const DEMO_LOOKS: Record<number, string> = { 1: "grandma", 2: "grandpa", 3: "grandma-hobby", 4: "grandpa-classy", 5: "grandma-lively", 6: "grandpa-steady", 7: "grandma-trendy", 8: "grandma-steady" };
+// 박금자까지 여덟 명이 참여한 잔치로 보이게 한다. 여러 번 불러도 한 번만 들어간다.
+const DEMO_SONGS: [number, string, string][] = [
+  [2, "시장에서 흥얼거린 노래", "사진 찍으러 시장에 가면 가게마다 노래가 나옵니다. 따라 흥얼거리다 보면 발걸음이 가벼워져요."],
+  [6, "새벽 산책길 한 곡", "해 뜨기 전 바닷가를 걸으며 부릅니다. 듣는 사람이 갈매기뿐이라 마음껏 불러요."],
+  [7, "라디오 따라 부르기", "아침마다 라디오를 틀고 화분에 물을 주면서 불러요. 이제는 화분도 다 외웠을 거예요."],
+  [8, "김치 담그며 한 곡", "배추를 절여 놓고 기다릴 때 부르던 노래예요. 한 곡 부르고 나면 허리 아픈 것도 잊어버려요."],
+];
+const addAudience = (db: DB) => {
+  // 없앤 모습을 고른 회원은 다정한 모습으로 바꾼다.
+  run(db, "UPDATE users SET look=substr(look, 1, 7) WHERE look LIKE '%-warm' OR look LIKE '%-witty'");
+  // 박금자와 정호는 시연하는 사람이 모습을 바꿀 수 있으므로 비어 있을 때만 정한다.
+  for (const [id, look] of Object.entries(DEMO_LOOKS)) run(db, "UPDATE users SET look=? WHERE id=? AND cohort='demo' AND status='active' AND (look IS NULL OR id>2)", look, Number(id));
+  for (const [id, deco] of [[6, "fedora"], [7, "sunglasses"], [3, "flower"], [4, "panama"], [5, "pin"], [8, "pearls"]] as const) run(db, "UPDATE users SET deco=? WHERE id=? AND cohort='demo' AND status='active'", deco, id);
+  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT 1, id, ? FROM users WHERE id=? AND status='active'", Date.now() - id * 60_000, id);
+  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', 'seed-song', f.created_at + ? FROM festivals f, users u WHERE f.id=1 AND u.id=? AND u.status='active'", title, text, id * 3_600_000, id);
+};
 
 export function openDb(file: string): DB {
   const db = new DatabaseSync(file);
@@ -102,12 +121,15 @@ export function openDb(file: string): DB {
   const version = one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version ?? 0;
   if (version < 1) db.exec("UPDATE users SET talk_at=NULL");
   if (version < 2) db.exec("UPDATE users SET tidy_at=NULL, tidy_chat_at=NULL, comment_at=NULL; PRAGMA user_version = 2");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "look")) db.exec("ALTER TABLE users ADD COLUMN look TEXT");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "deco")) db.exec("ALTER TABLE users ADD COLUMN deco TEXT");
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
     addLetters(db);
     addMemories(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
     if (old) addHobbies(db);
+    addAudience(db);
   }
   return db;
 }
@@ -255,4 +277,5 @@ function seed(db: DB) {
   insert(db, "claps", { entry_id: 1, user_id: 3 });
   insert(db, "claps", { entry_id: 1, user_id: 5 });
   addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
+  addAudience(db); // 편지함의 이웃도 함께 앉으므로 그 뒤에 부른다
 }
