@@ -145,6 +145,7 @@ export function openDb(file: string): DB {
   if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
     addLetters(db);
+    addNeighbors(db);
     addMemories(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
     // 한 달짜리로 만들어 둔 첫 잔치를 2주로 줄인다.
@@ -197,6 +198,18 @@ const addLetters = (db: DB) => {
   neighbor(7, "옥자", ["노래", "화초"], "수영구");
   neighbor(8, "복순", ["요리", "옛날이야기"], "서구");
   addTalks(db, 1, "금자");
+};
+
+// 새 이웃 만나기를 채울 가상 이웃 세 명. 박금자가 처음 이웃과 모두 친구가 된 뒤에도 소개할 사람이 남는다.
+// 처음 자료의 추천 순서와 교류 지표가 달라지지 않도록 점수를 낮게, 가입일을 최근으로 둔다. 이미 있는 번호는 건드리지 않는다.
+const addNeighbors = (db: DB) => {
+  const joined = Date.now() - 10 * DAY;
+  const add = (id: number, nick: string, interests: string[], relation: string, gu: string) => {
+    if (!one(db, "SELECT 1 FROM users WHERE id=?", id)) insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation, gu, show_gu: 1, recommend: 1, id_state: "verified", consent_at: joined, created_at: joined });
+  };
+  add(10, "미자", ["요리", "산책"], "취미 친구", "해운대구");
+  add(11, "기태", ["화초", "노래"], "동네 친구", "남구");
+  add(12, "상철", ["사진", "시장 나들이"], "동네 친구", "사하구");
 };
 
 // 영길, 옥자, 복순과 나눈 가상 대화를 그 회원의 편지함에 넣는다.
@@ -299,5 +312,6 @@ function seed(db: DB) {
   insert(db, "claps", { entry_id: 1, user_id: 3 });
   insert(db, "claps", { entry_id: 1, user_id: 5 });
   addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
+  addNeighbors(db);
   addAudience(db); // 편지함의 이웃도 함께 앉으므로 그 뒤에 부른다
 }

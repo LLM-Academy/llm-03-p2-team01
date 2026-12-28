@@ -2,16 +2,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import Gate from "@/components/gate";
-import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Envelope, House, Loading, Name, Problem, Safety, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
+import { api, Confirm, House, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
 
-type Pick = Person & { same: string[] };
-type Friends = { on: boolean; requests: { id: number; user: Person; greeting: string }[]; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
+type Friends = { requests: { id: number; user: Person; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
-const PEOPLE = "M10 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 24c0-5 3-8 7-8s7 3 7 8M22 9v8M18 13h8";
 // 누르면 아래에 목록이 열리는 큰 상자. 새 요청이 있으면 노랗게 눈에 띈다.
 function Fold({ id, title, note, alert = false, d, open, onClick }: { id: string; title: string; note: string; alert?: boolean; d: string; open: boolean; onClick: () => void }) {
   return (
@@ -43,14 +39,11 @@ export default function FriendsPage() {
   const { me, refresh } = useMe();
   const router = useRouter();
   const { data, error, reload } = useApi<Friends>("friends", 5000);
-  const [greet, setGreet] = useState(0);
   const [open, setOpen] = useState(false);
   const [made, setMade] = useState(""); // 방금 친구가 된 이웃
-  const [picking, setPicking] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
-  const hide = (id: number) => act(async () => { await api("POST", `picks/${id}`, { action: "hide" }); await reload(); });
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); refresh(); await reload(); });
   return (
     <div className="page">
@@ -77,33 +70,16 @@ export default function FriendsPage() {
       </div>
       </div>
       <Problem text={problem} />
-      {me.admin ? null : (
-        <>
-          <Fold id="picks" title="추천 친구" note={data.picks.length ? `오늘 ${data.picks.length}명` : !me.verified ? "본인 확인이 필요해요" : data.on ? "오늘은 없어요" : "꺼져 있어요"} d={PEOPLE} open={picking} onClick={() => setPicking(!picking)} />
-          <section id="picks" aria-label="추천 친구" hidden={!picking}>
-          {!me.verified ? <Gate /> : data.picks.length ? data.picks.map((p) => greet === p.id ? (
-            <div key={p.id} className="flex flex-col gap-2 py-3">
-              <Greet who={p} onCancel={() => setGreet(0)} onDone={() => { setGreet(0); reload(); }} />
-              <Safety who={p} onBlocked={() => { setGreet(0); reload(); }} />
-            </div>
-          ) : (
-            <article key={p.id} className="item gap-2!">
-              <div className="flex items-center gap-4"><span className="relative shrink-0 rounded-full border-4 border-sun p-1"><House who={p} size={64} /><span className="absolute -right-2 -bottom-2 min-w-8 rounded-full border-2 border-white bg-coral px-1.5 text-center text-[.95rem] leading-snug font-bold text-white" aria-hidden="true">{p.same.length}</span></span><div className="min-w-0"><p className="font-extrabold">{p.nick} 님</p><p className="leading-snug"><span className="block text-soft">나와 같은 점 {p.same.length}개</span>{p.same.join(", ")}</p></div></div>
-              <div className="flex flex-wrap gap-2"><button className="btn main flex-1" onClick={() => setGreet(p.id)}>친구 요청하기</button><button className="btn plain" disabled={busy} aria-label={`${p.nick} 님 숨기기`} onClick={() => hide(p.id)}>숨기기</button></div>
-            </article>
-          )) : <p className="pt-2 text-soft">{data.on ? "오늘은 추천할 친구가 더 없어요. 내일 다시 들러 주세요." : "이웃 소개가 꺼져 있어요. 설정에서 켤 수 있어요."}</p>}
-          </section>
-        </>
-      )}
       <section>
         <h2 className="text-[1.5rem]!">내 친구</h2>
         {data.friends.length ? data.friends.map((c) => (
-          <div key={c.id} className="item">
-            <Name who={c.user} />
-            <div className="flex flex-wrap gap-2 [&>.btn]:px-3 max-[400px]:[&>.btn]:px-2 max-[400px]:[&>.btn]:text-[max(19px,.95rem)] [&>button]:border-2 [&>button]:border-line [&>button]:no-underline">
-              <Link className="btn line grow" href={`/letters/${c.id}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>
-              <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />
-            </div>
+          // 프로필을 누르면 바로 대화방으로 간다. 친구 끊기는 옆에 따로 두고 한 번 더 묻는다.
+          <div key={c.id} className="item flex-row! flex-wrap items-center gap-2! border-2 border-line p-3! [&>button]:border-2 [&>button]:border-line [&>button]:px-2 [&>button]:no-underline">
+            <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-2 rounded-2xl p-1 active:bg-butter" href={`/letters/${c.id}`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
+              <House who={c.user} size={56} />
+              <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
+            </Link>
+            <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />
           </div>
         )) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
