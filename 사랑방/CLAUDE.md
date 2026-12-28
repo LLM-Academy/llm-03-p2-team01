@@ -15,7 +15,6 @@
 | `presentation/` | 발표자료(`index.html`, 사진은 `images/`, 글꼴은 `fonts/`). `demo/`가 빌드할 때 복사해 `/presentation` 주소로 보여준다 |
 | `design/` | 디자인 자료. `character/`는 캐릭터 원본 그림, `ui_reference/`는 색·글꼴·화면 참고 이미지와 출처(`uisource.md`) |
 | `research/` | 조사 자료와 출처. 파일 목록은 `research/README.md`에 있다. `홈_콘텐츠_근거.md`에 홈 복지 소식·옛이야기의 근거가 있다 |
-| `todo/` | 아직 하지 않은 일의 메모 |
 | `.claude/skills/validate-business-plan/` | 기획안의 숫자와 주장을 검증하는 스킬 |
 
 ## 핵심 내용
