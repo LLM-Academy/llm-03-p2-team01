@@ -185,7 +185,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
       <div className="card">
         <h2>말씀을 글로 바꿔 드릴까요?</h2>
         <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. {brief || letter ? "상대에게는 글만 가요." : "사랑방에는 글만 남아요."}</p>
-        {tidy ? <p>바뀐 글은 AI 회사(미국 앤트로픽)에 보내 읽기 쉽게 정리해요. 그 회사에 30일 동안 보관될 수 있어요. {letter ? "보내기 전에 꼭 보여 드려요. 친구가 보낸 편지는 AI에 보내지 않아요." : "올리기 전에 꼭 보여 드려요."}</p> : null}
+        {tidy ? <p>바뀐 글은 AI 회사(미국 구글)에 보내 읽기 쉽게 정리해요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. {letter ? "보내기 전에 꼭 보여 드려요. 친구가 보낸 편지는 AI에 보내지 않아요." : "올리기 전에 꼭 보여 드려요."}</p> : null}
         <button className="btn main" onClick={agree}>동의하고 말하기</button>
         <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
       </div>

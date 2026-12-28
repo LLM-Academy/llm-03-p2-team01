@@ -1,4 +1,21 @@
 export const INTERESTS = ["시장 나들이", "산책", "노래", "요리", "화초", "사진", "바둑·장기", "옛날이야기"];
+// 노래잔치에서 쓰는 내 캐릭터. 본인이 고른다. 옆 사람에게 잘리지 않고 머리부터 발끝까지 나오는 여섯 가지씩만 둔다. 그림은 public/character/full에 같은 이름으로 있다(design/character/cut_characters.cjs로 오려낸다). 처음부터 있던 다정한 모습은 이름 뒤에 아무것도 붙지 않는다.
+export const STYLES = { "": "다정한", "-classy": "점잖은", "-lively": "활기찬", "-trendy": "멋쟁이", "-hobby": "취미 많은", "-steady": "든든한" } as const;
+export const KINDS = { grandma: "할머니", grandpa: "할아버지" } as const;
+export type Kind = keyof typeof KINDS;
+export type Look = `${Kind}${keyof typeof STYLES}`;
+export const looksOf = (kind: Kind) => Object.entries(STYLES).map(([style, name]) => ({ look: `${kind}${style}` as Look, name }));
+// 캐릭터에 덧씌우는 꾸미기. 선글라스는 함께 쓰고 나머지는 할머니와 할아버지가 다르다. 머리에는 하나만 쓴다.
+export const DECOS = { sunglasses: "선글라스", fedora: "중절모", panama: "여름 모자", bowtie: "반짝이 넥타이", flower: "꽃모자", pin: "꽃핀", pearls: "진주 목걸이" } as const;
+export type Deco = keyof typeof DECOS;
+const DECOS_OF: Record<Kind, Deco[]> = { grandma: ["sunglasses", "flower", "pin", "pearls"], grandpa: ["sunglasses", "fedora", "panama", "bowtie"] };
+export const kindOf = (look: Look): Kind => (look.startsWith("grandma") ? "grandma" : "grandpa");
+export const decosFor = (look: Look) => DECOS_OF[kindOf(look)];
+const HEAD: Deco[] = ["fedora", "panama", "flower", "pin"];
+export const wear = (now: Deco[], d: Deco): Deco[] => (now.includes(d) ? now.filter((x) => x !== d) : [...now.filter((x) => !HEAD.includes(d) || !HEAD.includes(x)), d]);
+// 모르는 이름과 그 모습에 없는 꾸미기는 버리고 차례를 맞춘다. 머리에 쓰는 것이 둘이면 앞의 것만 남긴다.
+export const decosIn = (v: unknown, look: Look | null | undefined): Deco[] => (look ? decosFor(look) : []).filter((d) => Array.isArray(v) && v.includes(d)).filter((d, _, all) => !HEAD.includes(d) || d === all.find((x) => HEAD.includes(x)));
+export const LOOKS: Look[] = [...looksOf("grandma"), ...looksOf("grandpa")].map((l) => l.look);
 export const RELATIONS = ["말벗", "취미 친구", "동네 친구"];
 // 홈 맨 위의 AI 캐릭터. 이름과 첫인사는 임시이며 여기서 바꾼다.
 // 가입하지 않은 손님이 방이와 이야기할 수 있는 하루 횟수. 브라우저마다, 그리고 손님 전체로 센다. 숫자는 가정이다.

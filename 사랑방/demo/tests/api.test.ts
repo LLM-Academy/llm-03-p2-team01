@@ -6,7 +6,7 @@ import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
 import { nickOf, over65Of } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
-import { GUEST_LIMIT } from "../lib/options.ts";
+import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
@@ -597,17 +597,23 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("말동무의 AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
+test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "talk-")), "old.sqlite");
   const old = openDb(file);
   old.exec("UPDATE users SET talk_at=1 WHERE id=1; PRAGMA user_version = 0");
   old.close();
   const now = openDb(file);
   assert.equal(getUser(now, 1)!.talk_at, null);
-  now.exec("UPDATE users SET talk_at=2 WHERE id=1");
+  // 말동무 동의는 이미 구글로 다시 받았으므로, 글 정리와 댓글의 동의만 거둔다
+  now.exec("UPDATE users SET talk_at=2, tidy_at=2, tidy_chat_at=2, comment_at=2 WHERE id=1; PRAGMA user_version = 1");
   now.close();
+  const flags = (d: ReturnType<typeof openDb>) => { const u = getUser(d, 1)!; return [u.talk_at, u.tidy_at, u.tidy_chat_at, u.comment_at]; };
+  const next = openDb(file);
+  assert.deepEqual(flags(next), [2, null, null, null]);
+  next.exec("UPDATE users SET tidy_at=3, tidy_chat_at=3, comment_at=3 WHERE id=1");
+  next.close();
   const again = openDb(file);
-  assert.equal(getUser(again, 1)!.talk_at, 2);
+  assert.deepEqual(flags(again), [2, 3, 3, 3]);
   again.close();
   fs.rmSync(path.dirname(file), { recursive: true });
 });
@@ -694,6 +700,43 @@ test("노래잔치는 노래만 받고 제목은 저절로 붙는다", () => {
   status(422, () => call(1, "POST festivals/1/entries", { mediaId: media(1, "festival") }));
   call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") });
   assert.deepEqual(call(1, "GET festival").mine.map((e: { title: string; status: string }) => [e.title, e.status]), [["박금자 님의 노래", "pending"]]);
+});
+
+test("잔치에 들어온 이웃만 객석에 앉고, 차단하거나 떠나면 사라지며, 확인 전 노래는 본인에게만 보인다", () => {
+  const seats = (uid: number) => call(uid, "GET festival").seats.map((s: { id: number }) => s.id).sort();
+  assert.deepEqual(seats(1), [2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(seats(2), [3, 4, 5, 6, 7, 8]); // 박금자는 아직 들어오지 않았다
+  call(1, "POST festivals/1/seat");
+  call(1, "POST festivals/1/seat");
+  assert.deepEqual(seats(2), [1, 3, 4, 5, 6, 7, 8]);
+  call(2, "POST blocks", { userId: 3 });
+  assert.deepEqual([seats(2), seats(3)], [[1, 4, 5, 6, 7, 8], [1, 4, 5, 6, 7, 8]]);
+  call(5, "DELETE me");
+  assert.deepEqual(seats(2), [1, 4, 6, 7, 8]);
+  // 새 회원은 모습을 고르고 본인 확인을 마쳐야 앉는다
+  const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
+  status(403, () => call(id, "POST festivals/1/seat"));
+  verify(id);
+  status(422, () => call(id, "POST festivals/1/seat"));
+  status(422, () => call(id, "POST me/look", { look: "cat" }));
+  for (const look of LOOKS) { call(id, "POST me/look", { look }); assert.ok(fs.existsSync(new URL(`../public/character/full/${look}.webp`, import.meta.url)), look); }
+  assert.equal(LOOKS.length, 12);
+  // 모르는 꾸미기와 다른 성별의 꾸미기는 버리고 머리에는 하나만 쓴다
+  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["flower", "crown", "panama", "fedora", "sunglasses"] });
+  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["sunglasses", "fedora"]);
+  call(id, "POST me/look", { look: "grandma-hobby", deco: ["fedora", "bowtie", "pearls", "pin", "flower"] });
+  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["flower", "pearls"]);
+  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["sunglasses", "fedora"] });
+  call(id, "POST festivals/1/seat");
+  assert.equal(call(1, "GET festival").seats.find((s: { id: number }) => s.id === id).look, "grandpa-hobby");
+  status(403, () => call(9, "POST festivals/1/seat"));
+  const song = media(1, "festival");
+  const entry = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
+  assert.equal(call(1, "GET festival").mine[0].voice.id, song);
+  assert.ok(!call(2, "GET festival").entries.some((e: { id: number }) => e.id === entry));
+  status(404, () => readableMedia(db, getUser(db, 2)!, song));
+  run(db, "UPDATE festivals SET ends_at=1");
+  status(409, () => call(1, "POST festivals/1/seat"));
 });
 
 test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, 일반 배포에서는 늘 확인한다", () => {

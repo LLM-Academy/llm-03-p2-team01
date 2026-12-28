@@ -1,6 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { gemini } from "./gemini.ts";
 
-export const MODEL = "claude-opus-5-6";
+const SCHEMA = { type: "object", properties: { text: { type: "string", description: "정리한 글" } }, required: ["text"] };
 const SYSTEM = `당신은 부산의 만 65세 이상 어르신이 말로 털어놓은 고민을 게시글로 옮겨 적는 받아쓰기 도우미다. 입력은 음성 인식 결과라서 군말, 되풀이, 순서가 뒤섞인 말, 잘못 알아들은 낱말이 있다. 이웃이 읽고 바로 뜻을 알 수 있게 정리한다.
 
 - 어르신 본인이 쓴 글처럼 1인칭 "~해요"체로 쓴다. 쉬운 낱말로 짧게, 두 문장에서 다섯 문장으로 쓴다. 원래 말이 짧으면 한 문장도 좋다.
@@ -29,24 +29,6 @@ export function usable(said: string, out: unknown): string | null {
 
 // 정리하지 못하면 null을 돌려주고, 화면은 말씀하신 그대로를 쓴다.
 export async function tidy(said: string, letter = false): Promise<string | null> {
-  try {
-    const client = new Anthropic({ timeout: 15_000, maxRetries: 1 });
-    const r = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      system: letter ? LETTER : SYSTEM,
-      // 거절되면 서버가 다른 모델로 한 번 더 시도한다.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema", schema: { type: "object", properties: { text: { type: "string", description: "정리한 글" } }, required: ["text"], additionalProperties: false } } },
-      messages: [{ role: "user", content: `<말씀>\n${said}\n</말씀>` }],
-    });
-    if (r.stop_reason !== "end_turn") return null;
-    const body = r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    return usable(said, (JSON.parse(body) as { text?: unknown }).text);
-  } catch (e) {
-    // 말씀하신 내용은 기록에 남기지 않는다.
-    console.error("AI 정리 실패:", e instanceof Anthropic.APIError ? `${e.name} ${e.status ?? ""}` : e instanceof Error ? e.name : "알 수 없음");
-    return null;
-  }
+  const out = await gemini(letter ? LETTER : SYSTEM, [{ me: true, text: `<말씀>\n${said}\n</말씀>` }], SCHEMA);
+  return usable(said, out?.text);
 }
