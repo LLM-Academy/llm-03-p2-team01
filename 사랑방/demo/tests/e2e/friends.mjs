@@ -1,0 +1,49 @@
+// [친구] 받은 요청 수락, 인사 보내기
+import assert from "node:assert/strict";
+import { btn, shot, ok } from "./kit.mjs";
+
+// 두 회원이 친구가 된 편지함 주소를 s.box에 남긴다
+export async function friends(s) {
+  const { a, b } = s;
+  await a.goto("/inbox");
+  await a.getByText("2,140걸음").waitFor();
+  assert.equal(await a.getByText("친구가 되고 싶어 해요").count(), 0);
+  await shot(a, "inbox");
+  await a.goto("/friends");
+  await a.locator("[aria-controls=finder]").filter({ hasText: "받은 요청 1개" }).waitFor();
+  assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
+  const sizeOf = (name) => a.getByRole("heading", { name, exact: true }).evaluate((e) => getComputedStyle(e).fontSize);
+  assert.equal(await sizeOf("내 친구"), await sizeOf("친구"));
+  await shot(a, "friends-folded");
+  await a.locator("[aria-controls=finder]").click();
+  await shot(a, "friends-open");
+  assert.deepEqual(await a.locator("#finder article button").allTextContents(), ["친구 할래요", "다음에요"]);
+  await btn(a, "친구 할래요").click();
+  await a.getByText("말순 님과 친구가 됐어요.").waitFor();
+  assert.equal(new URL(a.url()).pathname, "/friends"); // 수락해도 편지함으로 넘어가지 않는다
+  ok("박금자 혼자서 받은 친구 요청 수락");
+
+  // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
+  assert.equal(await a.getByText("추천 친구").count(), 0);
+  await a.goto("/meet");
+  await a.getByText("1 / 3").waitFor();
+  await a.getByRole("article").filter({ hasText: "정호 님" }).filter({ hasText: "나와 같은 점 3개" }).waitFor();
+  await btn(a, "친구 요청").click();
+  assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
+  await btn(a, "직접 작성할게요").click();
+  await a.getByRole("textbox").fill("시장에 가시면 꼭 들르는 가게가 있으세요? 저는 두부 가게요.");
+  await shot(a, "greeting");
+  await btn(a, "친구 요청 보내기").click();
+  await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
+  await a.goto("/friends");
+  await a.locator("[aria-controls=finder]").click();
+  await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
+  await b.goto("/friends");
+  await b.locator("[aria-controls=finder]").click();
+  await btn(b, "친구 할래요").click();
+  await b.getByText("박금자 님과 친구가 됐어요.").waitFor();
+  await b.locator(".item").filter({ hasText: "박금자 님" }).getByRole("link", { name: "편지함 열기" }).click();
+  await b.waitForURL(/letters\/\d/);
+  s.box = new URL(b.url()).pathname;
+  ok("인사 제안을 고쳐 보내고 수락, 편지함 열기");
+}

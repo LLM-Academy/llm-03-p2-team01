@@ -1,0 +1,95 @@
+// 화면 검사가 함께 쓰는 도구. 실제 Chrome과 가짜 마이크, 가짜 AI 서버를 쓰고, 자료는 임시 폴더에 만들고 끝나면 지운다.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+const PORT = 3177;
+const URL_ = `http://127.0.0.1:${PORT}`;
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "sarangbang-"));
+export const shots = process.env.SHOTS;
+// 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
+export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [] };
+const fake = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (d) => (body += d)).on("end", () => {
+    const asked = JSON.parse(body);
+    const rule = asked.systemInstruction.parts[0].text;
+    const send = (status, out, wait = 0) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      setTimeout(() => res.end(JSON.stringify(status === 200 ? { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(out) }] }, finishReason: "STOP", index: 0 }] } : { error: { code: status, message: "x" } })), wait);
+    };
+    // 가입 때 말씀 나누기
+    if (rule.includes("분류 이름으로 바꾼다")) {
+      ai.sorts.push(asked);
+      return send(200, { items: rule.includes("어떤 것을 좋아하세요") ? ["등산", "노래", "<b>"] : ["말벗", "낚시 친구", "낚시"] });
+    }
+    if (rule.includes("짧은 댓글을 단다")) return send(200, { text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." });
+    if (rule.includes("친구에게 보낼 편지")) {
+      ai.letters.push(asked);
+      return send(200, { text: "주말에 시장에 같이 가실래요" });
+    }
+    if (rule.includes("받아쓰기 도우미")) {
+      ai.asked.push(asked);
+      return send(ai.broken ? 400 : 200, { text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" }, 300);
+    }
+    // 말동무
+    ai.talks.push(asked);
+    send(ai.asleep ? 503 : 200, { text: `${asked.contents.at(-1).parts[0].text.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }, 300);
+  });
+});
+let server;
+let out = "";
+export let browser;
+export const problems = [];
+export const ok = (t) => console.log("✔", t);
+
+export async function start() {
+  await new Promise((r) => fake.listen(0, "127.0.0.1", r));
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, SARANGBANG_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  server.stdout.on("data", (d) => (out += d));
+  server.stderr.on("data", (d) => (out += d));
+  for (let i = 0; ; i++) {
+    if (await fetch(`${URL_}/api/session`).then((r) => r.ok, () => false)) break;
+    if (i > 120 || server.exitCode !== null) throw new Error(`서버가 켜지지 않았어요\n${out}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  browser = await chromium.launch({ channel: "chrome", args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+}
+
+export async function stop() {
+  await browser?.close();
+  fake.close();
+  server?.kill();
+  fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Windows에서는 서버가 꺼질 때까지 잠깐 걸린다
+}
+
+// 실패했을 때 서버가 남긴 말과 열려 있던 화면을 보여 준다
+export async function report(e) {
+  console.error("✖", e, problems, out.slice(-1500));
+  if (shots && browser) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `fail-${i}.png`) }).catch(() => {});
+}
+
+export async function open(uid, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"], baseURL: URL_, ...opts });
+  if (uid) await ctx.addCookies([{ name: "sarangbang_demo_user", value: String(uid), url: URL_ }]);
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(12_000);
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+  return page;
+}
+export const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).first();
+export const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }) : null);
+// 정해 둔 말을 차례로 알아듣는 가짜 음성 인식기
+export const listen = (p, said) => p.addInitScript((lines) => {
+  window.say = lines;
+  window.SpeechRecognition = window.webkitSpeechRecognition = class {
+    start() { const t = lines.shift(); this.t = setTimeout(() => { if (t) this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); this.t = setTimeout(() => this.onend(), t ? 50 : 60_000); }, 50); }
+    stop() { clearTimeout(this.t); this.onend(); }
+    abort() { clearTimeout(this.t); }
+  };
+}, said);
+export const denied = async (p) => p.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError")); });
