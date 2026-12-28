@@ -461,7 +461,7 @@ try {
     assert.ok(clap.y + clap.height <= (await f.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y, "박수 버튼은 내리지 않아도 보여야 한다");
     await btn(f, "박수 보내기").click();
     await btn(f, "박수 보냈어요").waitFor();
-    assert.equal(await f.locator(".petal").count(), 8);
+    assert.equal(await f.locator(".petal").count(), 60); // 무대에 색종이가 솟는다
     // 박수 소리가 실제로 나고, 노래를 부르러 가면 멎어 녹음에 섞이지 않는다
     await f.waitForFunction(() => window.heard.length === 1 && window.heard[0].src.endsWith("/sound/cheer.wav") && window.heard[0].currentTime > 0);
     await shot(f, "festival-clap");

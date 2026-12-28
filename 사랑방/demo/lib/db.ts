@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS care_alerts (
 `;
 
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
+// 노래잔치는 2주마다 새 주제로 열린다. 주제는 이 순서로 돌아가며, 끝까지 가면 처음부터 다시 쓴다.
+const TERM = 14 * DAY;
+export const THEMES = ["내가 힘이 날 때 부르는 노래", "어머니가 불러 주시던 노래", "부산 바다가 생각나는 노래", "젊은 시절 즐겨 부르던 노래", "고마운 사람에게 불러 주고 싶은 노래", "온 가족이 함께 부르던 노래"];
+const midnight = (ms: number) => Date.parse(`${kstDay(ms)}T00:00:00+09:00`); // 그날이 시작되는 한국 시각
 // 가상 회원의 나이대
 const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
 // 가상 회원의 노래잔치 캐릭터와 객석. 화면에 가상 자료라고 밝힌다.
@@ -86,14 +90,28 @@ const DEMO_SONGS: [number, string, string][] = [
   [7, "라디오 따라 부르기", "아침마다 라디오를 틀고 화분에 물을 주면서 불러요. 이제는 화분도 다 외웠을 거예요."],
   [8, "김치 담그며 한 곡", "배추를 절여 놓고 기다릴 때 부르던 노래예요. 한 곡 부르고 나면 허리 아픈 것도 잊어버려요."],
 ];
+// 가상 이웃을 그 잔치의 객석에 앉히고 무대에 세운다.
+const addGuests = (db: DB, festival: number) => {
+  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT ?, id, ? FROM users WHERE id=? AND cohort='demo' AND status='active'", festival, Date.now() - id * 60_000, id);
+  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', ?, f.created_at + ? FROM festivals f, users u WHERE f.id=? AND u.id=? AND u.cohort='demo' AND u.status='active'", title, text, festival === 1 ? "seed-song" : `seed-song-${festival}`, id * (festival === 1 ? 3_600_000 : 1000), festival, id);
+};
+// 지금 열린 잔치. 앞 잔치가 끝났으면 다음 잔치를 연다. 한동안 아무도 들어오지 않았으면 그사이의 잔치는 건너뛴다.
+export function openFestival<T extends { id: number; ends_at: number }>(db: DB, now = Date.now()): T | undefined {
+  const last = one<T>(db, "SELECT * FROM festivals ORDER BY id DESC LIMIT 1");
+  if (!last || last.ends_at > now) return last;
+  const n = Math.floor((now - last.ends_at) / TERM) + 1;
+  const id = last.id + n, ends = last.ends_at + n * TERM;
+  insert(db, "festivals", { id, title: THEMES[(id - 1) % THEMES.length], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
+  addGuests(db, id);
+  return one<T>(db, "SELECT * FROM festivals WHERE id=?", id);
+}
 const addAudience = (db: DB) => {
   // 없앤 모습을 고른 회원은 다정한 모습으로 바꾼다.
   run(db, "UPDATE users SET look=substr(look, 1, 7) WHERE look LIKE '%-warm' OR look LIKE '%-witty'");
   // 박금자와 정호는 시연하는 사람이 모습을 바꿀 수 있으므로 비어 있을 때만 정한다.
   for (const [id, look] of Object.entries(DEMO_LOOKS)) run(db, "UPDATE users SET look=? WHERE id=? AND cohort='demo' AND status='active' AND (look IS NULL OR id>2)", look, Number(id));
   for (const [id, deco] of [[6, "fedora"], [7, "sunglasses"], [3, "flower"], [4, "panama"], [5, "pin"], [8, "pearls"]] as const) run(db, "UPDATE users SET deco=? WHERE id=? AND cohort='demo' AND status='active'", deco, id);
-  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT 1, id, ? FROM users WHERE id=? AND status='active'", Date.now() - id * 60_000, id);
-  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', 'seed-song', f.created_at + ? FROM festivals f, users u WHERE f.id=1 AND u.id=? AND u.status='active'", title, text, id * 3_600_000, id);
+  addGuests(db, 1);
 };
 
 export function openDb(file: string): DB {
@@ -128,6 +146,9 @@ export function openDb(file: string): DB {
     addLetters(db);
     addMemories(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
+    // 한 달짜리로 만들어 둔 첫 잔치를 2주로 줄인다.
+    const first = one<{ created_at: number }>(db, "SELECT created_at FROM festivals WHERE id=1 AND ends_at - created_at > ?", TERM);
+    if (first) { const ends = midnight(first.created_at + TERM); run(db, "UPDATE festivals SET closes_at=?, ends_at=? WHERE id=1", ends, ends); }
     if (old) addHobbies(db);
     addAudience(db);
   }
@@ -241,7 +262,8 @@ function seed(db: DB) {
   insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
   insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
 
-  insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: SING, closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
+  const ends = midnight(now + 8 * DAY);
+  insert(db, "festivals", { id: 1, title: THEMES[0], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
   const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });
   entry(1, 4, "운동장에서 다 같이", "가을 운동회 날, 목청껏 부르고 나면 달리기도 잘됐습니다. 그 힘으로 지금도 흥얼거려요.", "approved", now - 3 * DAY);
   entry(2, 5, "설거지하며 한 곡", "설거지할 때 부르면 접시가 금방 닦여요. 오늘도 한 곡 하고 왔습니다.", "approved", now - 2 * DAY);
