@@ -6,7 +6,7 @@ import { useBack } from "@/components/shell";
 // 치매를 막는다고 확인된 놀이가 아니므로 화면에 "치매 예방"이라고 쓰지 않는다.
 type Game = "hwatu" | "proverb" | "quick";
 const GAMES: { id: Game; title: string; about: string }[] = [
-  { id: "hwatu", title: "화투 짝 맞추기", about: "덮인 화투 패에서 같은 달 두 장을 찾아요." },
+  { id: "hwatu", title: "화투 짝 맞추기", about: "덮인 화투 패에서 같은 달 두 장을 찾아요. 판이 올라갈수록 패가 늘어나요." },
   { id: "proverb", title: "속담 이어 말하기", about: "빈칸에 들어갈 말을 골라요." },
   { id: "quick", title: "빨리 보고 고르기", about: "잠깐 보인 그림을 기억해서 골라요." },
 ];
@@ -25,19 +25,36 @@ const Status = ({ text, good }: { text: string; good?: boolean }) => (
   <p role="status" className={`rounded-2xl px-4 py-3 text-center font-bold ${good ? "bg-sun text-ink" : "bg-white text-umber"}`}>{text}</p>
 );
 
-// 화투 짝 맞추기: 12달 가운데 4달을 골라 8장을 깐다. 틀리면 1.5초 동안 보여 준 뒤 다시 덮는다.
+// 맞히면 이만큼 기다렸다가 저절로 다음 문제나 다음 판으로 넘어간다. 기다리기 싫으면 버튼을 바로 눌러도 된다.
+const AUTO = 3000;
+
+// 화투 짝 맞추기: 다섯 판. 판이 올라갈수록 짝이 3, 4, 5, 6, 8쌍으로 늘어난다.
+// 판마다 12달 가운데 몇 달을 골라 두 장씩 깐다. 틀리면 1.5초 동안 보여 준 뒤 다시 덮는다.
 const MONTHS = ["솔", "매화", "벚꽃", "흑싸리", "난초", "모란", "홍싸리", "공산", "국화", "단풍", "오동", "비"];
-const deal = () => shuffle(shuffle(MONTHS.map((_, i) => i + 1)).slice(0, 4).flatMap((m) => [m, m])).map((month, id) => ({ id, month }));
+// 화투 그림에서 따온 달마다의 그림: 솔, 매화의 새, 벚꽃, 흑싸리, 난초, 모란의 나비, 홍싸리의 멧돼지, 공산의 달, 국화의 술잔, 단풍의 사슴, 오동, 비의 우산
+const PICS = ["🌲", "🐦", "🌸", "🌿", "🌱", "🦋", "🐗", "🌕", "🍶", "🦌", "🌳", "☔"];
+const PAIRS = [3, 4, 5, 6, 8];
+const deal = (pairs: number) => shuffle(shuffle(MONTHS.map((_, i) => i + 1)).slice(0, pairs).flatMap((m) => [m, m])).map((month, id) => ({ id, month }));
+const START = "같은 달 두 장을 찾아보세요.";
 
 function Hwatu() {
-  const [cards, setCards] = useState(deal);
+  const [round, setRound] = useState(0);
+  const [cards, setCards] = useState(() => deal(PAIRS[0]));
   const [open, setOpen] = useState<number[]>([]);
   const [found, setFound] = useState<number[]>([]);
   const [tries, setTries] = useState(0);
-  const [said, setSaid] = useState({ text: "같은 달 두 장을 찾아보세요.", good: false });
+  const [said, setSaid] = useState({ text: START, good: false });
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(wait.current), []);
   const done = found.length === cards.length / 2;
+  const last = round === PAIRS.length - 1;
+  const play = (r: number) => { clearTimeout(wait.current); wait.current = undefined; setRound(r); setCards(deal(PAIRS[r])); setOpen([]); setFound([]); setTries(0); setSaid({ text: START, good: false }); scrollTo(0, 0); };
+  // 한 판을 다 찾으면 3초 뒤 다음 판으로 넘어간다
+  useEffect(() => {
+    if (!done || last) return;
+    const t = setTimeout(() => play(round + 1), AUTO);
+    return () => clearTimeout(t);
+  }, [done, last, round]);
   const flip = (i: number) => {
     // 덮는 동안이나 이미 연 패는 눌러도 아무 일이 없다. 손떨림으로 두 번 눌려도 한 번만 센다.
     if (wait.current || open.includes(i) || found.includes(cards[i].month)) return;
@@ -54,22 +71,25 @@ function Hwatu() {
     setSaid({ text: "다른 달이에요. 잘 봐 두세요.", good: false });
     wait.current = setTimeout(() => { wait.current = undefined; setOpen([]); setSaid({ text: "다시 두 장을 골라 보세요.", good: false }); }, 1500);
   };
-  const again = () => { clearTimeout(wait.current); wait.current = undefined; setCards(deal()); setOpen([]); setFound([]); setTries(0); setSaid({ text: "같은 달 두 장을 찾아보세요.", good: false }); };
+  const end = last ? `다섯 판을 모두 마치셨어요! 마지막 판은 ${tries}번 만에 찾으셨어요.` : `${round + 1}판을 다 찾으셨어요! ${tries}번 만에 찾으셨어요. 3초 뒤 다음 판으로 넘어가요.`;
   return (
     <>
-      <Status text={done ? `다 찾으셨어요! ${tries}번 만에 찾으셨어요.` : said.text} good={done || said.good} />
-      <div className="grid grid-cols-2 gap-3">
+      <p className="text-soft">{round + 1}판 / {PAIRS.length}판 · 짝 {cards.length / 2}쌍</p>
+      <Status text={done ? end : said.text} good={done || said.good} />
+      <div className={`grid gap-3 ${PAIRS[round] > 4 ? "grid-cols-3" : "grid-cols-2"}`}>
         {cards.map((c, i) => {
           const up = open.includes(i) || found.includes(c.month);
           return (
-            <button key={c.id} onClick={() => flip(i)} aria-label={up ? `${c.month}월 ${MONTHS[c.month - 1]}` : `덮인 패 ${i + 1}번`}
-              className={`flex min-h-[5.5rem] flex-col items-center justify-center rounded-2xl border-4 font-extrabold ${up ? "border-coral bg-white text-ink" : "border-white bg-coral text-white active:bg-umber"} ${found.includes(c.month) ? "opacity-60" : ""}`}>
-              {up ? <><span className="text-[max(24px,1.6rem)] leading-tight">{c.month}월</span><span>{MONTHS[c.month - 1]}</span></> : <span aria-hidden="true">사랑방</span>}
+            <button key={`${round}-${c.id}`} onClick={() => flip(i)} aria-label={up ? `${c.month}월 ${MONTHS[c.month - 1]}` : `덮인 패 ${i + 1}번`}
+              className={`flex min-h-[6.5rem] min-w-0 flex-col items-center justify-center rounded-2xl border-4 font-extrabold ${up ? "border-coral bg-white text-ink" : "border-white bg-coral text-white active:bg-umber"} ${found.includes(c.month) ? "opacity-60" : ""}`}>
+              {up ? <><span aria-hidden="true" className="text-[2rem] leading-none">{PICS[c.month - 1]}</span><span className="text-[max(22px,1.4rem)] leading-tight">{c.month}월</span><span>{MONTHS[c.month - 1]}</span></> : <span aria-hidden="true">사랑방</span>}
             </button>
           );
         })}
       </div>
-      {done ? <button className="btn main" onClick={again}>다시 하기</button> : <p className="text-soft">맞춘 짝 {found.length} / {cards.length / 2}</p>}
+      {/* 패가 많으면 맨 위 알림이 화면 밖에 있으므로 버튼 위에도 짧게 알린다 */}
+      {done ? <p className="text-center font-bold">{last ? "모든 판을 마치셨어요." : "곧 다음 판으로 넘어가요."}</p> : null}
+      {done ? <button className="btn main" onClick={() => play(last ? 0 : round + 1)}>{last ? "처음 판부터 다시 하기" : "다음 판 바로 하기"}</button> : <p className="text-soft">맞춘 짝 {found.length} / {cards.length / 2}</p>}
     </>
   );
 }
@@ -95,14 +115,23 @@ function Proverb() {
   const [at, setAt] = useState(0);
   const [picked, setPicked] = useState<string>();
   const [right, setRight] = useState(0);
+  const q = list[at];
+  const ok = !!q && picked === q.answer;
+  const next = () => { setAt((n) => n + 1); setPicked(undefined); };
+  // 맞히면 3초 뒤 다음 문제로 넘어간다. 틀리면 정답을 읽으시도록 버튼을 눌러야 넘어간다.
+  useEffect(() => {
+    if (!ok) return;
+    const t = setTimeout(next, AUTO);
+    return () => clearTimeout(t);
+  }, [ok, at]);
   if (at === ROUND) return (
     <>
       <Status text={`${ROUND}문제 가운데 ${right}개 맞히셨어요.`} good />
       <button className="btn main" onClick={() => { setList(quiz()); setAt(0); setRight(0); setPicked(undefined); }}>다시 하기</button>
     </>
   );
-  const q = list[at];
   const pick = (c: string) => { if (picked) return; setPicked(c); if (c === q.answer) setRight((n) => n + 1); };
+  const lastQ = at + 1 === ROUND;
   return (
     <>
       <p className="text-soft">{at + 1}번째 문제 / {ROUND}문제</p>
@@ -113,8 +142,8 @@ function Proverb() {
         ))}
       </div>
       {picked ? <>
-        <Status text={picked === q.answer ? "맞았어요!" : `정답은 "${q.answer}"예요.`} good={picked === q.answer} />
-        <button className="btn main" onClick={() => { setAt(at + 1); setPicked(undefined); }}>{at + 1 === ROUND ? "결과 보기" : "다음 문제"}</button>
+        <Status text={ok ? `맞았어요! 3초 뒤 ${lastQ ? "결과를 보여 드려요" : "다음 문제로 넘어가요"}.` : `정답은 "${q.answer}"예요.`} good={ok} />
+        <button className="btn main" onClick={next}>{lastQ ? "결과 보기" : "다음 문제"}</button>
       </> : null}
     </>
   );
@@ -146,7 +175,14 @@ function Quick() {
     if (ok) setRight((n) => n + 1);
     setMs((m) => (ok ? Math.max(1000, m - 500) : Math.min(3000, m + 500)));
   };
-  const next = () => { setAt(at + 1); setQ(ask()); setPicked(undefined); setStep("ready"); };
+  const next = () => { setAt((n) => n + 1); setQ(ask()); setPicked(undefined); setStep("ready"); };
+  const ok = step === "said" && picked === q.show.name;
+  // 맞히면 3초 뒤 다음 문제로 넘어간다
+  useEffect(() => {
+    if (!ok) return;
+    const t = setTimeout(next, AUTO);
+    return () => clearTimeout(t);
+  }, [ok, at]);
   if (at === ROUND) return (
     <>
       <Status text={`${ROUND}번 가운데 ${right}번 맞히셨어요.`} good />
@@ -173,7 +209,7 @@ function Quick() {
         </div>
       ) : null}
       {step === "said" ? <>
-        <Status text={picked === q.show.name ? "맞았어요!" : `방금 본 그림은 "${q.show.name}"이었어요.`} good={picked === q.show.name} />
+        <Status text={ok ? `맞았어요! 3초 뒤 ${at + 1 === ROUND ? "결과를 보여 드려요" : "다음 문제로 넘어가요"}.` : `방금 본 그림은 "${q.show.name}"이었어요.`} good={ok} />
         <button className="btn main" onClick={next}>{at + 1 === ROUND ? "결과 보기" : "다음"}</button>
       </> : null}
     </>

@@ -66,16 +66,13 @@ async function open(uid, opts = {}) {
   return page;
 }
 const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).first();
-// 게임방: 세 게임을 끝까지 해 보고, 뒤로 가면 게임 목록으로 돌아온다
-async function games(p) {
-  await p.getByRole("heading", { name: "게임방" }).waitFor();
-  await btn(p, "화투 짝 맞추기").click();
+// 화투 한 판을 끝까지 한다. 두 장씩 차례로 열어 모든 패의 달을 알아낸 뒤, 아직 덮인 짝을 연다. 틀린 짝은 1.5초 뒤 덮인다.
+async function hwatu(p, n) {
   const cards = p.getByRole("button", { name: /덮인 패|월/ });
-  assert.equal(await cards.count(), 8);
-  // 두 장씩 차례로 열어 모든 패의 달을 알아낸 뒤, 아직 덮인 짝을 연다. 틀린 짝은 1.5초 뒤 덮인다.
+  assert.equal(await cards.count(), n);
   const label = (i) => cards.nth(i).getAttribute("aria-label");
   const months = [];
-  for (let i = 0; i < 8; i += 2) {
+  for (let i = 0; i < n; i += 2) {
     await cards.nth(i).click();
     await cards.nth(i + 1).click();
     months.push((await label(i)).split(" ")[0], (await label(i + 1)).split(" ")[0]);
@@ -85,14 +82,29 @@ async function games(p) {
     const [x, y] = months.flatMap((v, i) => (v === m ? [i] : []));
     if ((await label(x)).startsWith("덮인")) { await cards.nth(x).click(); await cards.nth(y).click(); }
   }
-  await p.getByText(/다 찾으셨어요/).waitFor();
-  await btn(p, "다시 하기").waitFor();
+}
+// 게임방: 세 게임을 해 보고, 맞히면 3초 뒤 저절로 넘어가며, 뒤로 가면 게임 목록으로 돌아온다
+async function games(p) {
+  await p.getByRole("heading", { name: "게임방" }).waitFor();
+  await btn(p, "화투 짝 맞추기").click();
+  await p.getByText("1판 / 5판 · 짝 3쌍").waitFor();
+  await hwatu(p, 6);
+  await p.getByText(/1판을 다 찾으셨어요! \d+번 만에 찾으셨어요. 3초 뒤 다음 판으로 넘어가요./).waitFor();
+  // 아무것도 누르지 않아도 다음 판으로 넘어가고 패가 늘어난다
+  await p.getByText("2판 / 5판 · 짝 4쌍").waitFor();
+  await hwatu(p, 8);
+  await btn(p, "다음 판 바로 하기").click();
+  await p.getByText("3판 / 5판 · 짝 5쌍").waitFor();
+  assert.equal(await p.getByRole("button", { name: /덮인 패/ }).count(), 10);
   await btn(p, "다른 게임 고르기").click();
   await btn(p, "속담 이어 말하기").click();
   for (let i = 0; i < 5; i++) {
+    await p.getByText(`${i + 1}번째 문제 / 5문제`).waitFor();
     await p.locator("main .btn.line").first().click();
-    await p.getByRole("status").waitFor();
-    await btn(p, i === 4 ? "결과 보기" : "다음 문제").click();
+    const said = await p.getByRole("status").textContent();
+    // 맞히면 3초 뒤 저절로 넘어가고, 틀리면 정답을 보여 주고 버튼을 기다린다
+    if (said.startsWith("맞았어요!")) assert.match(said, i === 4 ? /3초 뒤 결과를 보여 드려요/ : /3초 뒤 다음 문제로 넘어가요/);
+    else { await p.waitForTimeout(3500); assert.match(await p.getByRole("status").textContent(), /^정답은/); await btn(p, i === 4 ? "결과 보기" : "다음 문제").click(); }
   }
   await p.getByText(/5문제 가운데 \d개 맞히셨어요/).waitFor();
   await btn(p, "다른 게임 고르기").click();
@@ -101,8 +113,8 @@ async function games(p) {
   const shown = await p.locator("main [role=img]").getAttribute("aria-label");
   await p.getByText("방금 본 그림은 무엇이었나요?").waitFor();
   await btn(p, shown, true).click();
-  await p.getByText("맞았어요!").waitFor();
-  await p.getByText(/2.5초 보여요/).waitFor();
+  await p.getByText("맞았어요! 3초 뒤 다음 문제로 넘어가요.").waitFor();
+  await p.getByText("2번째 / 5번 · 그림은 2.5초 보여요").waitFor();
   // 휴대폰 뒤로 가기는 게임만 닫고 게임방에 남는다
   await p.goBack();
   await p.getByRole("heading", { name: "게임방" }).waitFor();
