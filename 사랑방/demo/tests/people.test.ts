@@ -14,13 +14,13 @@ const see = (me: number, id: number) => person<P>(db, u(me), id);
 const write = (id: number, b: object) => (handle(db, u(id), "POST", ["posts"], { key: `p${n++}`, ...b }) as { id: number }).id;
 const status = (code: number, fn: () => unknown) => assert.throws(fn, (e) => e instanceof ApiError && e.status === code);
 
-test("그 사람이 취미 이야기방에 올린 글만 모으고, 고민방 글은 넣지 않는다", () => {
+test("그 사람이 취미 이야기방에 올린 글만 모은다", () => {
   const before = see(1, 2).posts.length;
   const hobby = write(2, { room: "hobby", text: "장기 한 판 두었어요" });
-  const worry = write(2, { text: "요즘 잠이 안 와요" });
+  const other = write(3, { room: "free", text: "점심 드셨어요?" });
   const { posts } = see(1, 2);
   assert.equal(posts.length, before + 1);
-  assert.ok(posts.every((p) => p.author.id === 2) && posts.some((p) => p.id === hobby) && !posts.some((p) => p.id === worry));
+  assert.ok(posts.every((p) => p.author.id === 2) && posts.some((p) => p.id === hobby) && !posts.some((p) => p.id === other));
   handle(db, u(2), "DELETE", ["posts", String(hobby)]);
   assert.equal(see(1, 2).posts.length, before);
 });

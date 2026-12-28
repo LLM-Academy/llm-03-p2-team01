@@ -212,57 +212,29 @@ function seed(db: DB) {
   user(5, "순자", ["옛날이야기", "화초", "노래"], "말벗", "오후", "영도구");
   insert(db, "users", { id: 9, cohort, role: "admin", nick: "사랑방 운영자", created_at: now - 60 * DAY });
 
-  const prompt = (id: number, topic: string, text: string, today = 0) => insert(db, "prompts", { id, topic, text, today, created_at: now - 40 * DAY });
-  prompt(1, "고부 사이", "고부 사이가 서먹할 때, 어떻게 풀어 가세요?", 1);
-  prompt(2, "자녀 연락", "자녀에게 전화하고 싶은데 망설인 적이 있으세요?");
-  prompt(3, "혼자 먹는 밥", "혼자 밥 먹기 싫은 날에는 어떻게 하세요?");
-  prompt(4, "손주 돌보기", "손주를 봐 달라는 부탁이 힘에 부칠 때, 어떻게 말씀하세요?");
-  prompt(5, "부부 사이", "하루 종일 부부가 함께 있다 보면 부딪칠 때, 어떻게 하세요?");
-
   addMemories(db);
 
-  const post = (id: number, user_id: number, prompt_id: number | null, text: string, at: number) => insert(db, "posts", { id, user_id, prompt_id, text, created_at: at });
-  const reply = (post_id: number, user_id: number, to_id: number, text: string, at: number, read = true) =>
-    insert(db, "replies", { post_id, user_id, to_id, text, created_at: at, read_at: read ? at : null });
+  const post = (id: number, user_id: number, prompt_id: number, text: string, at: number) => insert(db, "posts", { id, user_id, prompt_id, text, created_at: at });
 
-  // 한 달 전 첫 글들
-  post(1, 2, 2, "바쁠까 봐 못 걸 때가 많지요. 저는 시장에서 찍은 사진을 먼저 보냅니다. 그러면 전화가 와요.", now - 33 * DAY);
-  post(2, 3, 2, "일요일 저녁에 통화하기로 정했어요. 기다리는 요일이 생기니 마음이 편해요.", now - 33 * DAY);
-  post(3, 4, 3, "라디오를 크게 틀고 먹습니다. 노래 한 곡 나오면 밥 한 그릇이 금방이에요.", now - 32 * DAY);
-  post(4, 5, 3, "혼자 먹으면 자꾸 대충 때우게 돼요. 그래서 국은 꼭 하나 끓여요.", now - 32 * DAY);
-  post(5, 1, 3, "입맛 없는 날은 시장에 나가서 죽 한 그릇 먹고 와요.", now - 31 * DAY);
-  reply(1, 3, 2, "사진을 먼저 보내는 방법, 저도 해 봐야겠어요.", now - 33 * DAY + 3_600_000);
-  reply(1, 2, 3, "화분 사진 보내시면 자녀분이 좋아하겠습니다.", now - 33 * DAY + 7_200_000);
-  reply(4, 4, 5, "국 하나 있으면 든든하지요. 무슨 국을 자주 드세요?", now - 32 * DAY + 3_600_000);
-  reply(4, 5, 4, "시래깃국이요. 한 솥 끓이면 사흘은 먹어요.", now - 32 * DAY + 7_200_000);
-  reply(5, 9, 1, "운영자입니다. 시장에 가시면 누구와 함께 드시나요?", now - 31 * DAY + 3_600_000);
-
+  // 고민방을 없애면서(2026-12-28) 예시 고민 글과 답장(1~11번)을 지웠다. 운영 화면의 반복 교류율이
+  // 기획안 검산 예시와 같은 2/5로 나오도록, 그 답장 대신 정호와 말순이 서로 다른 두 날 주고받은 편지를 둔다.
   const friends = (id: number, a: number, b: number, at: number) => insert(db, "connections", { id, a, b, requester: a, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: at, updated_at: at });
   friends(1, 2, 3, now - 32 * DAY);
   friends(2, 4, 5, now - 31 * DAY);
   const msg = (connection_id: number, user_id: number, to_id: number, text: string, at: number) => insert(db, "messages", { connection_id, user_id, to_id, text, created_at: at, read_at: at });
   msg(1, 2, 3, "오늘은 산책 다녀오셨어요?", now - 30 * DAY);
   msg(1, 3, 2, "네, 시민공원 한 바퀴 돌았어요.", now - 30 * DAY + 60_000);
+  msg(1, 3, 2, "내일도 시민공원 걸으실 거예요?", now - 28 * DAY);
+  msg(1, 2, 3, "네, 아침 일곱 시에 나갑니다. 정문에서 봬요.", now - 28 * DAY + 60_000);
 
-  // 오늘의 고민에 올라온 이야기
-  post(6, 3, 1, "김장하러 오라는 말을 못 하겠어요. 서운한 티가 났는지 며느리도 말이 줄었어요.", now - 20 * 3_600_000);
-  post(7, 2, 1, "아내와 며느리 사이에서 저는 말을 전하지 않기로 했습니다. 전할수록 커지더라고요.", now - 9 * 3_600_000);
-  post(8, 5, 1, "저는 반찬을 보내기 전에 꼭 물어봐요. 물어보니까 며느리가 먼저 전화하던데요.", now - 50 * 3_600_000);
-  reply(6, 4, 3, "우리 집도 그랬습니다. 올해는 각자 담그기로 하니 오히려 편해졌어요.", now - 15 * 3_600_000, false);
-
-  // 고민방: 회원이 직접 올린 고민 (prompt_id 없음)
-  post(9, 5, null, "휴대전화로 기차표 사는 게 어려워요. 손주한테 자꾸 물어보기가 미안하네요.", now - 28 * 3_600_000);
-  post(10, 4, null, "퇴직하고 나니 하루가 참 깁니다. 다들 낮에는 무엇을 하며 지내세요?", now - 18 * 3_600_000);
-  post(11, 3, null, "무릎이 아파서 계단 있는 집이 걱정이에요. 이사를 가자니 정든 이웃이 아쉽고요.", now - 5 * 3_600_000);
+  // 그때 그 부산에 답한 이야기
   post(12, 5, 101, "아버지 손 잡고 영도다리 드는 걸 보러 갔어요. 종소리가 나면 다들 고개를 들었지요.", now - 30 * 3_600_000);
   post(13, 2, 102, "전차 타고 온천장까지 가던 날은 소풍 같았습니다. 창가 자리가 제일 좋았어요.", now - 22 * 3_600_000);
   post(14, 4, 103, "송도에서 친구들과 노래 부르다 목이 다 쉬었습니다. 그래도 또 갔지요.", now - 12 * 3_600_000);
-  reply(9, 2, 5, "저도 처음엔 역에 가서 샀습니다. 창구에서 친절하게 알려 주더라고요.", now - 26 * 3_600_000, false);
 
   addHobbies(db);
 
-  // 혼자서도 답장 확인과 친구 수락을 시연할 수 있도록 박금자에게 미리 온 소식
-  reply(5, 5, 1, "시장 죽집 좋지요. 저는 팥죽을 자주 먹어요. 어떤 죽을 좋아하세요?", now - 3 * 3_600_000, false);
+  // 혼자서도 친구 수락을 시연할 수 있도록 박금자에게 미리 온 친구 요청
   insert(db, "connections", { id: 3, a: 1, b: 3, requester: 3, status: "pending", known: "new", greeting: "저도 요리를 좋아해요. 겨울에 자주 끓이는 국이 있으세요?", created_at: now - 2 * 3_600_000, updated_at: now - 2 * 3_600_000 });
 
   // 박금자의 가상 걸음 수: 어제와 오늘

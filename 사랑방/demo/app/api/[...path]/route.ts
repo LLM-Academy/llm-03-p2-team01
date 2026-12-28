@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
-import { after, type NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { ApiError, getUser, handle, join, session, sortInput, talkInput, tidyInput } from "@/lib/api";
 import { chat } from "@/lib/buddy";
-import { hurry, runComments } from "@/lib/comment";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { sort } from "@/lib/sort";
@@ -25,13 +24,6 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
     const key = `${req.method} ${at}`;
-    if (key === "GET session") after(() => runComments(db));
-    if (key === "POST demo/comments") {
-      const me = DEMO ? await currentUser() : undefined;
-      if (!me) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
-      hurry(db, me.id);
-      return Response.json({ done: await runComments(db) });
-    }
     if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");

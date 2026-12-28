@@ -10,7 +10,7 @@ export function person<P extends { id: number; author: Author; tie: { state: str
   const blocked = one(db, "SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)", me.id, id, id, me.id);
   if (!u || u.role !== "member" || u.cohort !== me.cohort || blocked) throw new ApiError(404, "지금은 볼 수 없는 회원이에요.");
   const mine = u.id === me.id;
-  // 볼 수 있는 글과 친구 관계의 규칙은 취미 이야기방과 같은 것을 쓴다. 고민은 한곳에 모아 보이지 않게 넣지 않는다.
+  // 볼 수 있는 글과 친구 관계의 규칙은 취미 이야기방과 같은 것을 쓴다.
   const posts = room<P>(db, me).posts.filter((p) => p.author.id === id);
   return {
     id, nick: u.nick, mine, posts, tie: posts[0]?.tie ?? ({ state: "off" } as P["tie"]),

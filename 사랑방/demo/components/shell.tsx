@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { Deco, Look } from "@/lib/options";
 import { ENVELOPE, isHere, Loading, useApi, useBackClose } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidy: boolean; tidyLetter: boolean; comment: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null; look: Look | null; deco: Deco[] };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string | null; talkTime: string | null; gu: string | null; showGu: boolean; age: string | null; showAge: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null; look: Look | null; deco: Deco[] };
 type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean };
 const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setStep: (s: { close: () => void } | null) => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -33,9 +33,9 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: null, talkTime: null, gu: null, showGu: false, age: null, showAge: false, recommend: false, photo: null, speech: false, tidy: false, tidyLetter: false, comment: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, look: null, deco: [] };
-// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 고민방, 취미 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
-const GUEST_PATHS = ["/", "/buddy", "/welfare", "/scam", "/onboarding"];
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: null, talkTime: null, gu: null, showGu: false, age: null, showAge: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, look: null, deco: [] };
+// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 취미 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
+const GUEST_PATHS = ["/", "/buddy", "/games", "/welfare", "/scam", "/onboarding"];
 
 const NAV = [
   { href: "/", label: "오늘", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
@@ -46,8 +46,8 @@ const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
 // 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글, 이웃, 편지는 바로 앞에 보던 화면으로 간다.
-const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/lounge": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
-const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/lounge") : path.startsWith("/people/") ? (before ?? "/memory") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
+const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/meds": "/settings" };
+const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/memory") : path.startsWith("/people/") ? (before ?? "/memory") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
 
 // 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.
 const Bell = ({ count }: { count: number }) => (
@@ -116,7 +116,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
           {/* 손님에게는 설정이 없다. 친구와 편지함을 누르면 가입 화면으로 간다. */}
           {(me ? [...NAV, last] : NAV).map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/lounge", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-24 flex-col items-center justify-center gap-1 py-1.5 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
