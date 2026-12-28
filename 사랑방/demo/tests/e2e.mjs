@@ -154,7 +154,7 @@ try {
   await a.locator("header").getByRole("link", { name: /내 소식/ }).waitFor();
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
-  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "자유소통방", "노래잔치", "게임방"]);
+  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "취미 이야기방", "노래잔치", "게임방"]);
   const tabs = await Promise.all((await four.all()).map((t) => t.boundingBox()));
   const top = tabs.shift(); // 맨 위 한 칸은 두 칸 너비
   assert.ok(top.y + top.height < tabs[0].y && top.x === tabs[0].x && Math.abs(top.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2, "맨 위는 넓은 한 칸이어야 한다");
@@ -187,15 +187,36 @@ try {
   // 고민방은 없어졌다
   assert.equal((await a.goto("/lounge")).status(), 404);
   await a.goto("/memory");
+  // 올리기 버튼은 목록을 내려도 하단 메뉴 바로 위 같은 자리에 떠 있다
+  await a.getByRole("article").first().waitFor();
+  const lowerMenu = await a.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
+  for (const to of [0, 600, 99999]) {
+    await a.evaluate((y) => scrollTo(0, y), to);
+    const up = await btn(a, "내 이야기 올리기").boundingBox();
+    assert.ok(up.height < 70 && up.y + up.height <= lowerMenu.y && lowerMenu.y - up.y - up.height < 20, `올리기 버튼 자리 ${to}: ${up.y}`);
+  }
   await btn(a, "옛 부산 이야기 보기").click();
   await btn(a, "내 추억 말하기").click();
-  await btn(a, "목소리 그대로 올리기").click();
-  await btn(a, "다 말했어요").waitFor();
-  await a.waitForTimeout(1500);
-  await btn(a, "다 말했어요").click();
-  await btn(a, "내 목소리 듣기").waitFor();
-  await btn(a, "내 추억 올리기").dblclick();
-  await btn(a, "내 추억 말하기").waitFor();
+  // 말로 쓰기와 직접 작성은 좌우로 나란히 있고, 목소리를 그대로 올리는 버튼은 없다
+  const [say, type] = [await btn(a, "눌러서 말로 쓰기").boundingBox(), await btn(a, "직접 작성할게요").boundingBox()];
+  assert.ok(say.y === type.y && say.height === type.height && say.x + say.width < type.x, "말로 쓰기와 직접 작성 자리");
+  assert.equal(await a.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
+  // 예전에 목소리로 올린 이야기는 계속 들을 수 있다. 녹음 화면은 노래잔치에서 확인한다
+  const sent = await a.evaluate(async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const r = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
+    const parts = [];
+    r.ondataavailable = (e) => parts.push(e.data);
+    r.start();
+    await new Promise((done) => setTimeout(done, 1600));
+    await new Promise((done) => { r.onstop = done; r.stop(); });
+    stream.getTracks().forEach((t) => t.stop());
+    const mediaId = (await (await fetch("/api/media?purpose=talk&ms=1600", { method: "POST", body: new Blob(parts, { type: r.mimeType }) })).json()).id;
+    const promptId = (await (await fetch("/api/memory")).json()).today;
+    const body = JSON.stringify({ text: "", mediaId, promptId, key: crypto.randomUUID() });
+    return Promise.all([1, 2].map(() => fetch("/api/posts", { method: "POST", headers: { "content-type": "application/json" }, body }).then((x) => x.status)));
+  });
+  assert.deepEqual(sent, [200, 200]);
   await a.reload();
   await a.locator("h1").waitFor();
   const posts = (await (await a.request.get("/api/memory")).json()).posts.filter((p) => p.author.id === 1 && p.voice); // 예전 고민 글(목소리 없음)은 빼고 센다
@@ -206,12 +227,18 @@ try {
   const part = await b.request.get(`/api/media/${voice.id}`, { headers: { Range: "bytes=0-9" } });
   assert.equal(part.status(), 206);
   assert.equal((await part.body()).length, 10);
-  ok("녹음, 두 번 눌러도 한 번 게시, 새로고침 후 다른 회원이 재생");
+  ok("목소리 이야기를 두 번 보내도 한 번 게시, 새로고침 후 다른 회원이 재생");
 
   await denied(b);
-  await b.goto(`/posts/${postId}`);
-  await btn(b, "목소리 그대로 올리기").click();
+  await b.goto("/festival");
+  for (const name of ["다정한", "잔치 들어가기", "나도 부르기", "노래 부르기"]) await btn(b, name).click();
   await b.getByText("마이크를 쓸 수 없어요").waitFor();
+  await b.goto(`/posts/${postId}`);
+  // 답장 쓰기는 글을 내리지 않아도 보이고, 누르면 쓰는 칸이 첫 화면에 열린다
+  assert.ok(await btn(b, "답장 쓰기").evaluate((e) => { const r = e.getBoundingClientRect(); return scrollY === 0 && r.top > 0 && r.bottom < innerHeight; }));
+  await btn(b, "답장 쓰기").click();
+  assert.ok(await btn(b, "눌러서 말로 쓰기").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight / 2 + 100));
+  await btn(b, "직접 작성할게요").click();
   await b.getByRole("textbox").fill("저희도 그래요. 먼저 전화해 보셨어요?");
   await btn(b, "답장 올리기").click();
   await b.getByText("저희도 그래요.").first().waitFor();
@@ -387,6 +414,15 @@ try {
     const f = await open(1);
     // 읽어 주는 소리는 정해 둔 때에 끝난 것으로 한다
     await f.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { if (!u.text.trim()) return; window.read.push(u.text); window.endSong = () => u.onend?.(); }; window.heard = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.heard.push(this); return play.call(this); }; });
+    // 무대 배경음이 실제로 나는지 소리 크기로 확인한다
+    await f.addInitScript(() => {
+      const Real = window.AudioContext;
+      window.ctxs = [];
+      window.AudioContext = class extends Real { constructor(...x) { super(...x); window.ctxs.push(this); this.meter = this.createAnalyser(); } get destination() { return this.meter ?? super.destination; } };
+      window.level = () => { const c = window.ctxs[0]; if (c?.state !== "running") return 0; const d = new Float32Array(c.meter.fftSize); c.meter.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
+    });
+    const music = () => f.waitForFunction(() => window.level() > 0.02);
+    const quiet = () => f.waitForFunction(() => window.ctxs[0]?.state === "suspended");
     await f.goto("/festival");
     // 들어가기 전에는 소리가 나지 않고, 들어가면 객석에 앉아 첫 무대를 본다
     await btn(f, "다정한").waitFor();
@@ -429,21 +465,28 @@ try {
     await f.waitForFunction(() => window.read.some((t) => t.includes("설거지")));
     assert.equal(await seats.getByRole("listitem").count(), 7); // 여덟 명 가운데 한 분은 무대에 있다
     await shot(f, "festival");
+    await quiet(); // 이웃이 노래하는 동안에는 배경음이 멎는다
     const clap = await btn(f, "박수 보내기").boundingBox();
     assert.ok(clap.y + clap.height <= (await f.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y, "박수 버튼은 내리지 않아도 보여야 한다");
     await btn(f, "박수 보내기").click();
     await btn(f, "박수 보냈어요").waitFor();
     assert.equal(await f.locator(".petal").count(), 8);
-    // 박수와 환호 소리가 실제로 나고, 노래를 부르러 가면 멎어 녹음에 섞이지 않는다
+    // 박수 소리가 실제로 나고, 노래를 부르러 가면 멎어 녹음에 섞이지 않는다
     await f.waitForFunction(() => window.heard.length === 1 && window.heard[0].src.endsWith("/sound/cheer.wav") && window.heard[0].currentTime > 0);
     await shot(f, "festival-clap");
     await f.evaluate(() => window.endSong());
     await f.getByText("곧 다음 분이 올라와요").waitFor();
+    await music(); // 노래 사이에만 나고, 버튼으로 끄고 켠다
+    await btn(f, "배경음 끄기").click();
+    await quiet();
+    await btn(f, "배경음 켜기").click();
+    await music();
     await f.getByRole("heading", { name: "복순 님" }).waitFor(); // 누르지 않아도 다음 무대로 간다
     await f.evaluate(() => { window.heard[0].currentTime = 0; return window.heard[0].play(); });
     await btn(f, "나도 부르기").click();
     assert.ok(await f.evaluate(() => window.heard[0].paused));
     assert.equal(await f.locator("main").getByRole("textbox").count(), 0); // 글자를 치는 칸은 없다
+    await quiet(); // 녹음에 섞이지 않는다
     await btn(f, "노래 부르기").click();
     await btn(f, "다 불렀어요").waitFor();
     await f.waitForTimeout(1200);
@@ -457,6 +500,7 @@ try {
     assert.equal(await seats.getByText("나", { exact: true }).count(), 0);
     await f.getByText("모든 무대가 끝났어요").waitFor(); // 녹음한 목소리가 저절로 끝까지 나온다
     assert.equal(await f.evaluate(() => scrollY), 0, "저장하면 무대가 보여야 한다");
+    await music();
     await shot(f, "festival-mine");
     await a.goto("/festival");
     await btn(a, "다정한").waitFor(); // 다시 와도 모습 고르기부터 시작한다
@@ -690,18 +734,50 @@ try {
     await btn(d, "아침 약").click();
     await d.getByText("에 드셨어요").waitFor();
     await d.goto("/");
-    await d.getByRole("link", { name: "자유소통방" }).click();
+    await d.getByRole("link", { name: "취미 이야기방" }).click();
     await d.waitForURL(/memory/);
     await d.getByText("다들 무슨 꽃 키우세요?").waitFor();
     await d.getByText("다들 점심은 뭐 드셨어요?").waitFor();
     await shot(d, "memory");
-    // 갈래도 사진도 고르지 않고 한마디만 올릴 수 있다
+    // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
+    assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
+    await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
+    // 카드의 버튼은 답하기 하나다. 친구 요청은 이름을 눌러 들어간 화면에서 한다
+    assert.equal(await d.locator("main article").getByText(/친구 요청/).count(), 0);
+    // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
+    await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().click();
+    await d.waitForURL(/people\/2$/);
+    await d.getByRole("heading", { name: "정호 님" }).waitFor();
+    assert.equal(await d.getByRole("heading", { name: /^올린 글/ }).textContent(), `올린 글 ${await d.locator("main article").count()}개`);
+    await d.locator("main").getByText(/친구 요청|편지함 열기/).first().waitFor();
+    await shot(d, "people");
+    // 글을 열었다가 뒤로 가면 그 사람의 화면, 한 번 더 가면 방으로 돌아온다
+    await d.locator("main article a").first().click();
+    await d.waitForURL(/posts/);
+    await d.locator("header").getByText("뒤로").click();
+    await d.waitForURL(/people\/2$/);
+    await d.locator("header").getByText("뒤로").click();
+    await d.waitForURL(/memory$/);
+    await d.locator("main article").first().waitFor();
+    // 정렬 버튼은 한 줄에 들어간다
+    assert.ok((await d.getByRole("group", { name: "정렬" }).boundingBox()).height < 60);
+    const names = () => d.locator("main article").allTextContents();
+    const newest = await names();
+    await btn(d, "오래된순").click();
+    assert.deepEqual(await names(), [...newest].reverse());
+    await btn(d, "답장순").click();
+    assert.match((await names())[0], /답장 1개/);
+    await btn(d, "최신순").click();
+    assert.deepEqual(await names(), newest);
+    // 취미나 일상을 고르고, 사진 없이 한마디만 올릴 수 있다
     await btn(d, "내 이야기 올리기").click();
+    await btn(d, "일상", true).click();
+    await d.getByRole("button", { name: "일상", pressed: true }).waitFor();
     await btn(d, "직접 작성할게요").click();
     await d.getByRole("textbox").fill("오늘 하늘이 참 곱네요.");
     await btn(d, "이야기 올리기", true).click();
-    await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).waitFor();
-    assert.equal(await d.getByRole("group").count(), 0); // 갈래를 고르는 칸은 없다
+    await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByText(/^일상 · /).waitFor();
+    assert.equal(await d.getByRole("group").count(), 1); // 목록에는 정렬만 있고 주제는 올릴 때만 고른다
     await btn(d, "옛 부산 이야기 보기").click();
     await d.getByText("실제 사진이 아니에요").waitFor();
     await btn(d, "내 추억 말하기").click();
@@ -713,7 +789,8 @@ try {
     // 사진과 함께 올리면 다른 회원에게 보인다
     const png = await d.evaluate(() => { const c = document.createElement("canvas"); c.width = 1200; c.height = 800; const g = c.getContext("2d"); g.fillStyle = "#b99f7a"; g.fillRect(0, 0, 1200, 800); g.fillStyle = "#6b5a43"; g.fillRect(150, 300, 900, 380); return c.toDataURL("image/png").split(",")[1]; });
     await btn(d, "내 이야기 올리기").click();
-    assert.equal(await d.getByRole("group").count(), 0);
+    assert.equal(await d.getByRole("group", { name: "정렬" }).count(), 0);
+    await d.getByRole("button", { name: "취미", pressed: true }).waitFor();
     assert.equal(await d.getByText(/손주 자랑|사진은 없어도/).count(), 0);
     assert.equal(await d.getByRole("article").count(), 0); // 올리는 동안에는 목록을 숨긴다
     await shot(d, "memory-add");
@@ -724,6 +801,7 @@ try {
     await shot(d, "memory-photo");
     await btn(d, "이야기 올리기", true).dblclick();
     const mine = d.getByRole("article").filter({ hasText: "결혼하고 처음 살던 집이에요." });
+    await mine.getByText(/^취미 · /).waitFor();
     await mine.getByAltText("순자 님이 올린 사진").waitFor();
     assert.equal(await mine.count(), 1);
     await shot(d, "memory-done");
@@ -739,7 +817,7 @@ try {
     await d.goto("/welfare");
     await d.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
     await shot(d, "welfare");
-    ok("약 챙기기, 자유소통방에 이야기와 사진 올리고 지우기, 그때 그 부산, 복지 소식, 사기 조심");
+    ok("약 챙기기, 취미 이야기방에 이야기와 사진 올리고 지우기, 그때 그 부산, 복지 소식, 사기 조심");
   };
   // 실제 인식 서버 대신, 정해진 말을 돌려주는 가짜 인식기로 화면 흐름을 확인한다.
   const dictation = async () => {
@@ -749,7 +827,7 @@ try {
     await v.getByRole("article").first().waitFor();
     await btn(v, "내 이야기 올리기").click();
     await btn(v, "눌러서 말로 쓰기").click();
-    // 처음 한 번만 동의를 여쭙는다. 자유소통방 이야기는 AI에 보내지 않는다
+    // 처음 한 번만 동의를 여쭙는다. 취미 이야기방 이야기는 AI에 보내지 않는다
     await v.getByText("브라우저 회사의 서버로").waitFor();
     assert.equal(await v.getByText("AI 회사(미국 구글)").count(), 0);
     assert.equal((await v.request.post("/api/ai/tidy", { data: { text: "잠", letter: true } })).status(), 403);
@@ -771,10 +849,13 @@ try {
     await btn(v, "이야기 올리기").click();
     await v.getByRole("article").filter({ hasText: "낮잠은 안 자요" }).waitFor();
     assert.equal(ai.asked.length, 0);
+    // 친구 요청은 목록의 카드가 아니라 글이나 이웃 화면에서 한다
+    const flower = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.text?.includes("베란다 화분")).id;
+    await v.goto(`/posts/${flower}`);
     const post = v.getByRole("article").filter({ hasText: "베란다 화분" });
     await post.getByRole("button", { name: "친구 요청하기" }).click();
     // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
-    await v.evaluate(() => window.say.push("반갑습니다"));
+    await v.evaluate(() => window.say.splice(0, 9, "반갑습니다"));
     await post.getByRole("button", { name: "눌러서 말하기" }).click();
     await post.getByText("반갑습니다").waitFor();
     await post.getByRole("button", { name: "다 말했어요" }).click();
@@ -787,9 +868,9 @@ try {
     await shot(v, "memory-friend");
     await post.getByRole("button", { name: "친구 요청 보내기" }).click();
     await post.getByText("말순 님께 친구 요청을 보냈어요.").waitFor();
-    ok("자유소통방 글에서 글쓴이에게 친구 요청");
+    ok("취미 이야기방 글에서 글쓴이에게 친구 요청");
     // 듣는 도중에 직접 쓰기로 바꿔도 하신 말씀이 남고, 못 들었을 때 오류를 띄우지 않는다
-    await v.reload();
+    await v.goto("/memory");
     await v.evaluate(() => window.say.splice(0, 9, "먼저 전화해요"));
     await btn(v, "내 이야기 올리기").click();
     await btn(v, "눌러서 말로 쓰기").click();
@@ -808,8 +889,10 @@ try {
     await btn(v, "직접 작성할게요").click();
     await box.waitFor();
     assert.equal(await v.getByRole("alert").filter({ hasText: "듣지 못했어요" }).count(), 0);
-    const flower = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.text?.includes("베란다 화분")).id;
     await v.goto(`/posts/${flower}`);
+    await btn(v, "답장 쓰기").click();
+    await btn(v, "직접 작성할게요").waitFor();
+    assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
     await btn(v, "직접 작성할게요").click();
     await v.getByRole("textbox").fill("저희 집 베란다에는 제라늄이 있어요.");
     await btn(v, "답장 올리기").click();
@@ -958,7 +1041,8 @@ try {
     await k.waitForURL(/posts/);
     const box = k.locator("main textarea");
     const asks = k.getByText("그만 쓰실까요?");
-    // 쓴 내용이 있을 때만 묻고, 이어서 쓰면 그대로 남는다
+    // 쓴 내용이 있을 때만 묻고, 이어서 쓰면 그대로 남는다. 뒤로는 쓰는 칸을 먼저 닫고 그다음 목록으로 간다
+    await btn(k, "답장 쓰기").click();
     await btn(k, "직접 작성할게요").click();
     await box.fill("저도 그래요");
     await back.click();
@@ -968,15 +1052,20 @@ try {
     assert.equal(await box.inputValue(), "저도 그래요");
     await back.click();
     await btn(k, "그만 쓸게요").click();
+    await btn(k, "답장 쓰기").waitFor();
+    await back.click();
     await at("/memory");
     await k.getByRole("link", { name: /답하기/ }).last().click();
     await k.waitForURL(/posts/);
+    await btn(k, "답장 쓰기").click();
     await btn(k, "직접 작성할게요").click();
+    await back.click();
+    await btn(k, "답장 쓰기").waitFor();
     await back.click();
     await at("/memory");
     await back.click();
     await at("/");
-    await k.getByRole("link", { name: "자유소통방" }).click();
+    await k.getByRole("link", { name: "취미 이야기방" }).click();
     await btn(k, "내 이야기 올리기").click();
     await k.locator("#snap").waitFor({ state: "attached" });
     await btn(k, "직접 작성할게요").click();
@@ -984,7 +1073,7 @@ try {
     await back.click();
     await btn(k, "그만 쓸게요").click();
     assert.equal(new URL(k.url()).pathname, "/memory");
-    await k.getByRole("heading", { name: "자유소통방" }).waitFor();
+    await k.getByRole("heading", { name: "취미 이야기방" }).waitFor();
     await back.click();
     await at("/");
     await k.getByRole("link", { name: /새 이웃 만나기/ }).click();
@@ -1031,7 +1120,7 @@ try {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/games", `/posts/${postId}`, "/friends", "/letters", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/meds", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", new URL(b.url()).pathname, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") for (const c of ["finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();

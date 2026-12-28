@@ -328,7 +328,7 @@ test("내 소식에 본인의 걸음 수가 보이고, 안부 알림을 꺼도 �
   assert.equal(call(9, "GET inbox").steps, null);
 });
 
-test("고민방은 없어서 글은 자유소통방이나 그때 그 부산에만 올린다", () => {
+test("고민방은 없어서 글은 취미 이야기방이나 그때 그 부산에만 올린다", () => {
   status(422, () => call(1, "POST posts", { text: "잠이 잘 안 와요" }));
   status(422, () => call(1, "POST posts", { promptId: 1, text: "예전 오늘의 고민" }));
   status(422, () => call(1, "POST posts", { promptId: 999, text: "없는 주제" }));
@@ -394,7 +394,7 @@ test("약 챙기기는 동의가 필요하고 처음 누른 시각을 지키며,
   assert.equal(db.prepare("SELECT COUNT(*) n FROM med_logs").get()!.n, 0);
 });
 
-test("그때 그 부산에 답한 이야기는 자유소통방의 옛날 쪽에 모인다", () => {
+test("그때 그 부산에 답한 이야기는 취미 이야기방의 옛날 쪽에 모인다", () => {
   const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
   assert.equal(call(2, "GET memory").posts.find((p: { id: number }) => p.id === id).room, "old");
 });
@@ -518,7 +518,7 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });
 
-test("자유소통방의 사진은 글을 볼 수 있는 사람만 본다", () => {
+test("취미 이야기방의 사진은 글을 볼 수 있는 사람만 본다", () => {
   const u = (id: number) => getUser(db, id)!;
   const snap = addSnap(db, u(1), "none").id;
   status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전

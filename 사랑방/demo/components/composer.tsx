@@ -15,18 +15,21 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
 // tidy: 말로 쓴 편지를 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
+// side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(취미 이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
+const Pencil = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>;
+
 type Props = {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number;
+  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean;
 };
 // 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
 export default function Composer(p: Props) {
   return useMe().me.verified ? <Writer {...p} /> : <Gate />;
 }
 
-function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true, brief = false, letter = false, limit = 500 }: Props) {
+function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true, brief = false, letter = false, limit = 500, side = false }: Props) {
   const max = MAX_MS[purpose];
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const sing = purpose === "festival"; // 노래잔치는 노래만 받고 글로 쓰는 칸을 두지 않는다
@@ -193,6 +196,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   }
   if (dictate && (mode === "idle" || mode === "sending") && !clip) {
     const sending = mode === "sending";
+    const twin = side && !writing && !text;
     return (
       <div className="card">
         {writing || text ? (
@@ -224,8 +228,13 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
               <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>}
           </>
+        ) : twin ? (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.4rem,100%),1fr))] gap-3">
+            <button className="btn main flex-col gap-1! px-1! py-3!" onClick={() => speak()}><Mic />눌러서 말로 쓰기</button>
+            <button className="btn line flex-col gap-1! px-1! py-3!" onClick={() => setWriting(true)}><Pencil />직접 작성할게요</button>
+          </div>
         ) : <button className="btn main" onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
-        {writing || sure ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
+        {writing || sure || twin ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
         {letter ? <p className="text-soft">말로 쓰면 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 친구에게는 글만 가요.</p> : null}
         {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>
