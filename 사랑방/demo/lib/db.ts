@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "game_best"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS steps (user_id INTEGER NOT NULL REFERENCES users(id),
 CREATE TABLE IF NOT EXISTS care_alerts (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, steps INTEGER NOT NULL, status TEXT NOT NULL,
   asked_at INTEGER NOT NULL, sent_at INTEGER, message TEXT, UNIQUE (user_id, day));
+-- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
+CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
 `;
 
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
