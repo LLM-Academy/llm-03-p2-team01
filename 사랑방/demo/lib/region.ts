@@ -33,7 +33,7 @@ export const isRegion = (v: unknown): v is string => ALL.includes(v as string);
 const found = (t: string, name: string) => new RegExp(`(?<![가-힣])${name.length > 2 ? `${name.slice(0, -1)}(?:${name.at(-1)}|(?=\\s|$|에|살|사[는니]|이[에고라]|입|예))` : name}`).test(t);
 export function regionOf(said: string): string {
   const t = said.replace(/[.,!?]/g, " ").replace(/\s+/g, " ").replace(/부산 진구/g, "부산진구").trim();
-  const busan = () => choose(t, { interests: [], relation: "", talkTime: "", age: "", gu: "" }).next.gu || (Object.keys(PLACES).find((g) => new RegExp(`(?<![가-힣])(?:${PLACES[g]})`).test(t)) ?? "");
+  const busan = () => choose(t, { interests: [], relation: [], gu: "" }).next.gu || (Object.keys(PLACES).find((g) => new RegExp(`(?<![가-힣])(?:${PLACES[g]})`).test(t)) ?? "");
   // 다른 시·도를 말씀하셨으면 그 안에서만 찾는다. "대구 중구"가 부산 중구가 되지 않게 한다.
   if (!/부산/.test(t)) {
     for (const [sido, word, list] of OTHERS) {

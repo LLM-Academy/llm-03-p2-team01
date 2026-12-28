@@ -5,9 +5,9 @@ import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
-import { AGES, decosIn, GUEST_LIMIT, LOOKS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line, type Look } from "./options.ts";
+import { decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
-import { isTag, type Kind } from "./sort.ts";
+import { isFriend, isTag, type Kind } from "./sort.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -22,7 +22,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  talk_time: string | null; gu: string | null; show_gu: number; age: string | null; show_age: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; look: Look | null; deco: string | null; created_at: number;
+  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; look: Look | null; deco: string | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
@@ -35,6 +35,8 @@ type Body = Record<string, unknown>;
 
 const log = (db: DB, u: number, name: string, target: number | null) => insert(db, "events", { user_id: u, name, target, created_at: Date.now() });
 const tags = (u: User) => JSON.parse(u.interests) as string[];
+// 만나고 싶은 친구. 하나만 고르던 때의 값은 이름 그대로 저장되어 있다.
+const wants = (u: User): string[] => (!u.relation ? [] : u.relation.startsWith("[") ? (JSON.parse(u.relation) as string[]) : [u.relation]);
 
 export const getUser = (db: DB, id: number) => one<User>(db, "SELECT * FROM users WHERE id=? AND status='active'", id);
 const blocked = (db: DB, x: number, y: number) => !!one(db, "SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)", x, y, y, x);
@@ -138,16 +140,14 @@ function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
   return { c, to: peer(db, me, other(c, me.id)) };
 }
 
-// 추천 점수: 공통 관심사 하나에 20점(최대 40), 원하는 관계 30, 대화 시간 20, 공개한 같은 구·군 10
+// 추천 점수: 공통 관심사 하나에 20점(최대 40), 공개한 같은 구·군 20, 만나고 싶은 친구가 하나라도 같으면 10(여러 개여도 10)
 export function score(me: User, u: User) {
   const common = tags(me).filter((t) => tags(u).includes(t));
   const sameGu = !!me.show_gu && !!u.show_gu && !!me.gu && me.gu === u.gu;
-  const sameAge = !!me.show_age && !!u.show_age && !!me.age && me.age === u.age;
-  const sameRelation = !!me.relation && me.relation === u.relation;
-  const sameTime = !!me.talk_time && me.talk_time === u.talk_time;
-  const points = Math.min(common.length * 20, 40) + (sameAge ? 20 : 0) + (sameGu ? 20 : 0) + (sameRelation ? 10 : 0) + (sameTime ? 10 : 0);
+  const sameWants = wants(me).filter((r) => wants(u).includes(r));
+  const points = Math.min(common.length * 20, 40) + (sameGu ? 20 : 0) + (sameWants.length ? 10 : 0);
   // 양쪽이 소개에 써도 된다고 한 사실만 담는다.
-  const same = [...common, ...(sameAge ? [u.age!] : []), ...(sameGu ? [u.gu!] : []), ...(sameRelation ? [u.relation!] : []), ...(sameTime ? [`${u.talk_time} 대화`] : [])];
+  const same = [...common, ...(sameGu ? [u.gu!] : []), ...sameWants];
   return { points, same };
 }
 function candidates(db: DB, me: User) {
@@ -213,15 +213,14 @@ function profile(b: Body) {
   const nick = str(b.nick, 10) || fail(422, "불러 드릴 별명을 적어 주세요.");
   const interests = Array.isArray(b.interests) ? [...new Set(b.interests)].filter(isTag) : [];
   if (interests.length < 1 || interests.length > 3) fail(422, "관심사를 한 개에서 세 개까지 골라 주세요.");
-  const pick = (v: unknown, list: string[]) => (list.includes(v as string) ? (v as string) : null);
+  const friends = [...new Set(Array.isArray(b.relation) ? b.relation : [b.relation])].filter(isFriend).slice(0, 9);
   return {
-    nick, interests: JSON.stringify(interests), relation: pick(b.relation, RELATIONS), talk_time: pick(b.talkTime, TIMES),
+    nick, interests: JSON.stringify(interests), relation: friends.length ? JSON.stringify(friends) : null,
     gu: isRegion(b.gu) ? b.gu : null, show_gu: b.showGu ? 1 : 0, recommend: b.recommend ? 1 : 0,
-    age: pick(b.age, AGES), show_age: b.showAge ? 1 : 0,
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: u.relation, talkTime: u.talk_time, gu: u.gu, showGu: !!u.show_gu, age: u.age, showAge: !!u.show_age, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, look: u.look, deco: decosOf(u),
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, look: u.look, deco: decosOf(u),
 });
 
 export function join(db: DB, b: Body) {
@@ -240,7 +239,7 @@ const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at"
 const AI_COMPANY = "google";
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, look: v.look, deco: v.deco, ai: AI_COMPANY };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, look: v.look, deco: v.deco, ai: AI_COMPANY };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
@@ -260,12 +259,6 @@ const decosOf = (u: User | undefined) => decosIn(u?.deco?.split(","), u?.look);
 const lookOf = (db: DB, id: number) => { const u = getUser(db, id); return { look: u?.look ?? null, deco: decosOf(u) }; };
 function festival(db: DB) {
   return openFestival<Festival>(db) ?? fail(404, "열린 잔치가 없어요.");
-}
-const SLOTS = ["아침", "점심", "저녁", "자기 전"];
-function medsView(db: DB, uid: number) {
-  const m = one<{ slots: string }>(db, "SELECT slots FROM meds WHERE user_id=?", uid);
-  const at = (slot: string) => one<{ at: number }>(db, "SELECT at FROM med_logs WHERE user_id=? AND day=? AND slot=?", uid, kstDay(Date.now()), slot)?.at ?? null;
-  return { on: !!m, slots: m ? (JSON.parse(m.slots) as string[]).map((slot) => ({ slot, at: at(slot) })) : [] };
 }
 // 그때 그 부산의 이야깃거리와 거기에 답한 이야기.
 const talk = (db: DB, me: User, kind: string) => ({
@@ -345,8 +338,8 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=0 AND name='sort'").filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
   if (today.length >= 300) fail(429, "오늘은 말씀을 나눠 정리하지 못해요. 직접 골라 주세요.");
   log(db, 0, "sort", null);
-  // 다른 회원이 만든 분류도 함께 써야 같은 취미끼리 이어진다.
-  const known = [...new Set(all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").flatMap(tags))].filter(isTag).slice(0, 60);
+  // 다른 회원이 만든 분류도 함께 써야 뜻이 같은 분끼리 이어진다.
+  const known = [...new Set(all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").flatMap(kind === "likes" ? tags : wants))].filter(isTag).slice(0, 60);
   return { kind, said, known };
 }
 
@@ -417,7 +410,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     const p = profile(b);
     if (one(db, "SELECT 1 FROM users WHERE nick=? AND status='active' AND id<>?", p.nick, me.id)) fail(409, "이미 있는 별명이에요. 다른 별명을 적어 주세요.");
-    run(db, "UPDATE users SET nick=?, interests=?, relation=?, talk_time=?, gu=?, show_gu=?, recommend=?, age=?, show_age=? WHERE id=?", ...Object.values(p), me.id);
+    run(db, "UPDATE users SET nick=?, interests=?, relation=?, gu=?, show_gu=?, recommend=?, talk_time=NULL, age=NULL, show_age=0 WHERE id=?", ...Object.values(p), me.id);
     return { ok: true };
   },
   "DELETE me": ({ db, me }) => {
@@ -557,7 +550,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       on: !!me.recommend,
       picks: recommend(db, me).map((p) => {
         const u = getUser(db, p.id)!;
-        return { ...p, photo: photoFor(me, u), interests: tags(u), age: u.show_age ? u.age : null, gu: u.show_gu ? u.gu : null };
+        return { ...p, photo: photoFor(me, u), interests: tags(u), gu: u.show_gu ? u.gu : null };
       }),
     };
   },
@@ -724,32 +717,6 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
 
   "GET welfare": () => ({ checked: CHECKED, items: welfareNow(Date.now()) }),
-
-  // 약 기록은 본인에게만 보인다. 자녀, 운영자, 기관에 보내지 않는다.
-  "GET meds": ({ db, me }) => {
-    member(me);
-    return medsView(db, me.id);
-  },
-  "POST meds": ({ db, me, b }) => {
-    member(me);
-    const slots = Array.isArray(b.slots) ? SLOTS.filter((s) => (b.slots as unknown[]).includes(s)) : fail(422, "약을 드시는 때를 골라 주세요.");
-    if (Array.isArray(b.slots) && !b.slots.length && medsView(db, me.id).on) {
-      for (const t of ["meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
-      return { ok: true };
-    }
-    if (!slots.length) fail(422, "약을 드시는 때를 골라 주세요.");
-    if (b.agree !== true) fail(422, "약 드신 시각을 보관하는 데 동의해 주세요.");
-    run(db, "INSERT INTO meds (user_id, slots, consent_at) VALUES (?,?,?) ON CONFLICT (user_id) DO UPDATE SET slots=excluded.slots, consent_at=excluded.consent_at", me.id, JSON.stringify(slots), Date.now());
-    return { ok: true };
-  },
-  "POST meds/take": ({ db, me, b }) => {
-    member(me);
-    const slot = medsView(db, me.id).slots.find((s) => s.slot === b.slot) ?? fail(422, "약을 드시는 때를 골라 주세요.");
-    const day = kstDay(Date.now());
-    if (b.on) run(db, "INSERT OR IGNORE INTO med_logs VALUES (?,?,?,?)", me.id, day, slot.slot, Date.now());
-    else run(db, "DELETE FROM med_logs WHERE user_id=? AND day=? AND slot=?", me.id, day, slot.slot);
-    return { ok: true };
-  },
 
   // 안부 알림은 본인만 켜고 끌 수 있다. 운영자와 기관에는 보여 주지 않는다.
   "GET care": ({ db, me }) => {

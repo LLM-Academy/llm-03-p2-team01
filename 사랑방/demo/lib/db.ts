@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE TABLE IF NOT EXISTS moderation_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, target INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, target INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS care (user_id INTEGER PRIMARY KEY REFERENCES users(id), on_ INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, consent_at INTEGER NOT NULL);
+-- 약 챙기기는 뺐다(2026-12-28). 전에 남긴 기록을 탈퇴할 때 지울 수 있게 표만 둔다.
 CREATE TABLE IF NOT EXISTS meds (user_id INTEGER PRIMARY KEY REFERENCES users(id), slots TEXT NOT NULL, consent_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS med_logs (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, slot TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day, slot));
 CREATE TABLE IF NOT EXISTS steps (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user_id, day));
@@ -79,8 +80,6 @@ const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋�
 const TERM = 14 * DAY;
 export const THEMES = ["내가 힘이 날 때 부르는 노래", "어머니가 불러 주시던 노래", "부산 바다가 생각나는 노래", "젊은 시절 즐겨 부르던 노래", "고마운 사람에게 불러 주고 싶은 노래", "온 가족이 함께 부르던 노래"];
 const midnight = (ms: number) => Date.parse(`${kstDay(ms)}T00:00:00+09:00`); // 그날이 시작되는 한국 시각
-// 가상 회원의 나이대
-const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
 // 가상 회원의 노래잔치 캐릭터와 객석. 화면에 가상 자료라고 밝힌다.
 const DEMO_LOOKS: Record<number, string> = { 1: "grandma", 2: "grandpa", 3: "grandma-hobby", 4: "grandpa-classy", 5: "grandma-lively", 6: "grandpa-steady", 7: "grandma-trendy", 8: "grandma-steady" };
 // 박금자까지 여덟 명이 참여한 잔치로 보이게 한다. 여러 번 불러도 한 번만 들어간다.
@@ -122,7 +121,6 @@ export function openDb(file: string): DB {
   if (!all<{ name: string }>(db, "PRAGMA table_info(prompts)").some((c) => c.name === "kind")) db.exec("ALTER TABLE prompts ADD COLUMN kind TEXT NOT NULL DEFAULT 'worry'");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "age")) {
     db.exec("ALTER TABLE users ADD COLUMN age TEXT; ALTER TABLE users ADD COLUMN show_age INTEGER NOT NULL DEFAULT 0");
-    for (const [id, age] of Object.entries(DEMO_AGES)) run(db, "UPDATE users SET age=?, show_age=1 WHERE id=? AND cohort='demo' AND status='active'", age, Number(id));
   }
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "photo_id")) db.exec("ALTER TABLE users ADD COLUMN photo_id INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_at INTEGER");
@@ -191,7 +189,7 @@ const addLetters = (db: DB) => {
   if (one(db, "SELECT 1 FROM users WHERE id IN (6,7,8)") || !one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) return;
   const joined = Date.now() - 10 * DAY;
   const neighbor = (id: number, nick: string, interests: string[], gu: string) =>
-    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
+    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", gu, show_gu: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
   neighbor(6, "영길", ["시장 나들이", "산책"], "중구");
   neighbor(7, "옥자", ["노래", "화초"], "수영구");
   neighbor(8, "복순", ["요리", "옛날이야기"], "서구");
@@ -251,13 +249,13 @@ export const DEMO_USERS = [1, 2, 9];
 function seed(db: DB) {
   const now = Date.now();
   const cohort = "demo";
-  const user = (id: number, nick: string, interests: string[], relation: string, talk_time: string, gu: string, daysAgo = 35) =>
-    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, talk_time, gu, show_gu: 1, age: DEMO_AGES[id], show_age: 1, recommend: 1, id_state: "verified", consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
-  user(1, "박금자", ["시장 나들이", "노래", "요리"], "말벗", "오전", "부산진구");
-  user(2, "정호", ["시장 나들이", "사진", "산책"], "말벗", "오전", "부산진구");
-  user(3, "말순", ["화초", "요리", "산책"], "동네 친구", "오후", "부산진구");
-  user(4, "동수", ["바둑·장기", "노래", "옛날이야기"], "취미 친구", "저녁", "동래구");
-  user(5, "순자", ["옛날이야기", "화초", "노래"], "말벗", "오후", "영도구");
+  const user = (id: number, nick: string, interests: string[], relation: string, gu: string, daysAgo = 35) =>
+    insert(db, "users", { id, cohort, nick, interests: JSON.stringify(interests), relation, gu, show_gu: 1, recommend: 1, id_state: "verified", consent_at: now - daysAgo * DAY, created_at: now - daysAgo * DAY });
+  user(1, "박금자", ["시장 나들이", "노래", "요리"], "말벗", "부산진구");
+  user(2, "정호", ["시장 나들이", "사진", "산책"], "말벗", "부산진구");
+  user(3, "말순", ["화초", "요리", "산책"], "동네 친구", "부산진구");
+  user(4, "동수", ["바둑·장기", "노래", "옛날이야기"], "취미 친구", "동래구");
+  user(5, "순자", ["옛날이야기", "화초", "노래"], "말벗", "영도구");
   insert(db, "users", { id: 9, cohort, role: "admin", nick: "사랑방 운영자", created_at: now - 60 * DAY });
 
   addMemories(db);
