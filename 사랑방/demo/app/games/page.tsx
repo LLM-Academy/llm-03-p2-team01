@@ -8,7 +8,7 @@ type Game = "hwatu" | "proverb" | "quick";
 const GAMES: { id: Game; title: string; about: string }[] = [
   { id: "hwatu", title: "화투 짝 맞추기", about: "덮인 화투 패에서 같은 달 두 장을 찾아요. 판이 올라갈수록 패가 늘어나요." },
   { id: "proverb", title: "속담 이어 말하기", about: "빈칸에 들어갈 말을 골라요." },
-  { id: "quick", title: "빨리 보고 고르기", about: "잠깐 보인 그림을 기억해서 골라요." },
+  { id: "quick", title: "빨리 보고 고르기", about: "차례로 나오는 그림을 기억해서 골라요. 단계마다 그림이 하나씩 늘어나요." },
 ];
 
 const shuffle = <T,>(list: T[]) => {
@@ -159,68 +159,91 @@ function Proverb() {
   );
 }
 
-// 빨리 보고 고르기: 그림 하나를 잠깐 보여 주고 세 가지 가운데 고른다.
-// 처음에는 3초 보여 주고, 맞히면 0.5초씩 줄여 1초까지, 틀리면 다시 0.5초 늘린다.
+// 빨리 보고 고르기: 다섯 단계. n단계에서는 그림 n개를 하나에 1초씩 차례로 보여 주고, 본 그림 + 2개의 보기 가운데 본 그림을 모두 고른다(순서는 상관없다).
+// 버튼을 누르지 않아도 3, 2, 1을 센 뒤 저절로 시작한다.
+const COUNT = 3;
+const LOOK = 1000;
+const LEVELS = 5;
 const THINGS = [
   { name: "사과", icon: "🍎" }, { name: "생선", icon: "🐟" }, { name: "꽃", icon: "🌸" }, { name: "버스", icon: "🚌" },
   { name: "우산", icon: "☂️" }, { name: "집", icon: "🏠" }, { name: "강아지", icon: "🐶" }, { name: "배", icon: "⛵" },
+  { name: "시계", icon: "⏰" }, { name: "안경", icon: "👓" }, { name: "고양이", icon: "🐱" }, { name: "닭", icon: "🐔" },
+  { name: "수박", icon: "🍉" }, { name: "자동차", icon: "🚗" }, { name: "전화기", icon: "☎️" }, { name: "신발", icon: "👟" },
 ];
-const ask = () => { const [a, b, c] = shuffle(THINGS); return { show: a, choices: shuffle([a, b, c]) }; };
+const ask = (n: number) => { const pick = shuffle(THINGS).slice(0, n + 2); return { show: pick.slice(0, n), choices: shuffle(pick) }; };
 
 function Quick() {
-  const [q, setQ] = useState(ask);
-  const [step, setStep] = useState<"ready" | "look" | "pick" | "said">("ready");
-  const [ms, setMs] = useState(3000);
-  const [picked, setPicked] = useState<string>();
-  const [right, setRight] = useState(0);
   const [at, setAt] = useState(0);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const look = () => { setStep("look"); timer.current = setTimeout(() => setStep("pick"), ms); };
-  const pick = (name: string) => {
-    if (step !== "pick") return;
-    const ok = name === q.show.name;
-    setPicked(name);
-    setStep("said");
-    if (ok) setRight((n) => n + 1);
-    setMs((m) => (ok ? Math.max(1000, m - 500) : Math.min(3000, m + 500)));
-  };
-  const next = () => { setAt((n) => n + 1); setQ(ask()); setPicked(undefined); setStep("ready"); };
-  const ok = step === "said" && picked === q.show.name;
-  // 맞히면 3초 뒤 다음 문제로 넘어간다
+  const n = at + 1;
+  const [q, setQ] = useState(() => ask(1));
+  const [step, setStep] = useState<"ready" | "look" | "pick" | "said">("ready");
+  const [count, setCount] = useState(COUNT);
+  const [idx, setIdx] = useState(0);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [right, setRight] = useState(0);
+  // 1초마다 하나씩 세고, 다 세면 그림을 하나에 1초씩 차례로 보여 준 뒤 고르게 한다. 게임을 나가면 타이머도 멈춘다.
+  useEffect(() => {
+    if (at === LEVELS || (step !== "ready" && step !== "look")) return;
+    const t = step === "ready"
+      ? setTimeout(() => (count > 1 ? setCount(count - 1) : setStep("look")), 1000)
+      : setTimeout(() => (idx + 1 < q.show.length ? setIdx(idx + 1) : setStep("pick")), LOOK);
+    return () => clearTimeout(t);
+  }, [step, count, idx, at, q]);
+  const start = (level: number) => { setAt(level); setQ(ask(level + 1)); setCount(COUNT); setIdx(0); setChosen([]); setStep("ready"); };
+  const seen = q.show.map((t) => t.name);
+  const hits = chosen.filter((c) => seen.includes(c)).length;
+  const ok = step === "said" && hits === n;
+  const next = () => start(at + 1);
+  // 다 맞히면 3초 뒤 다음 단계로 넘어간다
   useEffect(() => {
     if (!ok) return;
-    const t = setTimeout(next, AUTO);
+    const t = setTimeout(() => start(at + 1), AUTO);
     return () => clearTimeout(t);
   }, [ok, at]);
-  if (at === ROUND) return (
+  if (at === LEVELS) return (
     <>
-      <Status text={`${ROUND}번 가운데 ${right}번 맞히셨어요.`} good />
-      <button className="btn main" onClick={() => { setAt(0); setRight(0); setMs(3000); setQ(ask()); setStep("ready"); }}>다시 하기</button>
+      <Status text={`${LEVELS}단계 가운데 ${right}단계를 다 맞히셨어요.`} good />
+      <button className="btn main" onClick={() => { setRight(0); start(0); }}>다시 하기</button>
     </>
   );
+  // 고른 그림을 다시 누르면 취소한다. 본 그림 수보다 많이 고를 수는 없다.
+  const toggle = (name: string) => {
+    if (step !== "pick") return;
+    // 1단계는 그림이 하나라 누르면 바로 맞는지 본다
+    if (n === 1) { setChosen([name]); setStep("said"); if (seen.includes(name)) setRight((r) => r + 1); return; }
+    setChosen((c) => (c.includes(name) ? c.filter((x) => x !== name) : c.length < n ? [...c, name] : c));
+  };
+  const check = () => { if (step !== "pick" || chosen.length !== n) return; setStep("said"); if (hits === n) setRight((r) => r + 1); };
+  const lastLevel = at + 1 === LEVELS;
   return (
     <>
-      <p className="text-soft">{at + 1}번째 / {ROUND}번 · 그림은 {ms / 1000}초 보여요</p>
+      <p className="text-soft">{n}단계 / {LEVELS}단계 · 그림 {n}개를 하나에 1초씩 보여요</p>
       <div className="grid min-h-48 place-items-center rounded-3xl bg-white p-5 text-center">
-        {step === "look" ? <span role="img" aria-label={q.show.name} className="text-[7rem] leading-none">{q.show.icon}</span>
-          : step === "ready" ? <p className="font-bold">버튼을 누르면 그림이 잠깐 나와요. 잘 봐 두세요.</p>
-          : <p className="font-bold">방금 본 그림은 무엇이었나요?</p>}
+        {step === "look" ? <div className="flex flex-col items-center gap-2"><span role="img" data-at={idx} aria-label={q.show[idx].name} className="text-[7rem] leading-none">{q.show[idx].icon}</span>{n > 1 ? <span className="text-soft">{idx + 1}번째 그림 / {n}개</span> : null}</div>
+          : step === "ready" ? <div className="flex flex-col items-center gap-2"><p className="font-bold">곧 그림이 나와요. 잘 봐 두세요.</p><span aria-label={`${count}초 뒤`} className="text-[5rem] leading-none font-extrabold text-coral">{count}</span></div>
+          : <p className="font-bold">{n > 1 ? `방금 본 그림 ${n}개를 모두 골라 주세요. 순서는 상관없어요.` : "방금 본 그림은 무엇이었나요?"}</p>}
       </div>
-      {step === "ready" ? <button className="btn main" onClick={look}>그림 보기</button> : null}
       {step === "pick" || step === "said" ? (
         <div className="grid grid-cols-3 gap-3">
-          {q.choices.map((c) => (
-            <button key={c.name} disabled={step === "said" && c.name !== q.show.name && c.name !== picked} onClick={() => pick(c.name)}
-              className={`flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 font-bold ${step === "said" && c.name === q.show.name ? "border-bark bg-sun text-ink" : "border-wheat bg-white text-umber"} disabled:opacity-55`}>
-              <span aria-hidden="true" className="text-5xl leading-none">{c.icon}</span>{c.name}
-            </button>
-          ))}
+          {q.choices.map((c) => {
+            const on = chosen.includes(c.name);
+            const look = step === "said" ? (seen.includes(c.name) ? "border-bark bg-sun text-ink" : on ? "border-coral bg-white text-ink" : "border-wheat bg-white text-umber opacity-55") : on ? "border-bark bg-sun text-ink" : "border-wheat bg-white text-umber";
+            return (
+              <button key={c.name} aria-pressed={on} disabled={step === "said"} onClick={() => toggle(c.name)}
+                className={`flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-4 font-bold ${look}`}>
+                <span aria-hidden="true" className="text-5xl leading-none">{c.icon}</span>{c.name}
+              </button>
+            );
+          })}
         </div>
       ) : null}
+      {step === "pick" && n > 1 ? <>
+        <p className="text-center text-soft">{chosen.length} / {n}개 골랐어요</p>
+        <button className="btn main" disabled={chosen.length !== n} onClick={check}>다 골랐어요</button>
+      </> : null}
       {step === "said" ? <>
-        <Status text={ok ? `맞았어요! 3초 뒤 ${at + 1 === ROUND ? "결과를 보여 드려요" : "다음 문제로 넘어가요"}.` : `방금 본 그림은 "${q.show.name}"이었어요.`} good={ok} />
-        <button className="btn main" onClick={next}>{at + 1 === ROUND ? "결과 보기" : "다음"}</button>
+        <Status text={ok ? `다 맞았어요! 3초 뒤 ${lastLevel ? "결과를 보여 드려요" : "다음 단계로 넘어가요"}.` : `${n}개 가운데 ${hits}개 맞히셨어요. 본 그림: ${seen.join(", ")}`} good={ok} />
+        <button className="btn main" onClick={next}>{lastLevel ? "결과 보기" : "다음 단계"}</button>
       </> : null}
     </>
   );
