@@ -61,68 +61,17 @@ async function open(uid, opts = {}) {
   return page;
 }
 const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).first();
-// 화투 한 판을 끝까지 한다. 두 장씩 차례로 열어 모든 패의 달을 알아낸 뒤, 아직 덮인 짝을 연다. 틀린 짝은 1.5초 뒤 덮인다.
-async function hwatu(p, n) {
-  const cards = p.getByRole("button", { name: /덮인 패|월/ });
-  assert.equal(await cards.count(), n);
-  const label = (i) => cards.nth(i).getAttribute("aria-label");
-  const months = [];
-  for (let i = 0; i < n; i += 2) {
-    await cards.nth(i).click();
-    await cards.nth(i + 1).click();
-    months.push((await label(i)).split(" ")[0], (await label(i + 1)).split(" ")[0]);
-    if (months[i] !== months[i + 1]) await p.getByText("다시 두 장을 골라 보세요.").waitFor();
-  }
-  for (const m of new Set(months)) {
-    const [x, y] = months.flatMap((v, i) => (v === m ? [i] : []));
-    if ((await label(x)).startsWith("덮인")) { await cards.nth(x).click(); await cards.nth(y).click(); }
-  }
-}
-// 게임방: 세 게임을 해 보고, 맞히면 3초 뒤 저절로 넘어가며, 뒤로 가면 게임 목록으로 돌아온다
+// 게임방: 들어오면 바로 솜뭉치 톡톡이 뜨고, 시작하면 판과 남은 시간이 나온다. 맨 위 '뒤로'로 홈에 돌아간다
 async function games(p) {
   await p.getByRole("heading", { name: "게임방" }).waitFor();
-  await btn(p, "화투 짝 맞추기").click();
-  await p.getByText("1판 / 5판 · 짝 3쌍").waitFor();
-  await hwatu(p, 6);
-  await p.getByText(/1판을 다 찾으셨어요! \d+번 만에 찾으셨어요. 3초 뒤 다음 판으로 넘어가요./).waitFor();
-  // 아무것도 누르지 않아도 다음 판으로 넘어가고 패가 늘어난다
-  await p.getByText("2판 / 5판 · 짝 4쌍").waitFor();
-  await hwatu(p, 8);
-  await btn(p, "다음 판 바로 하기").click();
-  await p.getByText("3판 / 5판 · 짝 5쌍").waitFor();
-  assert.equal(await p.getByRole("button", { name: /덮인 패/ }).count(), 10);
-  await btn(p, "다른 게임 고르기").click();
-  await btn(p, "속담 이어 말하기").click();
-  for (let i = 0; i < 5; i++) {
-    await p.getByText(`${i + 1}번째 문제 / 5문제`).waitFor();
-    await p.locator("main [data-choice]").first().click();
-    const said = await p.getByRole("status").textContent();
-    // 맞히면 3초 뒤 저절로 넘어가고, 틀리면 정답을 보여 주고 버튼을 기다린다
-    if (said.startsWith("맞았어요!")) assert.match(said, i === 4 ? /3초 뒤 결과를 보여 드려요/ : /3초 뒤 다음 문제로 넘어가요/);
-    else { await p.waitForTimeout(3500); assert.match(await p.getByRole("status").textContent(), /^정답은/); await btn(p, i === 4 ? "결과 보기" : "다음 문제").click(); }
-  }
-  await p.getByText(/5문제 가운데 \d개 맞히셨어요/).waitFor();
-  await btn(p, "다른 게임 고르기").click();
-  await btn(p, "빨리 보고 고르기").click();
-  // 버튼 없이 3, 2, 1을 센 뒤 그림이 하나에 1초씩 차례로 나온다. 단계마다 그림이 하나씩, 보기는 본 그림 + 2개
-  const quick = async (n) => {
-    await p.getByText(`${n}단계 / 5단계 · 그림 ${n}개를 하나에 1초씩 보여요`).waitFor();
-    await p.getByText("곧 그림이 나와요. 잘 봐 두세요.").waitFor();
-    const seen = [];
-    for (let k = 0; k < n; k++) seen.push(await p.locator(`main [role=img][data-at="${k}"]`).getAttribute("aria-label"));
-    await p.locator("main [aria-pressed]").first().waitFor();
-    assert.equal(await p.locator("main [aria-pressed]").count(), n + 2);
-    for (const name of seen) await btn(p, name, true).click();
-    if (n > 1) await btn(p, "다 골랐어요").click();
-    await p.getByText(`다 맞았어요! 3초 뒤 다음 단계로 넘어가요.`).waitFor();
-  };
-  assert.equal(await btn(p, "그림 보기").count(), 0);
-  await quick(1);
-  await quick(2); // 다 맞히면 아무것도 누르지 않아도 다음 단계로 넘어간다
-  await p.getByText("3단계 / 5단계 · 그림 3개를 하나에 1초씩 보여요").waitFor();
-  // 휴대폰 뒤로 가기는 게임만 닫고 게임방에 남는다
-  await p.goBack();
-  await p.getByRole("heading", { name: "게임방" }).waitFor();
+  assert.equal(await btn(p, "다른 게임 고르기").count(), 0);
+  const g = p.frameLocator('iframe[title="솜뭉치 톡톡"]');
+  await g.getByRole("heading", { name: "솜뭉치 톡톡" }).waitFor();
+  await g.getByRole("button", { name: "시작하기" }).click();
+  await g.locator("#hud").waitFor();
+  await g.getByText(/^\d+초$/).waitFor();
+  await p.locator("header").getByText("뒤로").click();
+  await p.waitForURL((u) => u.pathname === "/");
 }
 const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }) : null);
 // 정해 둔 말을 차례로 알아듣는 가짜 음성 인식기
@@ -1157,7 +1106,6 @@ try {
       await pg.locator("h1, article, ol").first().waitFor();
       if (url === "/friends") for (const c of ["blocked", "finder", "picks"]) await pg.locator(`[aria-controls=${c}]`).click();
       if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "내 이야기 올리기").click(); }
-      if (url === "/games") await btn(pg, i ? "속담 이어 말하기" : "화투 짝 맞추기").click();
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
       assert.equal(await pg.locator("header").count(), ["/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
       const inner = !["/", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url);
