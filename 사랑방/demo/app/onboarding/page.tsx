@@ -5,7 +5,7 @@ import { useDictation } from "@/components/speech";
 import { useMe } from "@/components/shell";
 import { api, Confirm, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
 import { nickOf } from "@/lib/answer";
-import { GUS, INTERESTS, RELATIONS } from "@/lib/options";
+import { GUS, LIKE_EXAMPLES, RELATIONS } from "@/lib/options";
 import { regionOf } from "@/lib/region";
 
 const ASKS = [
@@ -15,7 +15,7 @@ const ASKS = [
   { title: "어디에 사세요?", hint: "“해운대구에 살아요”", say: "어디에 사세요? 무슨 구인지만 말씀해 주세요." },
   { title: "어떤 친구를 만나고 싶으세요?", hint: "“저녁에 이야기 나눌 사람이면 좋겠어요”", say: "어떤 친구를 만나고 싶으세요?" },
 ];
-const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
+const [AGE, NICK, LIKES, PLACE, FRIEND] = [0, 1, 2, 3, 4]; // 질문 차례
 const LAST = ASKS.length;
 const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
@@ -63,9 +63,9 @@ const Panel = ({ icon, label, live = false, children }: { icon: keyof typeof ICO
   </div>
 );
 
-type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string; gu: string; speech: boolean };
-const EMPTY: Form = { over65: null, nick: "", interests: [], relation: "", gu: "", speech: false };
-const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation];
+type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string[]; gu: string; speech: boolean };
+const EMPTY: Form = { over65: null, nick: "", interests: [], relation: [], gu: "", speech: false };
+const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation.join(", ")];
 
 // 한 번 시작하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
 // 마이크를 쓸 수 없으면 직접 적거나 고른다.
@@ -138,7 +138,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       if (at !== now.current) return;
       if (!items) return retry("지금은 말씀을 나눠 적지 못했어요. 다시 말씀해 주세요.");
       if (!items.length) return retry(LOST[at]);
-      set(at === LIKES ? { interests: items } : { relation: items[0] });
+      set(at === LIKES ? { interests: items } : { relation: items });
       forward(`${items.join(", ")}, 적어 두었어요.`);
     } catch (e) {
       if (at === now.current) setStop(message(e));
@@ -192,12 +192,19 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   };
 
   const q = ASKS[step];
+  // 예시에서 여러 개를 고르는 칸. 말씀하셔서 새로 생긴 분류도 함께 보여준다.
+  const several = (k: "interests" | "relation", list: string[], note: string, max = Infinity) => (
+    <div key={k} className="flex flex-col gap-3">
+      <p className="text-center">{note}</p>
+      <div className={GRID}>{[...new Set([...list, ...f[k]])].map((t) => { const on = f[k].includes(t); return <Cell key={t} on={on} label={t} disabled={!on && f[k].length >= max} onClick={() => set({ [k]: on ? f[k].filter((x) => x !== t) : [...f[k], t] })} />; })}</div>
+    </div>
+  );
   const byHand = [
     null, // 나이는 늘 큰 칸으로 고른다
     <input key="n" id="nick" aria-label="별명" className="field text-center text-[1.2rem]" maxLength={10} placeholder="예: 해운대댁" value={f.nick} onChange={(e) => set({ nick: e.target.value })} />,
-    <div key="i" className={GRID}>{[...new Set([...INTERESTS, ...f.interests])].map((t) => { const on = f.interests.includes(t); return <Cell key={t} on={on} label={t} disabled={!on && f.interests.length >= 3} onClick={() => set({ interests: on ? f.interests.filter((x) => x !== t) : [...f.interests, t] })} />; })}</div>,
+    several("interests", LIKE_EXAMPLES, "세 개까지 고르셔도 돼요.", 3),
     <select key="g" id="gu" aria-label="사는 시·군·구" className="field" value={f.gu} onChange={(e) => set({ gu: e.target.value })}><option value="">골라 주세요</option>{[...new Set([...GUS, ...(f.gu ? [f.gu] : [])])].map((g) => <option key={g}>{g}</option>)}</select>,
-    <div key="r" className={GRID}>{RELATIONS.map((v) => <Cell key={v} on={f.relation === v} label={v} onClick={() => set({ relation: v })} />)}</div>,
+    several("relation", RELATIONS, "여러 개 고르셔도 돼요."),
   ];
   return (
     <>
@@ -244,7 +251,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
               ) : answer[step] ? (
                 <>
                   <Panel icon="pen" label="이렇게 적었어요">
-                    {step === LIKES ? <ul className="mt-2 flex flex-wrap gap-2">{f.interests.map((t) => <li key={t} className="rounded-full bg-bark px-4 py-1.5 font-bold text-white">{t}</li>)}</ul> : <p className="mt-1 text-[1.3rem] leading-tight font-extrabold break-all text-umber">{answer[step]}</p>}
+                    {step === LIKES || step === FRIEND ? <ul className="mt-2 flex flex-wrap gap-2">{(step === LIKES ? f.interests : f.relation).map((t) => <li key={t} className="rounded-full bg-bark px-4 py-1.5 font-bold text-white">{t}</li>)}</ul> : <p className="mt-1 text-[1.3rem] leading-tight font-extrabold break-all text-umber">{answer[step]}</p>}
                   </Panel>
                   <Tile icon="yes" label="맞아요" note="다음으로 넘어가요" />
                   <Tile icon="again" label="다시 말하기" note="처음부터 다시 말해요" dark onClick={speak} />

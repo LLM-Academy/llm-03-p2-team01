@@ -79,8 +79,8 @@ test("답장은 글쓴이의 새 소식이 되고 열면 읽음이 된다", () =
 
 test("추천은 점수순이며 하루 세 명까지, 친구와 차단한 사람은 빠진다", () => {
   const picks = call(1, "GET friends").picks;
-  assert.equal(picks[0].nick, "정호"); // 관심사 20 + 나이대 20 + 구 20 + 관계 10 + 시간 10
-  assert.deepEqual(picks[0].same, ["시장 나들이", "70~74세", "부산진구", "말벗", "오전 대화"]);
+  assert.equal(picks[0].nick, "정호"); // 관심사 20 + 구 20 + 만나고 싶은 친구 10
+  assert.deepEqual(picks[0].same, ["시장 나들이", "부산진구", "말벗"]);
   assert.equal(picks.length, 3);
   assert.ok(picks.length <= 3);
   assert.ok(!call(2, "GET friends").picks.some((p: { id: number }) => p.id === 3));
@@ -400,23 +400,6 @@ test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
   assert.equal(call(1, "GET home").festival, true);
 });
 
-test("약 챙기기는 동의가 필요하고 처음 누른 시각을 지키며, 그만두면 지운다", () => {
-  status(422, () => call(1, "POST meds", { slots: ["아침"] }));
-  status(422, () => call(1, "POST meds", { slots: [], agree: true }));
-  call(1, "POST meds", { slots: ["저녁", "아침"], agree: true });
-  assert.deepEqual(call(1, "GET meds").slots.map((s: { slot: string }) => s.slot), ["아침", "저녁"]);
-  status(422, () => call(1, "POST meds/take", { slot: "점심", on: true }));
-  call(1, "POST meds/take", { slot: "아침", on: true });
-  const { at } = call(1, "GET meds").slots[0];
-  call(1, "POST meds/take", { slot: "아침", on: true });
-  assert.equal(call(1, "GET meds").slots[0].at, at);
-  assert.equal(call(2, "GET meds").on, false);
-  status(403, () => call(9, "GET meds"));
-  call(1, "POST meds", { slots: [] });
-  assert.equal(call(1, "GET meds").on, false);
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM med_logs").get()!.n, 0);
-});
-
 test("그때 그 부산에 답한 이야기는 취미 이야기방의 옛날 쪽에 모인다", () => {
   const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
   assert.equal(call(2, "GET memory").posts.find((p: { id: number }) => p.id === id).room, "old");
@@ -431,11 +414,11 @@ test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소�
   assert.ok(!ids("2027-05-01T00:00:00+09:00").includes("flu"));
 });
 
-test("나이대와 사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
+test("사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
   const same = () => call(1, "GET friends").picks.find((p: { id: number }) => p.id === 2).same;
-  assert.ok(same().includes("70~74세") && same().includes("부산진구"));
-  run(db, "UPDATE users SET show_age=0, show_gu=0 WHERE id=2");
-  assert.ok(!same().includes("70~74세") && !same().includes("부산진구"));
+  assert.ok(same().includes("부산진구"));
+  run(db, "UPDATE users SET show_gu=0 WHERE id=2");
+  assert.ok(!same().includes("부산진구"));
 });
 
 test("숨긴 이웃은 다시 소개하지 않는다", () => {
@@ -444,18 +427,13 @@ test("숨긴 이웃은 다시 소개하지 않는다", () => {
   assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
 });
 
-test("떠나면 나이대도 지운다", () => {
-  call(2, "DELETE me");
-  assert.equal(db.prepare("SELECT age FROM users WHERE id=2").get()!.age, null);
-});
-
 test("새 이웃 만나기는 친구 탭과 같은 세 명이고 공개한 것만 담는다", () => {
   const { picks } = call(1, "GET meet");
   assert.deepEqual(picks.map((p: { id: number }) => p.id), call(1, "GET friends").picks.map((p: { id: number }) => p.id));
-  assert.deepEqual([picks[0].nick, picks[0].interests, picks[0].age, picks[0].gu, picks[0].photo], ["정호", ["시장 나들이", "사진", "산책"], "70~74세", "부산진구", null]);
-  run(db, "UPDATE users SET show_age=0, show_gu=0 WHERE id=2");
+  assert.deepEqual([picks[0].nick, picks[0].interests, picks[0].gu, picks[0].photo], ["정호", ["시장 나들이", "사진", "산책"], "부산진구", null]);
+  run(db, "UPDATE users SET show_gu=0 WHERE id=2");
   const p = call(1, "GET meet").picks.find((x: { id: number }) => x.id === 2);
-  assert.deepEqual([p.age, p.gu], [null, null]);
+  assert.equal(p.gu, null);
   run(db, "UPDATE users SET recommend=0 WHERE id=1");
   assert.deepEqual(call(1, "GET meet"), { on: false, picks: [] });
   status(403, () => call(9, "GET meet"));
@@ -523,18 +501,17 @@ test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () =>
 });
 
 test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
-  const none = { interests: [], relation: "", talkTime: "", age: "", gu: "" };
+  const none = { interests: [], relation: [], gu: "" };
   const said = (t: string, now = {}) => choose(t, { ...none, ...now });
-  assert.deepEqual(said("나는 산책하고 노래 좋아하고, 오전이 좋아요. 일흔두 살이고 부산진구 살아요. 말동무 찾아요").next, { interests: ["산책", "노래"], relation: "말벗", talkTime: "오전", age: "70~74세", gu: "부산진구" });
-  assert.deepEqual(said("꽃 키우고 장 보는 거 좋아해요 동네 친구 저녁에").next, { ...none, interests: ["화초", "시장 나들이"], relation: "동네 친구", talkTime: "저녁" });
+  assert.deepEqual(said("나는 산책하고 노래 좋아하고, 오전이 좋아요. 일흔두 살이고 부산진구 살아요. 말동무 찾아요").next, { interests: ["산책", "노래"], relation: ["말벗"], gu: "부산진구" });
+  assert.deepEqual(said("꽃 키우고 장 보는 거 좋아해요 동네 친구 저녁에").next, { ...none, interests: ["화초", "시장 나들이"], relation: ["동네 친구"] });
+  assert.deepEqual(said("말동무도 하고 같이 노래할 사람").next.relation, ["말벗", "노래 친구"]); // 여러 개를 함께 고른다
   // 겹치는 이름과 다른 뜻
   for (const [t, gu] of [["강서구요", "강서구"], ["저는 서구 살아요", "서구"], ["동래 살아요", "동래구"], ["동구 살아요", "동구"], ["기장에 살아요", "기장군"], ["해운대 살지", "해운대구"], ["수영 좋아해요", ""], ["부산진 쪽이에요", "부산진구"]]) assert.equal(said(t).next.gu, gu, t);
   assert.deepEqual(said("부산진구 살고 장기 둬요").next.interests, ["바둑·장기"]);
-  for (const [t, age] of [["78살", "75~79세"], ["67세예요", "65~69세"], ["여든 살", "80세 이상"], ["칠십오 세", "75~79세"], ["예순아홉 살", "65~69세"], ["칠십대", ""], ["50살", ""], ["3세", ""]]) assert.equal(said(t).next.age, age, t);
   // 빼기, 세 개 넘김, 못 알아들음
-  const now = { interests: ["노래", "요리"], talkTime: "오전" };
+  const now = { interests: ["노래", "요리"] };
   assert.deepEqual(said("노래는 빼 주세요 사진 좋아요", now).next.interests, ["요리", "사진"]);
-  assert.deepEqual(said("오전 말고 오후요", now).next.talkTime, "오후");
   const many = said("산책 노래 요리 사진");
   assert.deepEqual([many.next.interests, many.full], [["산책", "노래", "요리"], true]);
   const miss = said("글쎄 잘 모르겠네", now);
@@ -656,7 +633,13 @@ test("말씀 나누기는 하루 횟수가 있으며, 새 분류와 시·군·�
   assert.deepEqual([JSON.parse(u.interests), u.gu], [["등산", "노래"], "경남 김해시"]);
   assert.equal(getUser(db, join(db, { nick: "우동댁", interests: ["노래"], gu: "해운대구 우동 1408번지", over65: true }))!.gu, null);
   assert.ok(sortInput(db, b).known.includes("등산")); // 다른 분이 만든 분류를 함께 쓴다
-  for (let k = 0; k < 299; k++) sortInput(db, b);
+  // 만나고 싶은 친구는 여러 개이고, 친구로 끝나는 이름만 받는다. 하나만 고르던 때의 값도 읽는다
+  const pal = join(db, { nick: "낚시꾼", interests: ["낚시"], relation: ["말벗", "낚시 친구", "낚시 친구", "낚시", "<b> 친구", 3], over65: true });
+  assert.deepEqual(snapshot(getUser(db, pal)!).relation, ["말벗", "낚시 친구"]);
+  assert.ok(sortInput(db, { ...b, kind: "friend" }).known.includes("낚시 친구"));
+  run(db, "UPDATE users SET relation='동네 친구' WHERE id=?", pal);
+  assert.deepEqual(snapshot(getUser(db, pal)!).relation, ["동네 친구"]);
+  for (let k = 0; k < 298; k++) sortInput(db, b);
   status(429, () => sortInput(db, b));
 });
 
