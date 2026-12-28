@@ -5,7 +5,7 @@ import { useState } from "react";
 import Gate from "@/components/gate";
 import Greet from "@/components/greet";
 import { useMe } from "@/components/shell";
-import { api, Envelope, House, Loading, Name, Problem, Safety, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
+import { api, Confirm, Envelope, House, Loading, Name, Problem, Safety, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
 
 type Pick = Person & { same: string[] };
 type Friends = { on: boolean; requests: { id: number; user: Person; greeting: string }[]; picks: Pick[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
@@ -79,7 +79,15 @@ export default function FriendsPage() {
       )}
       <section>
         <h2 className="text-[1.5rem]!">내 친구</h2>
-        {data.friends.length ? data.friends.map((c) => <div key={c.id} className="item"><Name who={c.user} /><Link className="btn line" href={`/letters/${c.id}`} onClick={wakeVoice}><Envelope />편지함 열기</Link></div>) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
+        {data.friends.length ? data.friends.map((c) => (
+          <div key={c.id} className="item">
+            <Name who={c.user} />
+            <div className="flex flex-wrap gap-2 [&>.btn]:px-3 max-[400px]:[&>.btn]:px-2 max-[400px]:[&>.btn]:text-[max(19px,.95rem)] [&>button]:border-2 [&>button]:border-line [&>button]:no-underline">
+              <Link className="btn line grow" href={`/letters/${c.id}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>
+              <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />
+            </div>
+          </div>
+        )) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
     </div>
   );

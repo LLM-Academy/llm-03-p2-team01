@@ -171,6 +171,29 @@ test("편지는 쓴 사람만 지울 수 있고, 지우면 양쪽 편지함에�
   status(404, () => call(2, `POST letters/${l.id}/open`));
 });
 
+test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const has = (uid: number) => call(uid, "GET mailbox").boxes.some((b: { id: number }) => b.id === id);
+  const letters = (uid: number) => call(uid, `GET mailbox/${id}`).letters.length;
+  const unread = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  const before = unread(2);
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "열지 않은 편지" });
+  assert.equal(unread(2), before + 1);
+  status(404, () => call(3, `POST mailbox/${id}/leave`));
+  call(2, `POST mailbox/${id}/leave`);
+  assert.deepEqual([has(1), has(2), letters(1), letters(2), unread(2)], [true, false, 2, 0, before]);
+  status(404, () => call(2, `POST letters/${l.id}/open`));
+  for (const uid of [1, 2]) assert.ok(call(uid, "GET friends").friends.some((f: { id: number }) => f.id === id));
+  // 새 편지가 오가면 새 편지만 담긴 대화방이 다시 나온다
+  call(2, `POST mailbox/${id}/letters`, { text: "다시 써요" });
+  assert.deepEqual([has(2), letters(1), letters(2)], [true, 3, 1]);
+  // 친구를 끊으면 양쪽 모두에게서 사라진다
+  call(2, `PATCH connections/${id}`, { action: "remove" });
+  assert.deepEqual([has(1), has(2)], [false, false]);
+  status(403, () => call(1, `GET mailbox/${id}`));
+});
+
 test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 않는다", () => {
   const { id } = befriend();
   const before = call(1, "GET friends").sent;

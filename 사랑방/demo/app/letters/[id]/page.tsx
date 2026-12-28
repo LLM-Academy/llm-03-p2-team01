@@ -135,7 +135,7 @@ export default function Letters() {
     <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center justify-end bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] px-5 py-2 [&>button]:pointer-events-auto [&>button]:bg-cream max-[430px]:[&>button:last-child]:max-w-[4.5rem] max-[430px]:[&>button:last-child]:px-1 max-[430px]:[&>button:last-child]:py-0 max-[430px]:[&>button:last-child]:leading-tight [&>div]:pointer-events-auto [&>div]:order-last [&>div]:mt-2 [&>div]:max-h-[60dvh] [&>div]:overflow-y-auto [&>div]:shadow-lg">
       <span aria-hidden="true" className="btn line invisible mr-auto"><span className="w-[14px]" />뒤로</span>
       <Safety who={user} onBlocked={() => router.push("/letters")} />
-      <Confirm label="친구 그만두기" ask="더는 서로 편지를 보낼 수 없어요. 그만둘까요?" yes="그만둘게요" onYes={async () => { await api("PATCH", `connections/${id}`, { action: "remove" }); router.push("/friends"); }} leaves />
+      <Confirm label="대화방 나가기" ask="이 대화방이 내 편지함에서 사라져요. 나갈까요?" yes="나갈게요" onYes={async () => { await api("POST", `mailbox/${id}/leave`, {}); router.push("/letters"); }} leaves />
     </div>
     <div className="page grow">
       <h1>{user.nick} 님</h1>
