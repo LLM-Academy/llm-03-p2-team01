@@ -154,32 +154,29 @@ try {
   await a.locator("header").getByRole("link", { name: /내 소식/ }).waitFor();
   assert.equal(await a.getByText("시연용").count(), 0);
   const four = a.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link");
-  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "취미 이야기방", "노래잔치", "게임방"]);
+  assert.deepEqual(await four.allTextContents(), ["방이와 이야기하기심심할 때 AI 말동무", "새 이웃 만나기사진 보며 친구 찾기", "취미 이야기방", "게임방"]);
   const tabs = await Promise.all((await four.all()).map((t) => t.boundingBox()));
-  const top = tabs.shift(); // 맨 위 한 칸은 두 칸 너비
-  assert.ok(top.y + top.height < tabs[0].y && top.x === tabs[0].x && Math.abs(top.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2, "맨 위는 넓은 한 칸이어야 한다");
-  assert.ok(tabs[0].y === tabs[1].y && tabs[2].y === tabs[3].y && tabs[2].y > tabs[0].y && tabs[0].x === tabs[2].x && tabs[1].x === tabs[3].x && tabs.every((t) => Math.abs(t.width - tabs[0].width) < 3), "네 칸이 두 줄 두 칸이어야 한다");
+  const wide = tabs.splice(0, 2); // 위의 두 칸은 두 칸 너비
+  assert.ok(wide[0].y + wide[0].height < wide[1].y && wide[1].y + wide[1].height < tabs[0].y && wide.every((t) => t.x === tabs[0].x && Math.abs(t.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2), "위의 두 칸은 한 줄에 하나씩 넓어야 한다");
+  assert.ok(tabs[0].y === tabs[1].y && tabs[0].x < tabs[1].x && Math.abs(tabs[0].width - tabs[1].width) < 3, "마지막 줄은 두 칸이어야 한다");
   const welfare = await a.getByRole("link", { name: /오늘의 복지 소식/ }).boundingBox();
   const strip = await a.getByRole("region", { name: "사기 조심" }).boundingBox();
   const menu = await a.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
-  const spare = menu.y - tabs[3].y - tabs[3].height;
-  assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `다섯 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
-  assert.ok(tabs[3].y + tabs[3].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
-  // 낮은 화면에서도 다섯 칸이 첫 화면에 모두 보인다
+  const spare = menu.y - tabs[1].y - tabs[1].height;
+  assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `네 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
+  assert.ok(tabs[1].y + tabs[1].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
+  // 낮은 화면에서도 네 칸이 첫 화면에 모두 보인다
   for (const height of [740, 660]) {
     await a.setViewportSize({ width: 390, height });
     const [end, nav] = await Promise.all([four.last(), a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-    assert.ok(end.y + end.height <= nav.y, `${height}px 화면에서 다섯 칸이 잘린다`);
+    assert.ok(end.y + end.height <= nav.y, `${height}px 화면에서 네 칸이 잘린다`);
     if (shots) await a.screenshot({ path: path.join(shots, `home-${height}.png`) });
   }
-  // 좁은 휴대전화에서도 알림이 한 줄에 들어가고 다섯 칸이 모두 보인다
+  // 좁은 휴대전화에서도 알림이 한 줄에 들어가고 네 칸이 모두 보인다
   await a.setViewportSize({ width: 320, height: 700 });
   const [low, bar] = await Promise.all([four.last(), a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  assert.ok(low.y + low.height <= bar.y + 1, "320px에서 다섯 칸이 첫 화면에 들어가야 한다");
+  assert.ok(low.y + low.height <= bar.y + 1, "320px에서 네 칸이 첫 화면에 들어가야 한다");
   await a.setViewportSize({ width: 390, height: 844 });
-  await four.filter({ hasText: "노래잔치" }).click();
-  await a.waitForURL(/festival/);
-  await a.goto("/");
   assert.equal(await a.getByRole("button", { name: /말로 쓰기|직접 작성/ }).count(), 0);
   await four.filter({ hasText: "게임방" }).click();
   await a.waitForURL(/games/);

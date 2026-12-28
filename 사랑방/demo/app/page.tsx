@@ -7,7 +7,6 @@ import { api, Loading, Problem, useAction, useApi } from "@/components/ui";
 import type { Welfare } from "@/lib/daily";
 
 type Home = {
-  festival: boolean;
   care: { on: boolean; name: string; alert: { status: string } | null } | null;
   welfare: Welfare;
 };
@@ -29,7 +28,7 @@ export default function Today() {
       ) : null}
       <div className="page gap-4! pt-1!">
         <h1 className="sr-only">홈</h1>
-        <HomeTabs festival={data.festival} admin={me.admin} />
+        <HomeTabs admin={me.admin} />
         <ScamTicker />
         <WelfareRow item={data.welfare} />
       </div>
