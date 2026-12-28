@@ -95,7 +95,7 @@ async function games(p) {
   await btn(p, "속담 이어 말하기").click();
   for (let i = 0; i < 5; i++) {
     await p.getByText(`${i + 1}번째 문제 / 5문제`).waitFor();
-    await p.locator("main .btn.line").first().click();
+    await p.locator("main [data-choice]").first().click();
     const said = await p.getByRole("status").textContent();
     // 맞히면 3초 뒤 저절로 넘어가고, 틀리면 정답을 보여 주고 버튼을 기다린다
     if (said.startsWith("맞았어요!")) assert.match(said, i === 4 ? /3초 뒤 결과를 보여 드려요/ : /3초 뒤 다음 문제로 넘어가요/);

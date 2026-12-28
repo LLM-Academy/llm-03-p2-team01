@@ -108,6 +108,12 @@ const PROVERBS = [
   { before: "하늘이 무너져도 솟아날", after: "이 있다", answer: "구멍", wrong: ["사다리", "문"] },
 ];
 const ROUND = 5;
+// 답 글씨 크기: 가장 긴 낱말이 박스 너비(100cqi)의 92%를 넘지 않고, 줄 수만큼 높이에도 들어가게 한다. 19px보다 작아지지 않는다.
+const fit = (text: string) => {
+  const words = text.split(" ");
+  const longest = Math.max(...words.map((w) => w.length));
+  return `max(19px, ${Math.min(92 / longest, 80 / (words.length * 1.15), 60).toFixed(1)}cqi)`;
+};
 const quiz = () => shuffle(PROVERBS).slice(0, ROUND).map((p) => ({ ...p, choices: shuffle([p.answer, ...p.wrong]) }));
 
 function Proverb() {
@@ -136,9 +142,13 @@ function Proverb() {
     <>
       <p className="text-soft">{at + 1}번째 문제 / {ROUND}문제</p>
       <p className="rounded-3xl bg-white p-5 text-[max(24px,1.5rem)] leading-snug font-bold">{q.before} <span className="inline-block min-w-16 border-b-4 border-wheat text-center">{picked ? q.answer : " "}</span> {q.after}</p>
-      <div className="flex flex-col gap-3">
+      {/* 답은 정사각형 박스 세 개. 글씨는 박스 너비에 맞춰 넘치지 않는 만큼 가장 크게 한다. */}
+      <div className="grid grid-cols-3 gap-3">
         {q.choices.map((c) => (
-          <button key={c} className={`btn ${picked && c === q.answer ? "main" : "line"}`} disabled={!!picked && c !== q.answer && c !== picked} onClick={() => pick(c)}>{c}</button>
+          <button key={c} data-choice disabled={!!picked && c !== q.answer && c !== picked} onClick={() => pick(c)}
+            className={`@container grid aspect-square min-w-0 place-items-center rounded-2xl border-4 p-1 text-center font-extrabold disabled:opacity-45 ${picked && c === q.answer ? "border-bark bg-sun text-ink" : picked === c ? "border-coral bg-white text-ink" : "border-wheat bg-white text-umber active:bg-butter"}`}>
+            <span className="leading-[1.15] break-keep" style={{ fontSize: fit(c) }}>{c}</span>
+          </button>
         ))}
       </div>
       {picked ? <>
