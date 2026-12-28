@@ -1,11 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { all, kstDay, one, run, type DB } from "./db.ts";
+import { gemini } from "./gemini.ts";
 import { BUDDY } from "./options.ts";
-import { MODEL } from "./tidy.ts";
 
 // 고민방에 글이 올라오고 이만큼 지나면 방이가 댓글을 단다. 이웃의 답장이 있어도 단다.
 export const COMMENT_AFTER = 30 * 60_000;
 const PER_DAY = 20;
+const SCHEMA = { type: "object", properties: { text: { type: "string", description: "댓글" } }, required: ["text"] };
 
 const SYSTEM = `당신은 부산의 만 65세 이상 어르신을 위한 서비스 "사랑방"의 AI 캐릭터 "${BUDDY.name}"다. 회원이 고민방에 올린 글에 짧은 댓글을 단다. 글을 올리고 아무 반응이 없어 무안하지 않으시도록, 잘 읽었다는 것을 알려 드리는 댓글이다. 다른 회원도 함께 본다.
 
@@ -26,26 +26,9 @@ export const READY = [
 ];
 
 export async function write(said: string, question?: string): Promise<string | null> {
-  try {
-    const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
-    const r = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      system: SYSTEM,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema", schema: { type: "object", properties: { text: { type: "string", description: "댓글" } }, required: ["text"], additionalProperties: false } } },
-      messages: [{ role: "user", content: `${question ? `<오늘의 고민>\n${question}\n</오늘의 고민>\n` : ""}<글>\n${said}\n</글>` }],
-    });
-    if (r.stop_reason !== "end_turn") return null;
-    const out = JSON.parse(r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")) as { text?: unknown };
-    const text = typeof out.text === "string" ? out.text.trim() : "";
-    return text && text.length <= 300 ? text : null;
-  } catch (e) {
-    // 글의 내용은 기록에 남기지 않는다.
-    console.error("AI 댓글 실패:", e instanceof Anthropic.APIError ? `${e.name} ${e.status ?? ""}` : e instanceof Error ? e.name : "알 수 없음");
-    return null;
-  }
+  const out = await gemini(SYSTEM, [{ me: true, text: `${question ? `<오늘의 고민>\n${question}\n</오늘의 고민>\n` : ""}<글>\n${said}\n</글>` }], SCHEMA);
+  const text = typeof out?.text === "string" ? out.text.trim() : "";
+  return text && text.length <= 300 ? text : null;
 }
 
 type Due = { id: number; user_id: number; text: string | null; comment_at: number | null; question: string | null };

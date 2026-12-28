@@ -240,9 +240,11 @@ export function join(db: DB, b: Body) {
 // 시연용 배포는 서버가 여러 대로 나뉘고 저장한 것을 서로 나누지 않는다. 가입한 분이 사라지지 않게 회원 정보를 본인 브라우저의 쿠키에도 담아 두었다가 되살린다.
 // 글과 대화는 되살리지 못한다. 실제 서비스에서는 외부 데이터베이스를 쓰고 이것을 뺀다.
 const FLAGS = { speech: "speech_at", tidy: "tidy_at", tidyLetter: "tidy_chat_at", comment: "comment_at", talk: "talk_at" } as const;
+// 글 정리와 댓글의 AI 회사. 다른 회사일 때 담은 쿠키의 동의는 되살리지 않는다.
+const AI_COMPANY = "google";
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, talkTime: v.talkTime, gu: v.gu, showGu: v.showGu, age: v.age, showAge: v.showAge, recommend: v.recommend, speech: !!u.speech_at, tidy: !!u.tidy_at, tidyLetter: !!u.tidy_chat_at, comment: !!u.comment_at, talk: !!u.talk_at, ai: AI_COMPANY };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
@@ -250,7 +252,8 @@ export function restore(db: DB, id: number, b: Body): User | undefined {
   const old = one<User>(db, "SELECT * FROM users WHERE id=?", id);
   if (old && (old.status !== "active" || JSON.stringify(snapshot(old)) === JSON.stringify(b))) return getUser(db, id);
   const row: Record<string, string | number | null> = { ...profile(b) };
-  for (const [k, col] of Object.entries(FLAGS)) row[col] = b[k] === true ? (old?.[col] ?? Date.now()) : null;
+  const stale = b.ai !== AI_COMPANY ? ["tidy", "tidyLetter", "comment"] : [];
+  for (const [k, col] of Object.entries(FLAGS)) row[col] = b[k] === true && !stale.includes(k) ? (old?.[col] ?? Date.now()) : null;
   if (old) run(db, `UPDATE users SET ${Object.keys(row).map((k) => `${k}=?`).join(", ")} WHERE id=?`, ...Object.values(row), id);
   else insert(db, "users", { id, cohort: "demo", ...row, created_at: Date.now() });
   return getUser(db, id);
