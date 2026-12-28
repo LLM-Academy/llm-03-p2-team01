@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { BUDDY, MAX_MS } from "@/lib/options";
+import { MAX_MS } from "@/lib/options";
 import Gate from "./gate";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
@@ -13,21 +13,20 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 노래잔치에는 쓰지 않는다(외부 전송 없음).
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
-// tidy: 말로 쓴 글을 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 고민방의 내 고민과 편지에 쓰며 동의를 따로 받는다.
+// tidy: 말로 쓴 편지를 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
-// auto: 여는 버튼을 누른 것으로 보고 바로 듣기 시작한다(고민방). 처음 한 번은 동의를 먼저 받는다. 들어 보기도 두지 않는다.
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
 type Props = {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; comment?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; auto?: boolean;
+  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number;
 };
 // 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
 export default function Composer(p: Props) {
   return useMe().me.verified ? <Writer {...p} /> : <Gate />;
 }
 
-function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, comment = false, record = true, brief = false, letter = false, limit = 500, auto = false }: Props) {
+function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true, brief = false, letter = false, limit = 500 }: Props) {
   const max = MAX_MS[purpose];
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const sing = purpose === "festival"; // 노래잔치는 노래만 받고 글로 쓰는 칸을 두지 않는다
@@ -46,7 +45,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   const { me, refresh } = useMe();
   const [asking, setAsking] = useState(false);
   const [sure, setSure] = useState(false); // 편지는 한 번만 보낼 수 있어 보내기 전에 한 번 더 묻는다
-  const [read, setRead] = useState(false);
   const [neat, setNeat] = useState<{ raw: string; ai: string | null }>();
   const [tidying, setTidying] = useState(false);
   // 다시 말하기: 새 말씀이 들어온 뒤에야 앞의 글을 바꾼다. 아무 말도 없으면 그대로 남는다.
@@ -71,13 +69,13 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
     setAgain(over);
     stopSound();
     setError("");
-    if (!me.speech || (tidy && !(letter ? me.tidyLetter : me.tidy))) return setAsking(true);
+    if (!me.speech || (tidy && !me.tidyLetter)) return setAsking(true);
     speech.start();
   };
   const agree = () => {
     setAsking(false);
     speech.start();
-    api("POST", "me/speech", { on: true, tidy: tidy && !letter, tidyLetter: tidy && letter }).then(refresh, () => {});
+    api("POST", "me/speech", { on: true, tidyLetter: tidy }).then(refresh, () => {});
   };
 
   useEffect(() => {
@@ -90,13 +88,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   }, []);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  const first = useRef(speak);
-  useEffect(() => { first.current = speak; });
-  useEffect(() => {
-    if (!auto) return;
-    const t = setTimeout(() => first.current());
-    return () => clearTimeout(t);
-  }, [auto]);
 
   const start = async () => {
     stopSound();
@@ -163,7 +154,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
         if (!res?.ok) throw new Error(out?.error ?? "목소리를 올리지 못했어요. 녹음은 그대로 있으니 다시 눌러 주세요.");
         uploaded.current = out.id;
       }
-      if (comment && read && !me.comment) await api("POST", "me/comment", { on: true }).then(refresh);
       await onSend({ text, mediaId: clip ? uploaded.current : null, key: key.current });
       if (!alive.current) return;
       key.current = "";
@@ -179,10 +169,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   };
 
   const ready = !!clip || !!text.trim();
-  // comment: 고민방 글에는 30분쯤 뒤 방이가 댓글을 단다. 글을 읽게 할지는 본인이 고르고, 한 번 고르면 다시 묻지 않는다.
-  const notice = comment && text.trim() ? (me.comment ? <p className="text-soft">30분쯤 뒤에 AI {BUDDY.name}가 읽고 댓글을 남겨요.</p> : (
-    <label className="flex items-start gap-3 rounded-2xl bg-butter p-4"><input id="buddy-read" type="checkbox" className="mt-1 size-7 shrink-0 accent-bark" checked={read} onChange={(e) => setRead(e.target.checked)} /><span><b>AI {BUDDY.name}가 제 글을 읽고 댓글을 달게 할래요.</b> 글은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 고르지 않으시면 인사만 남겨요.</span></label>
-  )) : null;
   if (speech.on) {
     return (
       <div className="card">
@@ -224,7 +210,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
         <Problem text={error} />
         {text.trim() ? (
           <>
-            {notice}
             <p className="font-semibold text-soft">{audience}</p>
             {sure ? (
               <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-butter p-4">
@@ -234,7 +219,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
               </div>
             ) : <button className="btn main" disabled={disabled || sending} onClick={letter ? () => setSure(true) : send}>{sending ? busyLabel : action}</button>}
             {sure ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
-              {auto ? null : <Listen text={text} label="들어 보기" />}
+              <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
               <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>}
@@ -278,7 +263,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
       <Problem text={error} />
       {ready && mode !== "recording" ? (
         <>
-          {notice}
           <p className="font-semibold text-soft">{audience}</p>
           <button className="btn main" disabled={mode !== "idle" || disabled} onClick={send}>{mode === "sending" ? busyLabel : action}</button>
         </>
