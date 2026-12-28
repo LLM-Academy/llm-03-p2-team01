@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(
 `;
 
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
+// 노래잔치는 2주마다 새 주제로 열린다. 주제는 이 순서로 돌아가며, 끝까지 가면 처음부터 다시 쓴다.
+const TERM = 14 * DAY;
+export const THEMES = ["내가 힘이 날 때 부르는 노래", "어머니가 불러 주시던 노래", "부산 바다가 생각나는 노래", "젊은 시절 즐겨 부르던 노래", "고마운 사람에게 불러 주고 싶은 노래", "온 가족이 함께 부르던 노래"];
+const midnight = (ms: number) => Date.parse(`${kstDay(ms)}T00:00:00+09:00`); // 그날이 시작되는 한국 시각
 // 가상 회원의 나이대
 const DEMO_AGES: Record<number, string> = { 1: "70~74세", 2: "70~74세", 3: "75~79세", 4: "70~74세", 5: "75~79세" };
 // 가상 회원의 노래잔치 캐릭터와 객석. 화면에 가상 자료라고 밝힌다.
@@ -88,14 +92,28 @@ const DEMO_SONGS: [number, string, string][] = [
   [7, "라디오 따라 부르기", "아침마다 라디오를 틀고 화분에 물을 주면서 불러요. 이제는 화분도 다 외웠을 거예요."],
   [8, "김치 담그며 한 곡", "배추를 절여 놓고 기다릴 때 부르던 노래예요. 한 곡 부르고 나면 허리 아픈 것도 잊어버려요."],
 ];
+// 가상 이웃을 그 잔치의 객석에 앉히고 무대에 세운다.
+const addGuests = (db: DB, festival: number) => {
+  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT ?, id, ? FROM users WHERE id=? AND cohort='demo' AND status='active'", festival, Date.now() - id * 60_000, id);
+  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', ?, f.created_at + ? FROM festivals f, users u WHERE f.id=? AND u.id=? AND u.cohort='demo' AND u.status='active'", title, text, festival === 1 ? "seed-song" : `seed-song-${festival}`, id * (festival === 1 ? 3_600_000 : 1000), festival, id);
+};
+// 지금 열린 잔치. 앞 잔치가 끝났으면 다음 잔치를 연다. 한동안 아무도 들어오지 않았으면 그사이의 잔치는 건너뛴다.
+export function openFestival<T extends { id: number; ends_at: number }>(db: DB, now = Date.now()): T | undefined {
+  const last = one<T>(db, "SELECT * FROM festivals ORDER BY id DESC LIMIT 1");
+  if (!last || last.ends_at > now) return last;
+  const n = Math.floor((now - last.ends_at) / TERM) + 1;
+  const id = last.id + n, ends = last.ends_at + n * TERM;
+  insert(db, "festivals", { id, title: THEMES[(id - 1) % THEMES.length], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
+  addGuests(db, id);
+  return one<T>(db, "SELECT * FROM festivals WHERE id=?", id);
+}
 const addAudience = (db: DB) => {
   // 없앤 모습을 고른 회원은 다정한 모습으로 바꾼다.
   run(db, "UPDATE users SET look=substr(look, 1, 7) WHERE look LIKE '%-warm' OR look LIKE '%-witty'");
   // 박금자와 정호는 시연하는 사람이 모습을 바꿀 수 있으므로 비어 있을 때만 정한다.
   for (const [id, look] of Object.entries(DEMO_LOOKS)) run(db, "UPDATE users SET look=? WHERE id=? AND cohort='demo' AND status='active' AND (look IS NULL OR id>2)", look, Number(id));
   for (const [id, deco] of [[6, "fedora"], [7, "sunglasses"], [3, "flower"], [4, "panama"], [5, "pin"], [8, "pearls"]] as const) run(db, "UPDATE users SET deco=? WHERE id=? AND cohort='demo' AND status='active'", deco, id);
-  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT 1, id, ? FROM users WHERE id=? AND status='active'", Date.now() - id * 60_000, id);
-  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', 'seed-song', f.created_at + ? FROM festivals f, users u WHERE f.id=1 AND u.id=? AND u.status='active'", title, text, id * 3_600_000, id);
+  addGuests(db, 1);
 };
 
 export function openDb(file: string): DB {
@@ -130,6 +148,9 @@ export function openDb(file: string): DB {
     addLetters(db);
     addMemories(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
+    // 한 달짜리로 만들어 둔 첫 잔치를 2주로 줄인다.
+    const first = one<{ created_at: number }>(db, "SELECT created_at FROM festivals WHERE id=1 AND ends_at - created_at > ?", TERM);
+    if (first) { const ends = midnight(first.created_at + TERM); run(db, "UPDATE festivals SET closes_at=?, ends_at=? WHERE id=1", ends, ends); }
     if (old) addHobbies(db);
     addAudience(db);
   }
@@ -170,32 +191,59 @@ const addHobbies = (db: DB) => {
 // 추천 후보와 교류 지표가 달라지지 않도록 추천을 끄고 가입일을 최근으로 둔다.
 const addLetters = (db: DB) => {
   if (one(db, "SELECT 1 FROM users WHERE id IN (6,7,8)") || !one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) return;
+  const joined = Date.now() - 10 * DAY;
+  const neighbor = (id: number, nick: string, interests: string[], gu: string) =>
+    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
+  neighbor(6, "영길", ["시장 나들이", "산책"], "중구");
+  neighbor(7, "옥자", ["노래", "화초"], "수영구");
+  neighbor(8, "복순", ["요리", "옛날이야기"], "서구");
+  addTalks(db, 1, "금자");
+};
+
+// 영길, 옥자, 복순과 나눈 가상 대화를 그 회원의 편지함에 넣는다.
+function addTalks(db: DB, me: number, name: string) {
   const now = Date.now();
   const HOUR = 3_600_000;
-  // [누가 썼는지(true면 박금자), 글, 몇 시간 전]
-  const talk = (id: number, nick: string, interests: string[], gu: string, lines: [boolean, string, number][], unread = false) => {
-    const joined = now - 10 * DAY;
-    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
-    const connection_id = insert(db, "connections", { a: 1, b: id, requester: id, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: now - 6 * DAY, updated_at: now - 6 * DAY });
+  // 새로 가입한 회원은 서버가 바뀌어도 대화와 편지의 주소가 같도록 회원 번호로 번호를 정한다.
+  const fixed = me >= 1000;
+  let n = 0;
+  // [누가 썼는지(true면 나), 글, 몇 시간 전]
+  const talk = (id: number, lines: [boolean, string, number][], unread = false) => {
+    const connection_id = insert(db, "connections", { ...(fixed ? { id: me * 4 + id - 6 } : {}), a: Math.min(me, id), b: Math.max(me, id), requester: id, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: now - 6 * DAY, updated_at: now - 6 * DAY });
     lines.forEach(([mine, text, hours], i) => {
       const at = now - hours * HOUR;
-      insert(db, "messages", { connection_id, user_id: mine ? 1 : id, to_id: mine ? id : 1, text, created_at: at, read_at: unread && i === lines.length - 1 ? null : at, req_key: `seed-${id}-${i}` });
+      insert(db, "messages", { ...(fixed ? { id: me * 8 + n++ } : {}), connection_id, user_id: mine ? me : id, to_id: mine ? id : me, text, created_at: at, read_at: unread && i === lines.length - 1 ? null : at, req_key: `seed-${id}-${i}${fixed ? `-${me}` : ""}` });
     });
   };
-  talk(6, "영길", ["시장 나들이", "산책"], "중구", [
-    [false, "금자 님, 어제 자갈치시장에 다녀왔습니다. 생선 굽는 냄새에 발이 절로 멈추더군요.", 50],
+  talk(6, [
+    [false, `${name} 님, 어제 자갈치시장에 다녀왔습니다. 생선 굽는 냄새에 발이 절로 멈추더군요.`, 50],
     [true, "저도 그 냄새를 좋아해요. 다음에 가시면 어묵도 드셔 보세요.", 27],
-    [false, "말씀하신 어묵을 먹어 봤습니다. 국물이 참 시원했어요. 금자 님은 시장에 가시면 무엇부터 사세요?", 1],
+    [false, `말씀하신 어묵을 먹어 봤습니다. 국물이 참 시원했어요. ${name} 님은 시장에 가시면 무엇부터 사세요?`, 1],
   ], true);
-  talk(7, "옥자", ["노래", "화초"], "수영구", [
+  talk(7, [
     [true, "옥자 님, 요즘은 무슨 노래를 자주 들으세요?", 74],
-    [false, "아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. 금자 님도 노래잔치에 한 곡 불러 주세요.", 24],
+    [false, `아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. ${name} 님도 노래잔치에 한 곡 불러 주세요.`, 24],
   ]);
-  talk(8, "복순", ["요리", "옛날이야기"], "서구", [
+  talk(8, [
     [false, "김치가 너무 시어 버렸어요. 버리기는 아까운데 어떻게 하면 좋을까요?", 6],
     [true, "들기름에 볶다가 두부를 넣어 보세요. 신맛이 한결 줄어요.", 0.1],
   ]);
-};
+}
+
+// 시연용 배포에서 새로 가입한 회원에게 가상 친구 세 명과 대화 세 개를 만들어 준다. 여러 번 불러도 한 번만 들어가며, 친구를 끊어도 다시 생기지 않는다.
+export function addDemoFriends(db: DB, id: number) {
+  if (id < 1000 || one(db, "SELECT 1 FROM connections WHERE a IN (6,7,8) AND b=?", id)) return;
+  const u = one<{ nick: string }>(db, "SELECT nick FROM users WHERE id=? AND cohort='demo' AND role='member' AND status='active'", id);
+  if (!u || one<{ n: number }>(db, "SELECT COUNT(*) n FROM users WHERE id IN (6,7,8) AND cohort='demo' AND status='active'")!.n < 3) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    addTalks(db, id, u.nick);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
 
 // 시연에서 고를 수 있는 계정은 박금자, 정호, 운영자다. 박금자와 정호로 둘이 주고받는 대화를 시험한다. 나머지는 사랑방을 채우는 예시 이웃이다.
 export const DEMO_USERS = [1, 2, 9];
@@ -243,7 +291,8 @@ function seed(db: DB) {
   insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
   insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
 
-  insert(db, "festivals", { id: 1, title: "내가 힘이 날 때 부르는 노래", intro: SING, closes_at: now + 10 * DAY, ends_at: now + 20 * DAY, created_at: now - 7 * DAY });
+  const ends = midnight(now + 8 * DAY);
+  insert(db, "festivals", { id: 1, title: THEMES[0], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
   const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });
   entry(1, 4, "운동장에서 다 같이", "가을 운동회 날, 목청껏 부르고 나면 달리기도 잘됐습니다. 그 힘으로 지금도 흥얼거려요.", "approved", now - 3 * DAY);
   entry(2, 5, "설거지하며 한 곡", "설거지할 때 부르면 접시가 금방 닦여요. 오늘도 한 곡 하고 왔습니다.", "approved", now - 2 * DAY);

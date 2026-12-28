@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
-import { nickOf, over65Of } from "../lib/answer.ts";
+import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
@@ -12,7 +12,7 @@ import { helpFor } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
-import { DAY, insert, openDb, run, type DB } from "../lib/db.ts";
+import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
 
@@ -169,6 +169,29 @@ test("편지는 쓴 사람만 지울 수 있고, 지우면 양쪽 편지함에�
   call(1, `DELETE letters/${l.id}`);
   for (const uid of [1, 2]) assert.equal(call(uid, `GET mailbox/${id}`).letters.length, 1);
   status(404, () => call(2, `POST letters/${l.id}/open`));
+});
+
+test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const has = (uid: number) => call(uid, "GET mailbox").boxes.some((b: { id: number }) => b.id === id);
+  const letters = (uid: number) => call(uid, `GET mailbox/${id}`).letters.length;
+  const unread = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  const before = unread(2);
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "열지 않은 편지" });
+  assert.equal(unread(2), before + 1);
+  status(404, () => call(3, `POST mailbox/${id}/leave`));
+  call(2, `POST mailbox/${id}/leave`);
+  assert.deepEqual([has(1), has(2), letters(1), letters(2), unread(2)], [true, false, 2, 0, before]);
+  status(404, () => call(2, `POST letters/${l.id}/open`));
+  for (const uid of [1, 2]) assert.ok(call(uid, "GET friends").friends.some((f: { id: number }) => f.id === id));
+  // 새 편지가 오가면 새 편지만 담긴 대화방이 다시 나온다
+  call(2, `POST mailbox/${id}/letters`, { text: "다시 써요" });
+  assert.deepEqual([has(2), letters(1), letters(2)], [true, 3, 1]);
+  // 친구를 끊으면 양쪽 모두에게서 사라진다
+  call(2, `PATCH connections/${id}`, { action: "remove" });
+  assert.deepEqual([has(1), has(2)], [false, false]);
+  status(403, () => call(1, `GET mailbox/${id}`));
 });
 
 test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 않는다", () => {
@@ -371,9 +394,9 @@ test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계�
   assert.deepEqual(call(1, `GET posts/${dongsu}`).tie, { state: "friend", box: id });
 });
 
-test("노래잔치 칸은 접수와 감상 기간에 보이고 행사가 끝나면 사라진다", () => {
+test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
   const now = Date.now();
-  assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, false]);
+  assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, true]); // 잔치가 끝나면 다음 잔치가 열린다
   assert.equal(call(1, "GET home").festival, true);
 });
 
@@ -622,8 +645,6 @@ test("가입 때 말로 하신 대답을 알아듣고 주소는 시·군·구까
   const places: [string, string][] = [["해운대구 우동 1408번지 삼성아파트", "해운대구"], ["부산 진구 개금동", "부산진구"], ["서면에 살아예", "부산진구"], ["김해 살아요", "경남 김해시"], ["대구 중구요", "대구 중구"], ["부산 강서구 명지", "강서구"], ["서울 강서구", "서울 강서구"], ["중구요", "중구"], ["고성 살아요", ""], ["우리 식구랑 살아요", ""]];
   for (const [said, gu] of places) assert.equal(regionOf(said), gu, said);
   for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"]]) assert.equal(nickOf(said), nick, said);
-  const old: [string, boolean | null][] = [["네", true], ["일흔두 살이에요", true], ["52년생", true], ["아직 안 넘었어요", false], ["아니요", false], ["예순다섯 살", null], ["61년생", null], ["몰라", null]];
-  for (const [said, yes] of old) assert.equal(over65Of(said, 2026).yes, yes, said);
 });
 
 test("말씀 나누기는 하루 횟수가 있으며, 새 분류와 시·군·구만 저장한다", () => {
@@ -737,6 +758,36 @@ test("잔치에 들어온 이웃만 객석에 앉고, 차단하거나 떠나면 
   status(404, () => readableMedia(db, getUser(db, 2)!, song));
   run(db, "UPDATE festivals SET ends_at=1");
   status(409, () => call(1, "POST festivals/1/seat"));
+});
+
+test("노래잔치는 2주마다 새 주제로 열리고, 지난 잔치의 노래는 본인만 보고 지울 수 있다", () => {
+  type F = { id: number; title: string; ends_at: number; created_at: number };
+  const first = openFestival<F>(db)!;
+  assert.equal(first.ends_at - first.created_at, 14 * DAY);
+  assert.equal(new Date(first.ends_at).toISOString().slice(11, 16), "15:00"); // 한국 시각 자정
+  const song = media(1, "festival");
+  const mine = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
+  run(db, "UPDATE entries SET status='approved' WHERE id=?", mine);
+  assert.equal(readableMedia(db, getUser(db, 2)!, song).id, song);
+  // 끝나는 순간 다음 잔치가 한 번만 열린다
+  assert.equal(openFestival<F>(db, first.ends_at - 1)!.id, 1);
+  run(db, "UPDATE festivals SET created_at=created_at-?, closes_at=closes_at-?, ends_at=ends_at-?", 14 * DAY, 14 * DAY, 14 * DAY);
+  const now = call(2, "GET festival");
+  assert.deepEqual([now.id, now.title, now.open, now.ends_at], [2, THEMES[1], true, first.ends_at]);
+  assert.equal(call(2, "GET festival").id, 2);
+  assert.equal(now.entries.length, 4); // 가상 이웃이 새 무대에도 선다
+  assert.ok(!now.entries.some((e: { id: number }) => e.id === mine));
+  // 지난 노래는 듣거나 박수를 보낼 수 없고 본인만 보고 지운다
+  status(404, () => readableMedia(db, getUser(db, 2)!, song));
+  status(404, () => call(2, `POST entries/${mine}/clap`, { on: true }));
+  status(409, () => call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") }));
+  assert.deepEqual(call(1, "GET festival").mine.map((e: { id: number; status: string }) => [e.id, e.status]), [[mine, "closed"]]);
+  call(1, `DELETE entries/${mine}`);
+  assert.deepEqual(call(1, "GET festival").mine, []);
+  // 오래 비어 있었으면 건너뛰고, 주제는 끝까지 가면 처음으로 돌아간다
+  const later = openFestival<F>(db, first.ends_at + 4 * 14 * DAY)!;
+  assert.deepEqual([later.id, later.title, later.ends_at - later.created_at], [7, THEMES[0], 14 * DAY]);
+  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM festivals")!.n, 3);
 });
 
 test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, 일반 배포에서는 늘 확인한다", () => {

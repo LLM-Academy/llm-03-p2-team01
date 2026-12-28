@@ -1,23 +1,25 @@
 "use client";
 import Link from "next/link";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDictation } from "@/components/speech";
 import { useMe } from "@/components/shell";
 import { api, Confirm, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
-import { nickOf, over65Of } from "@/lib/answer";
+import { nickOf } from "@/lib/answer";
 import { GUS, INTERESTS, RELATIONS } from "@/lib/options";
 import { regionOf } from "@/lib/region";
 
 const ASKS = [
+  { title: "만 65세 이상이세요?", hint: "", say: "" }, // 소리로 묻지 않고 큰 칸을 누르게 한다
   { title: "어떻게 불러 드릴까요?", hint: "“해운대댁이라고 불러 주세요”", say: "어떻게 불러 드릴까요? 별명을 말씀해 주세요." },
-  { title: "만 65세 이상이세요?", hint: "“네, 일흔두 살이에요”", say: "만 육십오 세 이상이세요?" },
   { title: "어떤 것을 좋아하세요?", hint: "“아침마다 산에 가고, 손주 옷도 떠 주고 그래요”", say: "어떤 것을 좋아하세요? 길게 말씀하셔도 돼요." },
   { title: "어디에 사세요?", hint: "“해운대구에 살아요”", say: "어디에 사세요? 무슨 구인지만 말씀해 주세요." },
   { title: "어떤 친구를 만나고 싶으세요?", hint: "“저녁에 이야기 나눌 사람이면 좋겠어요”", say: "어떤 친구를 만나고 싶으세요?" },
 ];
+const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
 const LAST = ASKS.length;
-const LOST = ["별명을 듣지 못했어요. 다시 말씀해 주세요.", "만으로 예순다섯이 넘으셨으면 “네”라고 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
-const PAUSE = 3000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
+const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
+const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
+const LONG_PAUSE = 3000; // 좋아하는 것은 생각하며 길게 말씀하시므로 더 기다린다
 const TRIES = 3; // 이만큼 알아듣지 못하면 저절로 다시 묻기를 멈춘다
 const TOO_YOUNG = "사랑방은 만 65세 이상 어르신을 위한 곳이에요. 죄송하지만 지금은 들어오실 수 없어요.";
 
@@ -26,9 +28,44 @@ const Cell = ({ on, label, disabled = false, onClick }: { on: boolean; label: st
 );
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2";
 
-type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string; age: string; gu: string; speech: boolean };
-const EMPTY: Form = { over65: null, nick: "", interests: [], relation: "", age: "", gu: "", speech: false };
-const answers = (f: Form) => [f.nick.trim(), f.over65 === null ? "" : f.over65 ? `네, 만 65세 이상이에요${f.age ? ` (${f.age})` : ""}` : "아니요", f.interests.join(", "), f.gu, f.relation];
+// 다섯 질문이 함께 쓰는 칸. 크기와 모양은 홈의 '방이와 이야기하기', '새 이웃 만나기'(components/home-tabs.tsx)와 맞춘다. 그림과 글자가 늘 같은 자리에서 시작하게 왼쪽부터 놓는다.
+const ICONS = {
+  yes: "M5 15l6 6L23 8",
+  no: "M7 7l14 14M21 7L7 21",
+  mic: "M14 4a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V8a4 4 0 0 1 4-4zM6 13.5a8 8 0 0 0 16 0M14 21.5V25",
+  pen: "M5 23l1.2-5.2L18.6 5.4a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L10.2 21.8z",
+  sound: "M5 11v6h4l6 5V6l-6 5zM19 10a6 6 0 0 1 0 8",
+  again: "M6 14a8 8 0 1 0 2.6-5.9M8 3.5v5h5",
+  next: "M6 14h16M15 7l7 7-7 7",
+};
+const BOX = "flex w-full min-w-0 items-center gap-5 rounded-3xl px-[min(1.4rem,8%)] py-3 text-left";
+const TALL = "min-h-[calc((100svh-12.1rem)/3)]";
+const Round = ({ icon, className = "text-umber" }: { icon: keyof typeof ICONS; className?: string }) => (
+  <span className={`grid aspect-square w-[min(110px,13svh,32%)] shrink-0 place-items-center rounded-full bg-white ${className}`}><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg></span>
+);
+const NAME = "min-w-0 flex-1 text-[max(19px,min(1.35rem,7vw))] leading-tight font-extrabold";
+const NOTE = "mt-1 block text-[max(19px,min(.95rem,5vw))] font-normal";
+// 노란 칸은 먼저 권하는 일, 진한 칸은 다른 길이다. onClick이 없으면 적은 것을 보내고 다음으로 간다.
+function Tile({ icon, label, note, dark = false, on, onClick }: { icon: keyof typeof ICONS; label: string; note: string; dark?: boolean; on?: boolean; onClick?: () => void }) {
+  const id = useId();
+  return (
+    <button type={onClick ? "button" : "submit"} aria-label={label} aria-describedby={id} aria-pressed={on} onClick={onClick} className={`${BOX} ${TALL} shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${dark ? "bg-bark text-white active:bg-umber" : "bg-sun text-ink active:bg-gold"}`}>
+      <Round icon={icon} />
+      <span className={NAME}>{label}<span id={id} className={NOTE}>{note}</span></span>
+    </button>
+  );
+}
+// 누르는 칸이 아니라 지금 무엇을 하는지, 무엇을 적었는지 보여주는 칸
+const Panel = ({ icon, label, live = false, children }: { icon: keyof typeof ICONS; label: string; live?: boolean; children?: ReactNode }) => (
+  <div className={`${BOX} ${TALL} bg-butter`}>
+    <Round icon={icon} className={live ? "pulse text-coral" : "text-umber"} />
+    <div className="min-w-0 flex-1"><p role="status" className={`text-[max(19px,min(1.1rem,6vw))] leading-tight font-extrabold ${live ? "text-coral" : "text-umber"}`}>{label}</p>{children}</div>
+  </div>
+);
+
+type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string; gu: string; speech: boolean };
+const EMPTY: Form = { over65: null, nick: "", interests: [], relation: "", gu: "", speech: false };
+const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation];
 
 // 한 번 시작하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
 // 마이크를 쓸 수 없으면 직접 적거나 고른다.
@@ -78,27 +115,30 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     else { missed.current = 0; say(`${text} 버튼을 누르고 말씀하시거나, 직접 작성하셔도 돼요.`); }
   };
 
+  // 나이 질문의 답. 누르면 바로 별명으로 간다. 여러 번 눌려도 한 번만 넘어간다.
+  const old = (yes: boolean) => {
+    if (now.current !== AGE) return;
+    set({ over65: yes });
+    if (!yes) return setStop(TOO_YOUNG);
+    if (box.current.speech) return forward();
+    // 아직 시작 전이면 말로 할지 직접 적을지 별명 화면에서 고른다. 적어 둔 별명이 있으면 바로 보여준다.
+    jump(NICK);
+    setTyping(!!box.current.nick);
+  };
+
   const hear = async (said: string) => {
     const at = heard.current;
     if (at < 0 || at !== now.current) return;
     heard.current = -1;
-    if (at === 0) { const nick = nickOf(said); if (!nick) return retry(LOST[0]); set({ nick }); return forward(`${nick} 님, 반가워요.`); }
-    if (at === 1) {
-      const { yes, age } = over65Of(said);
-      if (yes === null) return retry(LOST[1]);
-      set({ over65: yes, age });
-      if (yes) return forward("네, 고마워요.");
-      setStop(TOO_YOUNG);
-      return say(TOO_YOUNG);
-    }
-    if (at === 3) { const gu = regionOf(said); if (!gu) return retry(LOST[3]); set({ gu }); return forward(`${gu}, 적어 두었어요.`); }
+    if (at === NICK) { const nick = nickOf(said); if (!nick) return retry(LOST[NICK]); set({ nick }); return forward(`${nick} 님, 반가워요.`); }
+    if (at === PLACE) { const gu = regionOf(said); if (!gu) return retry(LOST[PLACE]); set({ gu }); return forward(`${gu}, 적어 두었어요.`); }
     setSorting(true);
     try {
-      const { items } = await api<{ items: string[] | null }>("POST", "ai/sort", { kind: at === 2 ? "likes" : "friend", text: said.slice(0, 1000) });
+      const { items } = await api<{ items: string[] | null }>("POST", "ai/sort", { kind: at === LIKES ? "likes" : "friend", text: said.slice(0, 1000) });
       if (at !== now.current) return;
       if (!items) return retry("지금은 말씀을 나눠 적지 못했어요. 다시 말씀해 주세요.");
       if (!items.length) return retry(LOST[at]);
-      set(at === 2 ? { interests: items } : { relation: items[0] });
+      set(at === LIKES ? { interests: items } : { relation: items[0] });
       forward(`${items.join(", ")}, 적어 두었어요.`);
     } catch (e) {
       if (at === now.current) setStop(message(e));
@@ -110,12 +150,12 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     if (heard.current < 0 || !text) return;
     // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 멈춘다.
     if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); } else setStop(text);
-  }, { pause: PAUSE });
+  }, { pause: step === LIKES ? LONG_PAUSE : PAUSE });
   useEffect(() => { ear.current = speech; });
   const speak = () => { missed.current = 0; setStop(""); listen(); };
-  const begin = () => { set({ speech: true }); setTyping(false); missed.current = 0; ask(now.current ? "" : "안녕하세요, 사랑방이에요."); };
+  const begin = () => { set({ speech: true }); setTyping(false); missed.current = 0; ask(now.current === NICK ? "안녕하세요, 사랑방이에요." : ""); };
   const type = () => { quiet(); setTyping(true); setStop(""); };
-  const rename = () => { quiet(); fixing.current = true; jump(0); setStop(""); if (box.current.speech) ask(); else setTyping(true); };
+  const rename = () => { quiet(); fixing.current = true; jump(NICK); setStop(""); if (box.current.speech) ask(); else setTyping(true); };
 
   const halt = useRef(quiet);
   useEffect(() => { halt.current = quiet; });
@@ -135,7 +175,6 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const next = () => {
     if (step < LAST) {
       if (!answer[step]) return setStop(LOST[step]);
-      if (step === 1 && !f.over65) return setStop(TOO_YOUNG);
       return forward("", typing || !f.speech);
     }
     act(async () => {
@@ -146,90 +185,91 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       } catch (e) {
         const text = message(e);
         // 별명이 겹치면 별명만 다시 여쭙고 돌아온다.
-        if (text.includes("별명")) { quiet(); fixing.current = true; jump(0); if (f.speech) say(text, listen); else setTyping(true); }
+        if (text.includes("별명")) { quiet(); fixing.current = true; jump(NICK); if (f.speech) say(text, listen); else setTyping(true); }
         setStop(text);
       }
     });
   };
 
   const q = ASKS[step];
-  const mic = <svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" className="shrink-0"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
   const byHand = [
+    null, // 나이는 늘 큰 칸으로 고른다
     <input key="n" id="nick" aria-label="별명" className="field text-center text-[1.2rem]" maxLength={10} placeholder="예: 해운대댁" value={f.nick} onChange={(e) => set({ nick: e.target.value })} />,
-    <div key="o" className={GRID}><Cell on={f.over65 === true} label="네" onClick={() => set({ over65: true })} /><Cell on={f.over65 === false} label="아니요" onClick={() => set({ over65: false, age: "" })} /></div>,
     <div key="i" className={GRID}>{[...new Set([...INTERESTS, ...f.interests])].map((t) => { const on = f.interests.includes(t); return <Cell key={t} on={on} label={t} disabled={!on && f.interests.length >= 3} onClick={() => set({ interests: on ? f.interests.filter((x) => x !== t) : [...f.interests, t] })} />; })}</div>,
     <select key="g" id="gu" aria-label="사는 시·군·구" className="field" value={f.gu} onChange={(e) => set({ gu: e.target.value })}><option value="">골라 주세요</option>{[...new Set([...GUS, ...(f.gu ? [f.gu] : [])])].map((g) => <option key={g}>{g}</option>)}</select>,
     <div key="r" className={GRID}>{RELATIONS.map((v) => <Cell key={v} on={f.relation === v} label={v} onClick={() => set({ relation: v })} />)}</div>,
   ];
   return (
     <>
-      {step ? null : (
-        <div className="head items-center text-center">
+      {step === LAST ? null : (
+        <div className="head flex-row! items-center justify-center gap-3!">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.svg" alt="" width={56} height={56} className="rounded-full border-4 border-white" />
-          <p className="text-[1.2rem] font-extrabold">사랑방에 오신 것을 환영해요</p>
-          <p>말로 여쭤볼게요. 편하게 대답해 주세요.</p>
+          <p className="text-[1.4rem] font-extrabold">사랑방</p>
         </div>
       )}
-      <form className={`page grow bg-white! ${step ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!speech.on && !sorting && (step === LAST || !saying)) next(); }}>
+      <form className={`page grow bg-white! ${step === LAST ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!speech.on && !sorting && (step === LAST || !saying)) next(); }}>
         <p className="text-center font-bold text-soft">{step < LAST ? `질문 ${step + 1} / ${LAST}` : "마지막 확인"}</p>
         <h1 ref={title} tabIndex={-1} className="text-center text-balance outline-none!" style={{ boxShadow: "none" }}>{step < LAST ? q.title : "이렇게 적었어요"}</h1>
         {step < LAST ? (
           <>
             {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
-            {!f.speech && !typing ? (
-              <div className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
-                <button type="button" className="btn main min-h-20! text-[1.2rem]" onClick={begin}>{mic}시작하기</button>
-                <p>질문을 읽어 드리면 말씀만 하세요. 3초쯤 조용하시면 다음으로 넘어가요.</p>
-                {/* 동의를 묻는 것이 아니라 어디로 가는지 알리는 안내다. 싫으시면 직접 적으실 수 있다. */}
-                <p className="text-soft">말씀은 구글 같은 회사의 음성 인식과 AI로 보내 글로 적어요. 전화번호나 병 이야기는 빼고 말씀해 주세요.</p>
-                <button type="button" className="btn line" onClick={type}>직접 작성할게요</button>
-              </div>
-            ) : saying || speech.on ? (
-              <div className="flex flex-col gap-4 rounded-3xl bg-butter p-5">
-                <p role="status" className={`flex items-center justify-center gap-3 text-[1.2rem] font-extrabold ${saying ? "text-umber" : "text-coral"}`}><span className={`pulse size-4 rounded-full ${saying ? "bg-bark" : "bg-coral"}`} />{saying ? "여쭤보고 있어요" : "듣고 있어요"}</p>
-                <p className="min-h-16 rounded-xl bg-white px-4 py-3">{(speech.on && speech.live) || <span className="text-soft">{q.hint}</span>}</p>
-                {saying ? <button type="button" className="btn main" onClick={speak}>바로 말하기</button> : <button type="button" className="btn main" onClick={speech.stop}>다 말했어요</button>}
-                <button type="button" className="btn plain" onClick={type}>직접 작성할게요</button>
-              </div>
-            ) : sorting ? (
-              <p role="status" className="flex items-center justify-center gap-3 rounded-3xl bg-butter p-5 font-bold"><span className="pulse size-4 rounded-full bg-bark" />말씀을 나눠 적고 있어요</p>
-            ) : typing ? (
-              <>
-                {byHand[step]}
-                <button className="btn main">다음</button>
-                <button type="button" className="btn line" onClick={f.speech ? speak : () => setTyping(false)}>{mic}말로 할게요</button>
-              </>
-            ) : answer[step] ? (
-              <>
-                <div role="status" className="flex flex-col items-center gap-3 rounded-3xl bg-butter p-5 text-center">
-                  <p className="text-soft">이렇게 적었어요</p>
-                  {step === 2 ? <ul className="flex flex-wrap justify-center gap-2">{f.interests.map((t) => <li key={t} className="rounded-full bg-bark px-4 py-1.5 text-[1.2rem] font-bold text-white">{t}</li>)}</ul> : <p className="text-[1.4rem] font-extrabold break-all text-umber">{answer[step]}</p>}
-                </div>
-                <button className="btn main">맞아요</button>
-                <button type="button" className="btn line" onClick={speak}>다시 말하기</button>
-                <button type="button" className="btn plain" onClick={type}>직접 고칠게요</button>
-              </>
-            ) : (
-              <>
-                <p className="text-center text-balance">{q.hint}<span className="mt-1 block text-soft">이렇게 말씀하시면 돼요.</span></p>
-                <button type="button" className="btn main min-h-24! text-[1.3rem]" onClick={speak}>{mic}눌러서 말하기</button>
-                <button type="button" className="btn plain" onClick={type}>직접 작성할게요</button>
-              </>
-            )}
+            <div className="flex flex-col gap-3">
+              {step === AGE ? (
+                <>
+                  <Tile icon="yes" label="네" note="만 65세 이상이에요" on={f.over65 === true} onClick={() => old(true)} />
+                  <Tile icon="no" label="아니요" note="만 65세가 안 됐어요" dark on={f.over65 === false} onClick={() => old(false)} />
+                </>
+              ) : !f.speech && !typing ? (
+                <>
+                  <Tile icon="mic" label="시작하기" note="말로 대답해요" onClick={begin} />
+                  <Tile icon="pen" label="직접 작성할게요" note="글로 적어요" dark onClick={type} />
+                </>
+              ) : saying || speech.on ? (
+                <>
+                  <Panel icon={saying ? "sound" : "mic"} label={saying ? "여쭤보고 있어요" : "듣고 있어요"} live={!saying}>
+                    <p className="mt-1 leading-snug">{(speech.on && speech.live) || <span className="text-soft">{q.hint}</span>}</p>
+                  </Panel>
+                  {saying ? <Tile icon="mic" label="바로 말하기" note="그만 듣고 대답해요" onClick={speak} /> : <Tile icon="yes" label="다 말했어요" note="다음으로 넘어가요" onClick={speech.stop} />}
+                  <button type="button" className="btn plain" onClick={type}>직접 작성할게요</button>
+                </>
+              ) : sorting ? (
+                <Panel icon="pen" label="말씀을 나눠 적고 있어요" />
+              ) : typing ? (
+                <>
+                  <div className="rounded-3xl bg-butter p-5">{byHand[step]}</div>
+                  <Tile icon="next" label="다음" note="다음 질문으로 가요" />
+                  <Tile icon="mic" label="말로 할게요" note="말로 대답해요" dark onClick={f.speech ? speak : () => setTyping(false)} />
+                </>
+              ) : answer[step] ? (
+                <>
+                  <Panel icon="pen" label="이렇게 적었어요">
+                    {step === LIKES ? <ul className="mt-2 flex flex-wrap gap-2">{f.interests.map((t) => <li key={t} className="rounded-full bg-bark px-4 py-1.5 font-bold text-white">{t}</li>)}</ul> : <p className="mt-1 text-[1.3rem] leading-tight font-extrabold break-all text-umber">{answer[step]}</p>}
+                  </Panel>
+                  <Tile icon="yes" label="맞아요" note="다음으로 넘어가요" />
+                  <Tile icon="again" label="다시 말하기" note="처음부터 다시 말해요" dark onClick={speak} />
+                  <button type="button" className="btn plain" onClick={type}>직접 고칠게요</button>
+                </>
+              ) : (
+                <>
+                  <Tile icon="mic" label="눌러서 말하기" note={q.hint} onClick={speak} />
+                  <Tile icon="pen" label="직접 작성할게요" note="글로 적어요" dark onClick={type} />
+                </>
+              )}
+            </div>
           </>
         ) : (
           <>
             <dl className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
-              {["별명", "나이", "좋아하는 것", "사는 곳", "만나고 싶은 친구"].map((k, i) => (
-                <div key={k}><dt className="text-soft">{k}</dt><dd className="text-[1.1rem] font-extrabold break-all text-umber">{i === 1 ? `만 65세 이상${f.age ? ` (${f.age})` : ""}` : answer[i]}</dd></div>
+              {["나이", "별명", "좋아하는 것", "사는 곳", "만나고 싶은 친구"].map((k, i) => (
+                <div key={k}><dt className="text-soft">{k}</dt><dd className="text-[1.1rem] font-extrabold break-all text-umber">{answer[i]}</dd></div>
               ))}
             </dl>
           </>
         )}
         <Problem text={stop} />
         <div className="mt-auto flex flex-col gap-2">
-          {step === LAST ? <><button type="button" className="btn line w-full" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
+          {step === LAST ? <><button type="button" className="btn min-h-24! w-full bg-bark text-[max(19px,min(1.5rem,9vw))]! text-white active:bg-umber" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>사랑방 들어가기</button></> : null}
           {step && step < LAST && !sorting ? <button type="button" className="btn plain self-start" onClick={() => history.back()}>이전</button> : null}
           {step ? null : <Link className="btn plain self-start" href="/" onClick={markHere}>가입하지 않고 둘러보기</Link>}
         </div>

@@ -130,7 +130,14 @@ export default function Letters() {
   );
 
   return (
-    <div className="page">
+    <>
+    {/* 맨 위 '뒤로' 줄의 오른쪽에 겹쳐 놓는다. 보이지 않는 첫 칸이 '뒤로' 자리를 비우고, 누르면 열리는 칸은 그 아래에 펼쳐진다. */}
+    <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center justify-end bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] px-5 py-2 [&>button]:pointer-events-auto [&>button]:bg-cream max-[430px]:[&>button:last-child]:max-w-[4.5rem] max-[430px]:[&>button:last-child]:px-1 max-[430px]:[&>button:last-child]:py-0 max-[430px]:[&>button:last-child]:leading-tight [&>div]:pointer-events-auto [&>div]:order-last [&>div]:mt-2 [&>div]:max-h-[60dvh] [&>div]:overflow-y-auto [&>div]:shadow-lg">
+      <span aria-hidden="true" className="btn line invisible mr-auto"><span className="w-[14px]" />뒤로</span>
+      <Safety who={user} onBlocked={() => router.push("/letters")} />
+      <Confirm label="대화방 나가기" ask="이 대화방이 내 편지함에서 사라져요. 나갈까요?" yes="나갈게요" onYes={async () => { await api("POST", `mailbox/${id}/leave`, {}); router.push("/letters"); }} leaves />
+    </div>
+    <div className="page grow">
       <h1>{user.nick} 님</h1>
       <p className="text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 신고해 주세요.</p>
       {letters.length ? null : <p className="text-soft">아직 편지가 없어요. 첫 편지를 써 보세요.</p>}
@@ -168,12 +175,9 @@ export default function Letters() {
       {sent ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">편지가 {user.nick} 님께 도착했어요.</p> : null}
       <Problem text={problem} />
       {data.wait
-        ? <p className="card font-bold text-umber">답장은 한 번만 보낼 수 있어요. {user.nick} 님의 편지가 오거나 내일이 되면 또 쓸 수 있어요.</p>
-        : <button className="btn main" onClick={() => { stopSound(); setSent(false); setWriting(true); }}><Envelope />편지 쓰기</button>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <Safety who={user} onBlocked={() => router.push("/letters")} />
-        <Confirm label="친구 그만두기" ask="더는 서로 편지를 보낼 수 없어요. 그만둘까요?" yes="그만둘게요" onYes={async () => { await api("PATCH", `connections/${id}`, { action: "remove" }); router.push("/friends"); }} leaves />
-      </div>
+        ? <p className="card mt-auto font-bold text-umber">답장은 한 번만 보낼 수 있어요. {user.nick} 님의 편지가 오거나 내일이 되면 또 쓸 수 있어요.</p>
+        : <button className="btn main mt-auto min-h-16! text-[max(19px,min(1.35rem,7.4vw))] [&>svg]:size-[34px]" onClick={() => { stopSound(); setSent(false); setWriting(true); }}><Envelope />편지 쓰기</button>}
     </div>
+    </>
   );
 }
