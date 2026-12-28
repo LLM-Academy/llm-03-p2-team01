@@ -65,7 +65,7 @@ http://localhost:3000 을 연다. AI 기능을 켜려면 `사랑방/demo/.env.ex
 
 `사랑방-ai-할머니-할아버지`는 `lib/api.ts`, `lib/buddy.ts`, `components/shell.tsx`, `components/home-tabs.tsx`, `app/posts/[id]/page.tsx`를 비롯한 파일 19개에서 `main`과 충돌한다(적은 경로는 `사랑방/demo/` 기준). 이 파일을 고치거나 병합할 때는 작성자와 먼저 맞춘다.
 
-최신 상태는 `git log origin/main`과 [PR 목록](https://github.com/LLM-Academy/llm-03-p2-team01/pulls)에서 본다. 커밋별 기록은 [작업기록](사랑방/작업기록.md)에 있다.
+최신 상태는 `git log origin/main`과 [PR 목록](https://github.com/LLM-Academy/llm-03-p2-team01/pulls)에서 본다.
 
 ## 협업 규칙
 
