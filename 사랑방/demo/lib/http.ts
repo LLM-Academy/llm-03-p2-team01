@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { ApiError, getUser, restore, snapshot } from "./api";
-import { getDb } from "./db";
+import { addDemoFriends, getDb } from "./db";
 
-export const COOKIE = "sarangbang_demo_user";
 // 로그인 없이 회원을 골라 들어가는 방식은 개발 서버와, 시연용으로 일부러 켠 배포(OPEN_DEMO=1)에서만 작동한다.
 // 실제 회원을 받는 서비스에서는 절대 켜지 않는다. 누구나 박금자, 정호, 운영자 화면을 쓸 수 있다.
 export const OPEN = process.env.NODE_ENV === "production" && process.env.OPEN_DEMO === "1";
 export const DEMO = process.env.NODE_ENV !== "production" || OPEN;
+// 시연용 배포의 로그인 쿠키 이름에는 번호를 붙인다. 번호를 올려 배포하면 그 전에 가입한 브라우저도 모두 가입 화면부터 시작한다.
+const ROUND = OPEN ? "_2" : "";
+export const COOKIE = `sarangbang_demo_user${ROUND}`;
 
 export async function currentUser() {
   if (!DEMO) return undefined;
@@ -17,7 +19,9 @@ export async function currentUser() {
   const kept = OPEN ? jar.get(KEPT)?.value : undefined;
   if (kept) {
     try {
-      return restore(getDb(), id, JSON.parse(Buffer.from(kept, "base64url").toString()));
+      const me = restore(getDb(), id, JSON.parse(Buffer.from(kept, "base64url").toString()));
+      if (me) addDemoFriends(getDb(), me.id);
+      return me;
     } catch {
       // 읽을 수 없는 쿠키는 없는 것으로 한다.
     }
@@ -25,7 +29,7 @@ export async function currentUser() {
   return getUser(getDb(), id);
 }
 // 가입하거나 내 설정, 동의를 바꾼 뒤에 부른다. 떠난 회원이면 지운다.
-const KEPT = "sarangbang_demo_kept";
+const KEPT = `sarangbang_demo_kept${ROUND}`;
 export async function keep(id: number) {
   if (!OPEN || id < 1000) return;
   const jar = await cookies();

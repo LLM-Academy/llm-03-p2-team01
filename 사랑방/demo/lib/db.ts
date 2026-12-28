@@ -189,32 +189,59 @@ const addHobbies = (db: DB) => {
 // 추천 후보와 교류 지표가 달라지지 않도록 추천을 끄고 가입일을 최근으로 둔다.
 const addLetters = (db: DB) => {
   if (one(db, "SELECT 1 FROM users WHERE id IN (6,7,8)") || !one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) return;
+  const joined = Date.now() - 10 * DAY;
+  const neighbor = (id: number, nick: string, interests: string[], gu: string) =>
+    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
+  neighbor(6, "영길", ["시장 나들이", "산책"], "중구");
+  neighbor(7, "옥자", ["노래", "화초"], "수영구");
+  neighbor(8, "복순", ["요리", "옛날이야기"], "서구");
+  addTalks(db, 1, "금자");
+};
+
+// 영길, 옥자, 복순과 나눈 가상 대화를 그 회원의 편지함에 넣는다.
+function addTalks(db: DB, me: number, name: string) {
   const now = Date.now();
   const HOUR = 3_600_000;
-  // [누가 썼는지(true면 박금자), 글, 몇 시간 전]
-  const talk = (id: number, nick: string, interests: string[], gu: string, lines: [boolean, string, number][], unread = false) => {
-    const joined = now - 10 * DAY;
-    insert(db, "users", { id, cohort: "demo", nick, interests: JSON.stringify(interests), relation: "말벗", talk_time: "오전", gu, show_gu: 1, age: "70~74세", show_age: 1, recommend: 0, id_state: "verified", consent_at: joined, created_at: joined });
-    const connection_id = insert(db, "connections", { a: 1, b: id, requester: id, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: now - 6 * DAY, updated_at: now - 6 * DAY });
+  // 새로 가입한 회원은 서버가 바뀌어도 대화와 편지의 주소가 같도록 회원 번호로 번호를 정한다.
+  const fixed = me >= 1000;
+  let n = 0;
+  // [누가 썼는지(true면 나), 글, 몇 시간 전]
+  const talk = (id: number, lines: [boolean, string, number][], unread = false) => {
+    const connection_id = insert(db, "connections", { ...(fixed ? { id: me * 4 + id - 6 } : {}), a: Math.min(me, id), b: Math.max(me, id), requester: id, status: "accepted", known: "new", greeting: "반갑습니다.", created_at: now - 6 * DAY, updated_at: now - 6 * DAY });
     lines.forEach(([mine, text, hours], i) => {
       const at = now - hours * HOUR;
-      insert(db, "messages", { connection_id, user_id: mine ? 1 : id, to_id: mine ? id : 1, text, created_at: at, read_at: unread && i === lines.length - 1 ? null : at, req_key: `seed-${id}-${i}` });
+      insert(db, "messages", { ...(fixed ? { id: me * 8 + n++ } : {}), connection_id, user_id: mine ? me : id, to_id: mine ? id : me, text, created_at: at, read_at: unread && i === lines.length - 1 ? null : at, req_key: `seed-${id}-${i}${fixed ? `-${me}` : ""}` });
     });
   };
-  talk(6, "영길", ["시장 나들이", "산책"], "중구", [
-    [false, "금자 님, 어제 자갈치시장에 다녀왔습니다. 생선 굽는 냄새에 발이 절로 멈추더군요.", 50],
+  talk(6, [
+    [false, `${name} 님, 어제 자갈치시장에 다녀왔습니다. 생선 굽는 냄새에 발이 절로 멈추더군요.`, 50],
     [true, "저도 그 냄새를 좋아해요. 다음에 가시면 어묵도 드셔 보세요.", 27],
-    [false, "말씀하신 어묵을 먹어 봤습니다. 국물이 참 시원했어요. 금자 님은 시장에 가시면 무엇부터 사세요?", 1],
+    [false, `말씀하신 어묵을 먹어 봤습니다. 국물이 참 시원했어요. ${name} 님은 시장에 가시면 무엇부터 사세요?`, 1],
   ], true);
-  talk(7, "옥자", ["노래", "화초"], "수영구", [
+  talk(7, [
     [true, "옥자 님, 요즘은 무슨 노래를 자주 들으세요?", 74],
-    [false, "아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. 금자 님도 노래잔치에 한 곡 불러 주세요.", 24],
+    [false, `아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. ${name} 님도 노래잔치에 한 곡 불러 주세요.`, 24],
   ]);
-  talk(8, "복순", ["요리", "옛날이야기"], "서구", [
+  talk(8, [
     [false, "김치가 너무 시어 버렸어요. 버리기는 아까운데 어떻게 하면 좋을까요?", 6],
     [true, "들기름에 볶다가 두부를 넣어 보세요. 신맛이 한결 줄어요.", 0.1],
   ]);
-};
+}
+
+// 시연용 배포에서 새로 가입한 회원에게 가상 친구 세 명과 대화 세 개를 만들어 준다. 여러 번 불러도 한 번만 들어가며, 친구를 끊어도 다시 생기지 않는다.
+export function addDemoFriends(db: DB, id: number) {
+  if (id < 1000 || one(db, "SELECT 1 FROM connections WHERE a IN (6,7,8) AND b=?", id)) return;
+  const u = one<{ nick: string }>(db, "SELECT nick FROM users WHERE id=? AND cohort='demo' AND role='member' AND status='active'", id);
+  if (!u || one<{ n: number }>(db, "SELECT COUNT(*) n FROM users WHERE id IN (6,7,8) AND cohort='demo' AND status='active'")!.n < 3) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    addTalks(db, id, u.nick);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
 
 // 시연에서 고를 수 있는 계정은 박금자, 정호, 운영자다. 박금자와 정호로 둘이 주고받는 대화를 시험한다. 나머지는 사랑방을 채우는 예시 이웃이다.
 export const DEMO_USERS = [1, 2, 9];
