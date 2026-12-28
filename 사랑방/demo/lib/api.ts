@@ -129,6 +129,8 @@ function waiting(db: DB, me: User, id: number): boolean {
   const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
   return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
 }
+// 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 그때의 마지막 편지 번호를 적어 두며, 상대의 편지함은 그대로다.
+const leftAt = (db: DB, me: User, id: number) => one<{ n: number | null }>(db, "SELECT MAX(e.target) n FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, id)!.n ?? 0;
 function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
   const c = one<Conn>(db, "SELECT * FROM connections WHERE id=?", id);
   if (!c || (c.a !== me.id && c.b !== me.id)) return fail(404, "편지함을 찾지 못했어요.");
@@ -612,9 +614,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "GET mailbox": ({ db, me }) => {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
-      boxes: mine.filter((c) => c.status === "accepted").map((c) => {
-        const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
-        const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, me.id)!.n;
+      boxes: mine.filter((c) => c.status === "accepted").flatMap((c) => {
+        const left = leftAt(db, me, c.id);
+        const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND id>? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id, left);
+        if (left && !last) return []; // 나간 대화방은 새 편지가 오가면 다시 나온다
+        const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND id>? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, left, me.id)!.n;
         return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.created_at ?? null, unread: n, reply: !n && last?.to_id === me.id };
       }).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)),
     };
@@ -625,7 +629,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return {
       user: card(db, to.id),
       wait: waiting(db, me, id),
-      letters: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC", id).map((m) => {
+      letters: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND id>? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC", id, leftAt(db, me, id)).map((m) => {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
@@ -643,10 +647,18 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (waiting(db, me, id)) fail(409, "답장은 한 번만 보낼 수 있어요. 친구의 편지가 오면 또 쓸 수 있어요.");
     return { id: insert(db, "messages", { connection_id: id, user_id: me.id, to_id: to.id, text, req_key, created_at: Date.now() }) };
   },
+  // 누른 사람의 편지함에서만 사라진다. 친구 관계는 그대로다.
+  "POST mailbox/:id/leave": ({ db, me, id }) => {
+    friendship(db, me, id);
+    const last = one<{ n: number | null }>(db, "SELECT MAX(id) n FROM messages WHERE connection_id=?", id)!.n;
+    if (last) log(db, me.id, "leave", last);
+    return { ok: true };
+  },
   "POST letters/:id/open": ({ db, me, id }) => {
     const m = one<Letter>(db, "SELECT * FROM messages WHERE id=?", id);
     if (!m || m.to_id !== me.id || !visible(db, me, m)) return fail(404, "지워졌거나 볼 수 없는 편지예요.");
     friendship(db, me, m.connection_id);
+    if (m.id <= leftAt(db, me, m.connection_id)) fail(404, "지워졌거나 볼 수 없는 편지예요.");
     if (!m.read_at) run(db, "UPDATE messages SET read_at=? WHERE id=?", Date.now(), id);
     return { ok: true };
   },
@@ -849,7 +861,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
 function unread(db: DB, me: User) {
   const replies = all<Content>(db, "SELECT r.* FROM replies r JOIN posts p ON p.id=r.post_id WHERE r.to_id=? AND r.read_at IS NULL AND p.deleted_at IS NULL AND p.hidden=0", me.id).filter((r) => visible(db, me, r)).length;
-  const messages = all<Content>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m)).length;
+  const messages = all<Letter>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m) && m.id > leftAt(db, me, m.connection_id)).length;
   const requests = all<Conn>(db, "SELECT * FROM connections WHERE status='pending' AND (a=? OR b=?) AND requester<>?", me.id, me.id, me.id).length;
   return { news: replies, letters: messages, requests };
 }
