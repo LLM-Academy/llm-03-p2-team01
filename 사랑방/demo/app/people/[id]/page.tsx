@@ -3,9 +3,10 @@ import { useParams } from "next/navigation";
 import { Befriend } from "@/components/greet";
 import { useMe } from "@/components/shell";
 import { Story } from "@/components/story";
+import type { Last } from "@/lib/room";
 import { House, Loading, useApi, type PostView } from "@/components/ui";
 
-type Data = { id: number; nick: string; mine: boolean; about: string[]; tie: PostView["tie"]; posts: PostView[] };
+type Data = { id: number; nick: string; mine: boolean; about: string[]; tie: PostView["tie"]; posts: (PostView & { last: Last })[] };
 
 // 취미 이야기방에서 이름을 누르면 오는 화면. 친구 요청을 맨 위에 두고, 그 아래에 이때까지 올린 글을 보여준다.
 export default function People() {

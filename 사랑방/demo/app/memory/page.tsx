@@ -9,12 +9,13 @@ import { useBack, useDraft, useMe } from "@/components/shell";
 import { Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, type PostView } from "@/components/ui";
 import { ROOMS } from "@/lib/options";
+import type { Last } from "@/lib/room";
 import { shrink } from "@/lib/shrink";
 
 type Story = { id: number; story: string };
 type Prompt = { id: number; topic: string; text: string };
 type Room = "free" | "hobby" | "old";
-type Data = { prompts: Prompt[]; posts: PostView[]; today: number; stories: Story[] };
+type Data = { prompts: Prompt[]; posts: (PostView & { last: Last })[]; today: number; stories: Story[] };
 
 // 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
 function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: () => void }) {
@@ -92,7 +93,7 @@ type Sort = keyof typeof SORTS;
 // 취미 이야기방: 취미와 일상 이야기를 나누는 곳. 올릴 때 둘 중 하나를 고른다.
 export default function FreeRoom() {
   const { me } = useMe();
-  const { data, error, reload } = useApi<Data>("memory", 5000);
+  const { data, error, reload } = useApi<Data>("room", 5000);
   const [old, setOld] = useState(false);
   const [adding, setAdding] = useState(false);
   const [sort, setSort] = useState<Sort>("recent");
@@ -103,9 +104,9 @@ export default function FreeRoom() {
   const posts = [...data.posts].sort(SORTS[sort].by);
   return (
     <div className={`page grow pt-1! ${me.admin ? "" : "pb-0!"}`}>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-[1.2rem]!">취미 이야기방</h1>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="정렬">
+        <div className="ml-auto flex flex-wrap justify-end gap-2" role="group" aria-label="정렬">
           {(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} className="chip px-3! text-[.95rem]" aria-pressed={sort === k} onClick={() => setSort(k)}>{SORTS[k].label}</button>)}
         </div>
       </div>
@@ -118,7 +119,7 @@ export default function FreeRoom() {
       {/* 목록을 내려도 하단 메뉴(높이 6rem과 테두리 2px) 바로 위에 늘 떠 있다. 선과 그림자로 목록과 나눈다. */}
       {me.admin ? null : (
         <div className="sticky bottom-[calc(6rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
-          <button className="btn main w-full border-2 border-bark" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>
+          <button className="btn main min-h-[3rem]! w-full flex-wrap gap-x-2! gap-y-0! px-2! border-2 border-bark py-1! text-[1.1rem]!" onClick={() => { setAdding(true); scrollTo(0, 0); }}><Camera className="size-9 shrink-0" />내 이야기 올리기<span aria-hidden="true">😊</span></button>
         </div>
       )}
     </div>

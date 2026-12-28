@@ -3,6 +3,7 @@ import { beforeEach, test } from "node:test";
 import { ApiError, getUser, handle } from "../lib/api.ts";
 import { openDb, run, type DB } from "../lib/db.ts";
 import { person } from "../lib/people.ts";
+import { room } from "../lib/room.ts";
 
 type P = { id: number; author: { id: number }; tie: { state: string } };
 let db: DB;
@@ -40,4 +41,16 @@ test("공개하지 않은 나이, 사는 곳, 관심사는 남에게 보이지 �
   run(db, "UPDATE users SET show_age=0, show_gu=0, recommend=0 WHERE id=3");
   assert.deepEqual(see(1, 3).about, []);
   assert.equal(see(3, 3).about.length, 3); // 본인에게는 관심사가 보인다
+});
+
+test("목록의 글에는 볼 수 있는 가장 최근 답장이 하나 보인다", () => {
+  const id = write(2, { room: "hobby", text: "사진 찍고 왔어요" });
+  const last = (me: number) => room<P>(db, u(me)).posts.find((p) => p.id === id)!.last;
+  const reply = (me: number, text: string) => handle(db, u(me), "POST", ["posts", String(id), "replies"], { key: `r${n++}`, text });
+  assert.equal(last(1), null);
+  reply(3, "멋져요");
+  reply(1, "저도 가고 싶어요 😊");
+  assert.deepEqual([last(1), last(2)], [{ nick: "박금자", text: "저도 가고 싶어요 😊", mine: true }, { nick: "박금자", text: "저도 가고 싶어요 😊", mine: false }]);
+  handle(db, u(2), "POST", ["blocks"], { userId: 1 });
+  assert.equal(last(2)?.nick, "말순"); // 차단한 이웃의 답장은 건너뛴다
 });
