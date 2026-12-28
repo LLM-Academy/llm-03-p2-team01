@@ -198,7 +198,7 @@ export function addId(db: DB, me: User, file: string) {
   return { id };
 }
 
-// 자유소통방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
+// 취미 이야기방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
 export function addSnap(db: DB, me: User, file: string) {
   member(me);
   outward(me);
@@ -474,7 +474,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return { ok: true };
   },
 
-  // 자유소통방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
+  // 취미 이야기방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
     prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
@@ -487,7 +487,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (dup) return { id: dup.id };
     const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=? AND kind='memory'", Number(b.promptId) || 0) ?? fail(422, "이야깃거리를 다시 골라 주세요.")).id;
     const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "어떤 이야기인지 다시 골라 주세요.");
-    // 고민방을 없앴으므로 자유소통방이나 그때 그 부산에만 올린다.
+    // 고민방을 없앴으므로 취미 이야기방이나 그때 그 부산에만 올린다.
     if (!room === !prompt_id) fail(422, "올릴 곳을 다시 골라 주세요.");
     let photo_id: number | null = null;
     if (b.photoId !== undefined && b.photoId !== null) {
