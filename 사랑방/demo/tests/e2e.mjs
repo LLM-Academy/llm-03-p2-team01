@@ -1008,8 +1008,8 @@ try {
     await g.goto("/");
     await g.getByRole("link", { name: /방이와 이야기하기/ }).click();
     await g.getByText("방이는 사람이 아니라 AI예요.").waitFor();
-    // 말하기 말고는 누를 것도 쓸 것도 없다
-    assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["눌러서 말하기"]);
+    // 듣기와 말하기 말고는 누를 것도 쓸 것도 없다
+    assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["듣기", "눌러서 말하기"]);
     await shot(g, "buddy");
     assert.equal((await g.request.post("/api/ai/buddy", { data: { lines: [{ me: true, text: "안녕" }] } })).status(), 403);
     await btn(g, "눌러서 말하기").click();
@@ -1027,13 +1027,13 @@ try {
     assert.deepEqual(ai.talks.at(-1).contents.map((m) => m.role), ["user", "model", "user"]);
     assert.equal(await g.evaluate(() => window.read.at(-1)), "두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?"); // 대답을 소리로 읽는다
     await shot(g, "buddy-talk");
-    // '다 말했어요'를 누르지 않아도 4초 조용하면 대답한다. 그 전에는 끊지 않는다
+    // '다 말했어요'를 누르지 않아도 3초 조용하면 대답한다. 그 전에는 끊지 않는다
     await g.evaluate(() => window.say.push("국을 끓였어요."));
     await btn(g, "눌러서 말하기").click();
     await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
     const [end, nav] = await Promise.all([btn(g, "다 말했어요"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
     assert.ok(end.y + end.height <= nav.y, "듣는 칸의 버튼이 하단 메뉴에 가리지 않아야 한다");
-    await g.waitForTimeout(2500);
+    await g.waitForTimeout(1800);
     assert.equal(await btn(g, "다 말했어요").count(), 1);
     await g.getByText("국을 끓였어요. 그러셨군요.").waitFor();
     // AI가 안 될 때는 지어낸 대답 없이 알리고, 급한 말씀에는 도움 전화를 보여준다
