@@ -10,7 +10,7 @@ import { api, Loading, Name, Said, useApi, type PostView } from "@/components/ui
 // 이웃의 답장이 없을 때 무안하지 않도록 "0개"라고 쓰지 않는다.
 const count = (p: PostView) => (!p.replies && p.buddy ? `${BUDDY.name} 댓글 1개` : p.replies ? `답장 ${p.replies}개` : "");
 
-// 회원이 직접 올린 고민을 모아 보여준다. 자유소통방과 같은 모양이며, 말하는 동안에는 말하기만 보여준다.
+// 회원이 직접 올린 고민을 모아 보여준다. 취미 이야기방과 같은 모양이며, 말하는 동안에는 말하기만 보여준다.
 export default function Lounge() {
   const { me } = useMe();
   const { data, error, reload } = useApi<{ posts: PostView[] }>("posts", 5000);

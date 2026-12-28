@@ -521,7 +521,7 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });
 
-test("자유소통방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
+test("취미 이야기방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
   const u = (id: number) => getUser(db, id)!;
   const snap = addSnap(db, u(1), "none").id;
   status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전

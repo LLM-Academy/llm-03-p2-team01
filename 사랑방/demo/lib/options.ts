@@ -6,12 +6,12 @@ export const GUEST_LIMIT = { each: 20, all: 500 };
 export const BUDDY = { name: "방이", hello: "안녕하세요, 방이예요. 오늘은 어떻게 지내셨어요?" };
 export type Line = { me: boolean; text: string };
 export type Help = "109" | "119" | null;
-// 자유소통방의 갈래. 고르지 않으면 아무 이야기다.
-export const ROOMS: Record<string, string> = { free: "아무 이야기", hobby: "취미", old: "옛날 사진" };
+// 취미 이야기방의 갈래. 글을 올릴 때 취미와 일상 중에서 고른다. 옛날 사진은 그때 그 부산에 답한 글이다.
+export const ROOMS: Record<string, string> = { hobby: "취미", free: "일상", old: "옛날 사진" };
 export const TIMES = ["오전", "오후", "저녁"];
 export const AGES = ["65~69세", "70~74세", "75~79세", "80세 이상"];
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];
-export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "그 밖의 이유"];
+export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "잘못된 정보 같아요", "정치 이야기예요", "그 밖의 이유"];
 export const MAX_MS: Record<string, number> = { talk: 60_000, festival: 90_000 };
 export const MAX_BYTES = 10 * 1024 * 1024;
 // 급한 말씀에 보여주는 전화 안내

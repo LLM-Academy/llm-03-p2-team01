@@ -204,7 +204,7 @@ export function addId(db: DB, me: User, file: string) {
   return { id };
 }
 
-// 자유소통방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
+// 취미 이야기방에 올릴 사진. 글과 함께 올리기 전까지는 본인만 볼 수 있다.
 export function addSnap(db: DB, me: User, file: string) {
   member(me);
   outward(me);
@@ -482,7 +482,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     posts: all<Post>(db, "SELECT * FROM posts WHERE prompt_id IS NULL AND room IS NULL ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
   }),
   "GET today": ({ db, me }) => talk(db, me, "worry"),
-  // 자유소통방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
+  // 취미 이야기방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
     prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
@@ -503,7 +503,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       if (!room || m.purpose !== "snap" || m.used) return fail(422, "이 사진은 쓸 수 없어요. 다시 골라 주세요.");
       photo_id = m.id;
     }
-    // 고민방의 글에는 30분 뒤 방이가 댓글을 단다. 그때 그 부산과 자유소통방은 빼고, 오늘의 고민에 답한 글은 넣는다.
+    // 고민방의 글에는 30분 뒤 방이가 댓글을 단다. 그때 그 부산과 취미 이야기방은 빼고, 오늘의 고민에 답한 글은 넣는다.
     const worry = !room && (!prompt_id || !!one(db, "SELECT 1 FROM prompts WHERE id=? AND kind='worry'", prompt_id));
     const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, ai_due: worry ? Date.now() + COMMENT_AFTER : null, created_at: Date.now() });
     if (photo_id) run(db, "UPDATE media SET used=1 WHERE id=?", photo_id);

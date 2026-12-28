@@ -1,13 +1,13 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
 import Gate from "@/components/gate";
-import { Befriend } from "@/components/greet";
 import MemoryPicture from "@/components/memory-picture";
+import { Camera } from "@/components/camera";
 import { useBack, useDraft, useMe } from "@/components/shell";
-import { api, Listen, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type PostView } from "@/components/ui";
+import { Story } from "@/components/story";
+import { api, Listen, Loading, Problem, useAction, useApi, type PostView } from "@/components/ui";
 import { ROOMS } from "@/lib/options";
 import { shrink } from "@/lib/shrink";
 
@@ -22,6 +22,7 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   const { busy, error, act } = useAction();
   const sent = useRef<number | null>(null);
   useDraft(!!pic);
+  const [topic, setTopic] = useState<Room>("hobby");
   const url = pic?.url;
   const { me } = useMe();
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
@@ -37,14 +38,20 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   if (!me.verified) return <Gate />;
   return (
     <section aria-label="올리기" className="flex flex-col gap-4">
+      <div role="group" aria-label="이야기 주제" className="flex flex-col gap-2">
+        <h2>어떤 이야기인가요?</h2>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))] gap-3">
+          {(["hobby", "free"] as const).map((r) => <button key={r} className={`btn ${topic === r ? "border-2 border-bark bg-bark text-white" : "line"}`} aria-pressed={topic === r} onClick={() => setTopic(r)}>{ROOMS[r]}</button>)}
+        </div>
+      </div>
       {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[28rem] w-full rounded-2xl bg-white object-contain" /> : null}
-      <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
+      <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral"><Camera className="size-10 shrink-0" />{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
         <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
       </label>
       {/* 사진을 고른 뒤에만 조심할 점을 알린다 */}
       {pic ? <><button className="btn plain" onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button><p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p></> : null}
       <Problem text={error} />
-      <Composer dictate disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room: "free" satisfies Room, photoId: await upload() }); await onDone(); }} />
+      <Composer dictate side record={false} disabled={busy} audience="사랑방 회원들이 보고 들을 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, room: topic, photoId: await upload() }); await onDone(); }} />
       <button className="btn plain" onClick={onClose}>그만두기</button>
     </section>
   );
@@ -66,7 +73,7 @@ function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown>
       <h2>{prompt.text}</h2>
       <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
       {me.admin || telling ? null : <button className="btn main" onClick={() => setTelling(true)}>내 추억 말하기</button>}
-      {telling ? <Composer dictate key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await onDone(); setTelling(false); }} /> : null}
+      {telling ? <Composer dictate side record={false} key={prompt.id} audience="사랑방 회원들이 보고 들을 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await onDone(); setTelling(false); }} /> : null}
       <div className="flex flex-wrap gap-2" role="group" aria-label="다른 추억">
         {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip" onClick={() => { setPick(p.id); setTelling(false); }}>{p.topic}</button>)}
       </div>
@@ -74,36 +81,46 @@ function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown>
   );
 }
 
-// 자유소통방: 고민이 아니어도 아무 이야기나 나누는 곳. 취미와 옛날 사진도 여기에 올린다.
+// 서버가 최신순으로 보내므로 답장 수가 같으면 새 글이 먼저 온다.
+const SORTS = {
+  recent: { label: "최신순", by: () => 0 },
+  old: { label: "오래된순", by: (a: PostView, b: PostView) => a.at - b.at },
+  replies: { label: "답장순", by: (a: PostView, b: PostView) => b.replies - a.replies },
+};
+type Sort = keyof typeof SORTS;
+
+// 취미 이야기방: 취미와 일상 이야기를 나누는 곳. 올릴 때 둘 중 하나를 고른다.
 export default function FreeRoom() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>("memory", 5000);
   const [old, setOld] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [sort, setSort] = useState<Sort>("recent");
   useBack(adding, () => { setAdding(false); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
   // 올리는 동안에는 올리기만 보여준다.
   if (adding) return <div className="page"><h1>내 이야기 올리기</h1><Upload onClose={() => setAdding(false)} onDone={async () => { await reload(); setAdding(false); scrollTo(0, 0); }} /></div>;
-  const posts = data.posts;
+  const posts = [...data.posts].sort(SORTS[sort].by);
   return (
-    <div className="page">
-      <div className="flex flex-col gap-2"><h1>자유소통방</h1><p>어떤 이야기든 편하게 나눠요.</p></div>
-      {me.admin ? null : <button className="btn main big" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>}
-      <section className="-mt-3">
-        {posts.map((p) => (
-          <article key={p.id} className="item">
-            <Name who={p.author} at={p.at} />
-            <PostPhoto post={p} />
-            {p.room === "free" ? null : <p className="font-bold text-bark">{p.room ? ROOMS[p.room] : ""}{p.prompt ? ` · ${p.prompt}` : ""}</p>}
-            <Said text={p.text} voice={p.voice} />
-            <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me.id ? "내 이야기 보기" : "답하기"} · 답장 {p.replies}개</Link>
-            <Befriend who={p.author} tie={p.tie} onDone={reload} />
-          </article>
-        ))}
+    <div className={`page grow pt-1! ${me.admin ? "" : "pb-0!"}`}>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[1.2rem]!">취미 이야기방</h1>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="정렬">
+          {(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} className="chip px-3! text-[.95rem]" aria-pressed={sort === k} onClick={() => setSort(k)}>{SORTS[k].label}</button>)}
+        </div>
+      </div>
+      <section className="-mt-6">
+        {posts.map((p) => <Story key={p.id} post={p} me={me.id} named />)}
         {posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
       <button className="btn line" aria-expanded={old} onClick={() => setOld(!old)}>{old ? "옛 부산 이야기 접기" : "옛 부산 이야기 보기"}</button>
       {old ? <OldBusan data={data} onDone={reload} /> : null}
+      {/* 목록을 내려도 하단 메뉴(높이 4rem과 테두리 2px) 바로 위에 늘 떠 있다. 선과 그림자로 목록과 나눈다. */}
+      {me.admin ? null : (
+        <div className="sticky bottom-[calc(4rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
+          <button className="btn main w-full border-2 border-bark" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>
+        </div>
+      )}
     </div>
   );
 }
