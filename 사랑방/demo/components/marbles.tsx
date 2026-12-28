@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-// 구슬 맞추기: 같은 색 구슬 3개 이상을 가로나 세로 한 줄로 맞추면 사라지고 위에서 새 구슬이 내려온다.
+// 구슬 맞추기: 같은 동물 3개 이상을 가로나 세로 한 줄로 맞추면 사라지고 위에서 새 구슬이 내려온다.
 // 구슬을 끌어서 옆 칸에 놓으면 자리가 바뀐다. 끌기가 어려운 분을 위해 구슬을 누르고 바로 옆 구슬을 눌러도 바뀐다.
 // 맞는 줄이 안 생기면 되돌린다.
 // 단계마다 제한시간 안에 목표 점수를 넘으면 "N단계 클리어!" 창을 띄우고 3초 뒤 다음 단계로 간다. 숫자는 써 보고 고칠 가정이다.
@@ -11,13 +11,14 @@ const N = 6;
 const STAGE = (r: number) => ({ time: Math.max(30, 90 - r * 10), goal: 300 + r * 150 });
 const POINT = 10; // 구슬 하나. 연달아 터지면 두 번째부터 2배, 3배로 센다.
 
-// 색을 잘 구분하지 못해도 알아보도록 색마다 모양을 다르게 한다.
+// 구슬은 띠 동물 다섯이다. 귀, 뿔, 갈기 모양이 달라 색을 잘 구분하지 못해도 알아볼 수 있다.
+// 순서가 곧 구슬 번호다: 0 돼지, 1 말, 2 호랑이, 3 소, 4 토끼.
 const MARBLES = [
-  { name: "빨강 동그라미", color: "#d9402f", d: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
-  { name: "파랑 네모", color: "#2f6fd1", d: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" },
-  { name: "노랑 별", color: "#e5a400", d: "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" },
-  { name: "초록 세모", color: "#27925a", d: "M12 3l9.5 17h-19z" },
-  { name: "보라 마름모", color: "#8a4fc6", d: "M12 2l9 10-9 10-9-10z" },
+  { name: "돼지", img: "pig" },
+  { name: "말", img: "horse" },
+  { name: "호랑이", img: "tiger" },
+  { name: "소", img: "cow" },
+  { name: "토끼", img: "rabbit" },
 ];
 
 type Board = number[];
@@ -25,7 +26,7 @@ const at = (r: number, c: number) => r * N + c;
 const rand = () => Math.floor(Math.random() * MARBLES.length);
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
-// 가로나 세로로 같은 색이 3개 이상 이어진 칸을 모두 찾는다.
+// 가로나 세로로 같은 동물이 3개 이상 이어진 칸을 모두 찾는다.
 function matches(b: Board) {
   const hit = new Set<number>();
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -69,8 +70,10 @@ function drop(b: Board) {
   return n;
 }
 
-const Shape = ({ m }: { m: number }) => (
-  <svg viewBox="0 0 24 24" width="78%" height="78%" aria-hidden="true"><path d={MARBLES[m].d} fill={MARBLES[m].color} stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" /></svg>
+// 동물 그림은 GPT로 만든 그림을 256px로 줄여 public/games/marbles/에 두었다.
+const Animal = ({ m }: { m: number }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={`/games/marbles/${MARBLES[m].img}.webp`} alt="" aria-hidden="true" draggable={false} className="pointer-events-none h-full w-full scale-[1.08] object-contain" />
 );
 
 export default function Marbles() {
@@ -189,7 +192,7 @@ export default function Marbles() {
   if (state === "intro") return (
     <>
       <div className="flex flex-col gap-2 rounded-3xl bg-white p-5">
-        <p>같은 색 구슬 <b>3개</b>를 가로나 세로 한 줄로 맞추면 사라져요.</p>
+        <p>같은 동물 <b>3개</b>를 가로나 세로 한 줄로 맞추면 사라져요.</p>
         <p>구슬을 <b>바로 옆 칸으로 끌어서 놓으면</b> 자리가 바뀌어요. 구슬을 누르고 옆 구슬을 눌러도 돼요.</p>
         <p>정해진 시간 안에 목표 점수를 넘으면 다음 단계로 가요. 단계는 끝이 없고, 올라갈수록 시간은 짧아지고 목표 점수는 높아져요.</p>
       </div>
@@ -208,14 +211,14 @@ export default function Marbles() {
       <p role="status" className={`min-h-[3.2rem] rounded-2xl px-4 py-3 text-center font-bold ${end && state !== "over" ? "bg-sun text-ink" : "bg-white text-umber"}`}>{end || said || "구슬을 옆 칸으로 끌어 보세요."}</p>
       {/* 좁은 화면에서도 칸을 크게 하려고 판만 양옆 여백을 조금 줄인다(화면 끝에서 8px 띄움) */}
       {/* 판 위에서 끌 때는 화면이 위아래로 움직이지 않게 한다 */}
-      <div className="-mx-3 grid touch-none grid-cols-6 gap-1 rounded-2xl bg-umber p-1 select-none">
+      <div className="-mx-3 grid touch-none grid-cols-6 gap-0.5 rounded-2xl bg-umber p-1 select-none">
         {board.map((m, i) => (
           <button key={i} aria-label={`${Math.floor(i / N) + 1}줄 ${(i % N) + 1}칸 ${m >= 0 ? MARBLES[m].name : "빈칸"}`} aria-pressed={state === "play" && pick === i}
             onPointerDown={(e) => down(e, i)} onPointerMove={slide} onPointerUp={up} onPointerCancel={up}
             onClick={(e) => { if (e.detail === 0) tap(i); }} // 키보드로 누를 때. 손가락과 마우스는 위에서 처리한다.
             style={off?.i === i ? { transform: `translate(${off.dx}px, ${off.dy}px)` } : undefined}
-            className={`grid aspect-square min-w-0 place-items-center rounded-xl ${off?.i === i ? "relative z-10 bg-sun shadow-lg" : "transition"} ${state === "play" && pick === i ? "bg-sun ring-4 ring-coral" : off?.i === i ? "" : "bg-cream"} ${gone.has(i) ? "scale-50 opacity-0 duration-300" : "duration-150"}`}>
-            {m >= 0 ? <Shape m={m} /> : null}
+            className={`grid aspect-square min-w-0 place-items-center rounded-full ${off?.i === i ? "relative z-10 scale-110 drop-shadow-lg" : "transition"} ${state === "play" && pick === i ? "relative z-10 scale-110 ring-[6px] ring-white" : ""} ${gone.has(i) ? "scale-50 opacity-0 duration-300" : "duration-150"}`}>
+            {m >= 0 ? <Animal m={m} /> : null}
           </button>
         ))}
       </div>

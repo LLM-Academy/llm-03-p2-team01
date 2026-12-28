@@ -7,7 +7,7 @@ import { useBack } from "@/components/shell";
 // 치매를 막는다고 확인된 놀이가 아니므로 화면에 "치매 예방"이라고 쓰지 않는다.
 type Game = "marble" | "hwatu" | "proverb" | "quick";
 const GAMES: { id: Game; title: string; about: string }[] = [
-  { id: "marble", title: "구슬 맞추기", about: "같은 색 구슬 3개를 한 줄로 맞춰요. 단계마다 제한시간이 있어요." },
+  { id: "marble", title: "구슬 맞추기", about: "같은 동물 3개를 한 줄로 맞춰요. 단계마다 제한시간이 있어요." },
   { id: "hwatu", title: "화투 짝 맞추기", about: "덮인 화투 패에서 같은 달 두 장을 찾아요. 판이 올라갈수록 패가 늘어나요." },
   { id: "proverb", title: "속담 이어 말하기", about: "빈칸에 들어갈 말을 골라요." },
   { id: "quick", title: "빨리 보고 고르기", about: "차례로 나오는 그림을 기억해서 골라요. 단계마다 그림이 하나씩 늘어나요." },
