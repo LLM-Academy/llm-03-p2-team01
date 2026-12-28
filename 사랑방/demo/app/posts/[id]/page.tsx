@@ -72,7 +72,7 @@ export default function Post() {
       </section>
       {/* 글이 길어도 하단 메뉴 바로 위에 늘 떠 있다. 취미 이야기방의 '내 이야기 올리기'와 같은 자리다. */}
       {mine ? null : (
-        <div className="sticky bottom-[calc(4rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
+        <div className="sticky bottom-[calc(6rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
           <button className="btn main w-full border-2 border-bark" onClick={() => write()}>답장 쓰기</button>
         </div>
       )}

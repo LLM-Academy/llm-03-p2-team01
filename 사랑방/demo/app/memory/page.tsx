@@ -115,9 +115,9 @@ export default function FreeRoom() {
       </section>
       <button className="btn line" aria-expanded={old} onClick={() => setOld(!old)}>{old ? "옛 부산 이야기 접기" : "옛 부산 이야기 보기"}</button>
       {old ? <OldBusan data={data} onDone={reload} /> : null}
-      {/* 목록을 내려도 하단 메뉴(높이 4rem과 테두리 2px) 바로 위에 늘 떠 있다. 선과 그림자로 목록과 나눈다. */}
+      {/* 목록을 내려도 하단 메뉴(높이 6rem과 테두리 2px) 바로 위에 늘 떠 있다. 선과 그림자로 목록과 나눈다. */}
       {me.admin ? null : (
-        <div className="sticky bottom-[calc(4rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
+        <div className="sticky bottom-[calc(6rem+2px+env(safe-area-inset-bottom))] z-[5] -mx-5 mt-auto border-t-2 border-wheat bg-white px-5 py-2.5 shadow-[0_-6px_14px_rgb(84_80_69_/_.18)]">
           <button className="btn main w-full border-2 border-bark" onClick={() => { setAdding(true); scrollTo(0, 0); }}>내 이야기 올리기</button>
         </div>
       )}
