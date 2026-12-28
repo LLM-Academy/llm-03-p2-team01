@@ -5,7 +5,7 @@ import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
-import { decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
+import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
 
@@ -89,6 +89,7 @@ function erase(db: DB, table: "posts" | "replies" | "messages" | "entries", row:
   dropMedia(db, row.media_id);
   if (table === "posts") {
     dropMedia(db, (row as Post).photo_id);
+    run(db, "DELETE FROM cheers WHERE post_id=?", row.id);
   }
   run(db, `UPDATE ${table} SET text=NULL, deleted_at=? WHERE id=?`, Date.now(), row.id);
 }
@@ -104,11 +105,19 @@ const getPost = (db: DB, me: User, id: number): Post => {
 };
 // 그때 그 부산에 답한 이야기도 옛날 사진 쪽에 함께 모은다.
 const roomOf = (db: DB, p: Post) => p.room ?? (one(db, "SELECT 1 FROM prompts WHERE id=? AND kind='memory'", p.prompt_id) ? "old" : null);
+// 글에 받은 마음. 떠났거나 나와 차단한 이웃의 것은 세지 않는다.
+function cheersOf(db: DB, me: User, id: number) {
+  const list = all<{ user_id: number; kind: string }>(db, "SELECT c.user_id, c.kind FROM cheers c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND u.status='active'", id).filter((c) => !blocked(db, me.id, c.user_id));
+  const cheers: Record<string, number> = {};
+  for (const c of list) cheers[c.kind] = (cheers[c.kind] ?? 0) + 1;
+  return { cheers, cheer: list.find((c) => c.user_id === me.id)?.kind ?? null };
+}
 const viewPost = (db: DB, me: User, p: Post) => ({
   id: p.id, author: card(db, p.user_id), tie: tie(db, me, p.user_id), text: p.text, voice: voice(db, p.media_id), at: p.created_at,
   prompt: one<{ topic: string }>(db, "SELECT topic FROM prompts WHERE id=?", p.prompt_id)?.topic,
   room: roomOf(db, p), photo: p.photo_id, art: p.art,
   replies: all<Content>(db, "SELECT * FROM replies WHERE post_id=? AND deleted_at IS NULL AND hidden=0", p.id).length,
+  ...cheersOf(db, me, p.id),
 });
 
 const conn = (db: DB, x: number, y: number) => one<Conn>(db, "SELECT * FROM connections WHERE a=? AND b=?", Math.min(x, y), Math.max(x, y));
@@ -375,7 +384,7 @@ const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !==
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
-const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST festivals/:id/seat", "POST entries/:id/clap"];
+const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST posts/:id/cheer", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters", "POST festivals/:id/entries", "POST festivals/:id/seat", "POST entries/:id/clap"];
 // 손님 제한. 누구나 쓸 수 있어 AI 사용료가 계속 나갈 수 있으므로 브라우저마다, 그리고 손님 전체로 하루 횟수를 막는다.
 // 숫자는 가정이며 팀이 정한다. 쿠키를 지우면 브라우저 제한은 풀리므로 전체 제한이 꼭 있어야 한다.
 // 기록은 서버 메모리에만 두고 대화 내용은 남기지 않는다.
@@ -417,7 +426,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "seats", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -507,6 +516,16 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (p.user_id !== me.id) fail(403, "내가 쓴 이야기만 지울 수 있어요.");
     erase(db, "posts", p);
     return { ok: true };
+  },
+  // 한 사람이 글 하나에 마음 하나만 보낸다. 다른 것을 누르면 바뀌고, kind가 null이면 거둔다.
+  "POST posts/:id/cheer": ({ db, me, id, b }) => {
+    member(me);
+    const p = getPost(db, me, id);
+    if (p.user_id === me.id) fail(422, "내 이야기에는 누를 수 없어요.");
+    if (b.kind === null) run(db, "DELETE FROM cheers WHERE post_id=? AND user_id=?", id, me.id);
+    else if (typeof b.kind === "string" && Object.hasOwn(CHEERS, b.kind)) run(db, "INSERT INTO cheers (post_id, user_id, kind) VALUES (?,?,?) ON CONFLICT (post_id, user_id) DO UPDATE SET kind=excluded.kind", id, me.id, b.kind);
+    else fail(422, "다시 눌러 주세요.");
+    return cheersOf(db, me, id);
   },
   "POST posts/:id/replies": ({ db, me, id, b }) => {
     const p = getPost(db, me, id);

@@ -1,12 +1,12 @@
 "use client";
 import HobbyPicture from "./hobby-picture";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { REPORT_REASONS } from "@/lib/options";
+import { REPORT_REASONS, type Cheer } from "@/lib/options";
 
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; box?: number };
-export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null };
+export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; cheers: Partial<Record<Cheer, number>>; cheer: Cheer | null };
 
 // 열린 칸(확인, 신고·차단, 인사말)은 휴대폰·브라우저 뒤로 가기를 누르면 화면을 떠나지 않고 칸만 닫는다.
 // 칸을 열 때 같은 주소로 기록을 하나 남기고, 뒤로 가기로 그 기록을 벗어나면 맨 위 칸을 닫는다.
@@ -241,13 +241,34 @@ export function Listen({ text, voice, src, label = "듣기", className = "line",
     </>
   );
 }
-// 이야기에 붙은 사진. 옛날 사진의 가장자리가 잘리지 않게 통째로 보여준다.
-export const PostPhoto = ({ post }: { post: PostView }) => post.photo ? (
+// 이야기에 붙은 사진. 옛날 사진의 가장자리가 잘리지 않게 통째로 보여준다. 누르면 화면 가득 크게 보여준다.
+export function PostPhoto({ post }: { post: PostView }) {
+  const [open, setOpen] = useState(false);
+  const dismiss = useBackClose(open, () => setOpen(false));
+  const show = useCallback((el: HTMLDialogElement | null) => { if (el && !el.open) el.showModal(); }, []);
+  if (!post.photo && !post.art) return null;
+  const alt = `${post.author.nick} 님이 올린 사진`;
   // eslint-disable-next-line @next/next/no-img-element
-  <img src={`/api/media/${post.photo}`} alt={`${post.author.nick} 님이 올린 사진`} className="max-h-[28rem] w-full rounded-2xl bg-cream object-contain" />
-) : post.art ? (
-  <div className="relative overflow-hidden rounded-2xl"><HobbyPicture art={post.art} /><p className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 text-[.95rem]">시연용 그림</p></div>
-) : null;
+  const photo = (size: string) => <img src={`/api/media/${post.photo}`} alt={alt} className={`object-contain ${size}`} />;
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" className="relative block w-full text-left" onClick={() => setOpen(true)}>
+        {post.photo ? photo("max-h-[28rem] w-full rounded-2xl bg-cream") : <span className="block w-full overflow-hidden rounded-2xl"><HobbyPicture art={post.art!} /></span>}
+        <span className="absolute bottom-2 left-2 rounded-2xl bg-ink/80 px-3 py-1 text-[.95rem] font-bold text-white">{post.photo ? "" : "시연용 그림 · "}크게 보기</span>
+      </button>
+      {open ? (
+        <dialog ref={show} aria-label="사진 크게 보기" className="m-0 h-dvh max-h-none w-screen max-w-none bg-ink p-0" onCancel={(e) => { e.preventDefault(); dismiss(); }}>
+          <div className="flex h-full flex-col">
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              {post.photo ? photo("h-full w-full") : <div style={{ width: "min(100%, calc((100dvh - 6rem) * 5 / 3))" }}><HobbyPicture art={post.art!} /></div>}
+            </div>
+            <div className="p-4"><button type="button" className="btn main w-full" onClick={dismiss}>닫기</button></div>
+          </div>
+        </dialog>
+      ) : null}
+    </>
+  );
+}
 // read: 글도 소리로 읽는 버튼을 둔다. 끄면 목소리만 올린 글에만 듣기를 남긴다.
 export const Said = ({ text, voice, read = true }: { text: string | null; voice: Voice; read?: boolean }) => (
   <>

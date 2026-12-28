@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { useState } from "react";
 import { ROOMS } from "@/lib/options";
-import type { Last } from "@/lib/room";
-import { Name, PostPhoto, Said, type Person, type PostView } from "./ui";
+import { Cheers, TOOL } from "./cheers";
+import { House, Listen, Loading, Name, PostPhoto, Said, useApi, type Person, type PostView, type Voice } from "./ui";
 
 const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
@@ -9,18 +10,65 @@ const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", ti
 export const PersonLink = ({ who, at, me }: { who: Person; at?: number; me: number }) => who.id && !who.admin ? (
   <Link href={`/people/${who.id}`} className="flex flex-wrap items-center justify-between gap-2" aria-label={who.id === me ? "내가 올린 글 모아 보기" : `${who.nick} 님이 올린 글과 친구 요청`}>
     <Name who={who} at={at} />
-    <span className="rounded-full border-2 border-wheat bg-butter px-3 py-1 text-[.95rem] font-bold text-umber">글 모아 보기</span>
+    <span className="rounded-full border-2 border-wheat bg-butter px-3 py-1 text-[.95rem] font-bold text-umber">글 보기</span>
   </Link>
 ) : <Name who={who} at={at} />;
 
-// 취미 이야기방의 글 한 장. 글이 먼저 보이도록 버튼은 답하기 하나만 둔다. 가장 최근 답장을 한 개 미리 보여준다. named: 글쓴이의 이름을 함께 보여준다.
-export const Story = ({ post: p, me, named = false }: { post: PostView & { last: Last }; me: number; named?: boolean }) => (
-  <article className="item">
-    {named ? <PersonLink who={p.author} me={me} /> : null}
-    <PostPhoto post={p} />
-    <div className="flex flex-col gap-2 text-[1.2rem] leading-normal font-bold text-ink"><Said text={p.text} voice={p.voice} read={false} /></div>
-    <p className="text-[.95rem] text-soft">{[p.room ? ROOMS[p.room] : "", p.prompt, day.format(p.at)].filter(Boolean).join(" · ")}</p>
-    {p.last ? <div className="rounded-2xl bg-butter px-4 py-2"><p className="line-clamp-3 leading-snug"><b>{p.last.mine ? "내 답장" : `${p.last.nick} 님`}</b> {p.last.text ?? "목소리로 답했어요."}</p></div> : null}
-    <Link className="btn line" href={`/posts/${p.id}`}>{p.author.id === me ? "내 이야기 보기" : "답하기"} · 답장 {p.replies}개</Link>
-  </article>
-);
+// 글을 열지 않고 목록에서 펼쳐 보는 댓글. 댓글에 답하기, 지우기, 신고는 글을 연 화면에서 한다.
+type Reply = { id: number; author: Person; to: Person; text: string | null; voice: Voice };
+function Replies({ post: p, me }: { post: PostView; me: number }) {
+  const { data, error, reload } = useApi<{ list: Reply[] }>(`posts/${p.id}`, 5000);
+  if (!data) return <Loading error={error} reload={reload} />;
+  return (
+    <ul className="flex flex-col gap-2">
+      {data.list.map((r) => (
+        <li key={r.id} className={`rounded-2xl border-2 bg-cream px-4 py-2 leading-snug ${r.author.id === me ? "border-bark" : "border-cream"}`}>
+          <b className="block">{r.author.id === me ? "내 댓글" : `${r.author.nick}${r.author.admin ? "" : " 님"}`}{r.to.id !== p.author.id ? <span className="font-normal text-soft"> · {r.to.id === me ? "나" : `${r.to.nick} 님`}에게</span> : null}</b>
+          {r.text ? <p>{r.text}</p> : null}
+          {r.voice ? <Listen voice={r.voice} label="목소리 듣기" /> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// 방금 올린 글은 몇 분 전인지, 하루가 지난 글은 날짜로 보여준다.
+const ago = (at: number) => {
+  const m = Math.max(0, Math.floor((Date.now() - at) / 60000));
+  return m < 1 ? "방금 전" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : day.format(at);
+};
+
+// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(좋아요, 댓글, 공유) 순서다. 댓글을 누르면 그 자리에서 모두 펼친다. named: 글쓴이의 이름을 함께 보여준다.
+export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const mine = p.author.id === me;
+  const who = <><House who={p.author} size={52} /><span className="min-w-0"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block text-[.95rem] leading-snug text-soft">{ago(p.at)}</span></span></>;
+  return (
+    <article className="item border border-line p-4!">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!named ? <p className="text-soft">{ago(p.at)}</p> : p.author.id && !p.author.admin ? (
+          <Link href={`/people/${p.author.id}`} className="flex items-center gap-2.5" aria-label={mine ? "내가 올린 글 모아 보기" : `${p.author.nick} 님이 올린 글과 친구 요청`}>{who}</Link>
+        ) : <div className="flex items-center gap-2.5">{who}</div>}
+        {p.room ? <span className="rounded-full bg-butter px-2.5 py-1 font-bold text-bark">{ROOMS[p.room]}</span> : null}
+      </div>
+      {p.prompt ? <p className="text-soft">{p.prompt}</p> : null}
+      <div className="flex flex-col gap-2 text-[1.25rem] leading-normal text-ink"><Said text={p.text} voice={p.voice} read={false} /></div>
+      <PostPhoto post={p} />
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <Cheers post={p} onDone={onDone}>
+          <button type="button" className={`${TOOL} aria-expanded:border-bark aria-expanded:bg-butter aria-expanded:text-bark`} aria-expanded={open} onClick={() => setOpen(!open)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.1rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1.5 0-3-.3-4.300-.9L3 20l1.400-3.700A7.300 7.300 0 0 1 3 12c0-4.400 4-8 9-8Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>
+            댓글{p.replies ? ` ${p.replies}` : ""}
+          </button>
+        </Cheers>
+      </div>
+      {open ? (
+        <>
+          {p.replies ? <Replies post={p} me={me} /> : <p>{mine ? "아직 댓글이 없어요." : "아직 댓글이 없어요. 첫 댓글을 남겨 보세요."}</p>}
+          {/* 친구 요청, 신고·차단, 지우기, 댓글에 답하기는 글을 연 화면에 있다 */}
+          <div className="flex flex-wrap gap-2">{mine ? null : <Link className="btn main flex-auto px-2!" href={`/posts/${p.id}?write=1`}>댓글 쓰기</Link>}<Link className="btn line flex-auto px-2!" href={`/posts/${p.id}`}>{mine ? "내 이야기 보기" : "이야기 열기"}</Link></div>
+        </>
+      ) : null}
+    </article>
+  );
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { ApiError, getUser, handle } from "../lib/api.ts";
-import { openDb, run, type DB } from "../lib/db.ts";
+import { one, openDb, run, type DB } from "../lib/db.ts";
 import { person } from "../lib/people.ts";
 import { room } from "../lib/room.ts";
 
@@ -53,4 +53,30 @@ test("목록의 글에는 볼 수 있는 가장 최근 답장이 하나 보인�
   assert.deepEqual([last(1), last(2)], [{ nick: "박금자", text: "저도 가고 싶어요 😊", mine: true }, { nick: "박금자", text: "저도 가고 싶어요 😊", mine: false }]);
   handle(db, u(2), "POST", ["blocks"], { userId: 1 });
   assert.equal(last(2)?.nick, "말순"); // 차단한 이웃의 답장은 건너뛴다
+});
+
+test("얼굴 반응은 글마다 하나만 고르고, 바꾸거나 거둘 수 있다", () => {
+  const id = write(2, { room: "hobby", text: "장기 한 판 두었어요" });
+  const cheer = (who: number, kind: unknown) => handle(db, u(who), "POST", ["posts", String(id), "cheer"], { kind }) as { cheers: object; cheer: string | null };
+  assert.deepEqual(cheer(1, "like"), { cheers: { like: 1 }, cheer: "like" });
+  assert.deepEqual(cheer(1, "wow"), { cheers: { wow: 1 }, cheer: "wow" });
+  assert.deepEqual(cheer(3, "wow"), { cheers: { wow: 2 }, cheer: "wow" });
+  assert.deepEqual(cheer(1, null), { cheers: { wow: 1 }, cheer: null });
+  status(422, () => cheer(2, "like")); // 내 글
+  status(403, () => cheer(9, "like")); // 운영자
+  for (const bad of ["love", "toString", undefined, 1]) status(422, () => cheer(1, bad));
+  // 차단한 이웃의 반응은 세지 않고, 그 이웃의 글에는 누를 수 없다
+  handle(db, u(3), "POST", ["blocks"], { userId: 2 });
+  const seen = (me: number) => (room(db, u(me)) as unknown as { posts: { id: number; cheers: object }[] }).posts.find((p) => p.id === id);
+  assert.deepEqual(seen(2)!.cheers, {});
+  assert.deepEqual(seen(1)!.cheers, { wow: 1 });
+  status(404, () => cheer(3, "like"));
+  // 확인받지 않은 회원은 누를 수 없고, 탈퇴하거나 글을 지우면 함께 지워진다
+  run(db, "UPDATE users SET id_state=NULL WHERE id=1");
+  status(403, () => cheer(1, "like"));
+  handle(db, u(3), "DELETE", ["me"]);
+  assert.equal(one(db, "SELECT 1 FROM cheers WHERE user_id=3"), undefined);
+  run(db, "INSERT INTO cheers VALUES (?,4,'like')", id);
+  handle(db, u(2), "DELETE", ["posts", String(id)]);
+  assert.equal(one(db, "SELECT 1 FROM cheers WHERE post_id=?", id), undefined);
 });
