@@ -621,14 +621,14 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
         .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
   }),
-  // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다.
+  // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다. reply는 받은 편지를 읽고 아직 답장하지 않은 상태다.
   "GET mailbox": ({ db, me }) => {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
       boxes: mine.filter((c) => c.status === "accepted").map((c) => {
         const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id);
         const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, me.id)!.n;
-        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.created_at ?? null, unread: n };
+        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.created_at ?? null, unread: n, reply: !n && last?.to_id === me.id };
       }).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)),
     };
   },
