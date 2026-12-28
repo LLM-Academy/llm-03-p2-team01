@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Envelope, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
+import { api, Confirm, House, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
 
 type Friends = { requests: { id: number; user: Person; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
@@ -55,12 +55,13 @@ export default function FriendsPage() {
       <section>
         <h2 className="text-[1.5rem]!">내 친구</h2>
         {data.friends.length ? data.friends.map((c) => (
-          <div key={c.id} className="item">
-            <Name who={c.user} />
-            <div className="flex flex-wrap gap-2 [&>.btn]:px-3 max-[400px]:[&>.btn]:px-2 max-[400px]:[&>.btn]:text-[max(19px,.95rem)] [&>button]:border-2 [&>button]:border-line [&>button]:no-underline">
-              <Link className="btn line grow" href={`/letters/${c.id}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>
-              <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />
-            </div>
+          // 프로필을 누르면 바로 대화방으로 간다. 친구 끊기는 옆에 따로 두고 한 번 더 묻는다.
+          <div key={c.id} className="item flex-row! flex-wrap items-center gap-2! border-2 border-line p-3! [&>button]:border-2 [&>button]:border-line [&>button]:px-2 [&>button]:no-underline">
+            <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-2 rounded-2xl p-1 active:bg-butter" href={`/letters/${c.id}`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
+              <House who={c.user} size={56} />
+              <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
+            </Link>
+            <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />
           </div>
         )) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
