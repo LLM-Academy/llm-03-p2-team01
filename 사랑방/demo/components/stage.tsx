@@ -9,7 +9,23 @@ export type Guest = Person & { look: Look | null; deco: Deco[] };
 export const Figure = ({ who, size, bust }: { who: Guest; size: number; bust?: boolean }) =>
   who.look ? <Decorated look={who.look} deco={who.deco} size={size} bust={bust} /> : <House who={who} size={size * 0.7} />;
 
-const PETALS = ["#ffcc00", "#f3a6b0", "#fff1c4", "#ffbc00", "#f3a6b0", "#fff1c4", "#ffcc00", "#f3a6b0"];
+// 박수를 보내면 무대 양쪽 아래에서 솟구쳤다가 떨어지는 별, 하트, 리본, 색종이
+const SHAPES = [
+  "M10 0l3 7 7 .6-5.400 4.800 1.700 7.600-6.300-4-6.300 4 1.700-7.600L0 7.600 7 7z",
+  "M10 19C2 13 0 9 0 5.500 0 2 2.500.5 5 .5c2.200 0 4 1.500 5 3.500 1-2 2.800-3.500 5-3.500 2.500 0 5 1.500 5 5C20 9 18 13 10 19z",
+  "M3 3h14v14H3z",
+];
+const RIBBON = "M4 1q12 3 6 7t0 7q6 2 4 5";
+const PETALS = Array.from({ length: 60 }, (_, i) => {
+  const far = 30 + ((i * 47) % 230);
+  return {
+    left: i % 2 === 0, kind: (i >> 1) % 4, x: i % 2 ? -far : far, up: -(120 + ((i * 61) % 135)), size: 14 + ((i * 7) % 11), spin: ((i * 83) % 900) - 450,
+    wait: (i % 3) * 0.35 + ((i * 13) % 10) / 50, long: 2.6 + ((i * 29) % 12) / 10,
+    color: ["#ffcc00", "#ff5d7a", "#ffffff", "#ff9a3d", "#7fd6b0", "#8cc4ff", "#ffe27a"][i % 7],
+  };
+});
+// 무대 위에서 피어나는 금빛 불꽃
+const BLOOMS = [{ x: 17, y: 34, size: 120, wait: 0.2, c: "#ffd75a" }, { x: 83, y: 30, size: 130, wait: 0.7, c: "#ff9fb2" }, { x: 50, y: 24, size: 170, wait: 1.2, c: "#fff0b8" }];
 
 // 노래가 끝나면 날리는 꽃가루. 자리와 빠르기를 고르게 흩어 둔다.
 const CONFETTI = Array.from({ length: 44 }, (_, i) => ({
@@ -78,6 +94,21 @@ export function Stage({ who, act, singing, petals, party }: { who: Guest | null;
         ))}
         <path d="M0 0h400v9H0z" fill="url(#st-gold)" />
       </svg>
+      {/* 노래하는 분의 얼굴을 가리지 않게 뒤에서 솟는다 */}
+      {petals ? (
+        <div key={`petals-${petals}`} aria-hidden="true">
+          {BLOOMS.map((b) => (
+            <svg key={b.x} viewBox="-50 -50 100 100" width={b.size} height={b.size} className="bloom absolute" style={{ left: `calc(${b.x}% - ${b.size / 2}px)`, top: `calc(${b.y}% - ${b.size / 2}px)`, animationDelay: `${b.wait}s` }}>
+              {Array.from({ length: 16 }, (_, i) => <g key={i} transform={`rotate(${i * 22.5})`}><path d={i % 2 ? "M0-16V-34" : "M0-20V-43"} stroke={b.c} strokeWidth="2.4" strokeLinecap="round" /><circle cy={i % 2 ? -39 : -48} r="2" fill="#fff6d8" /></g>)}
+            </svg>
+          ))}
+          {PETALS.map((p, i) => (
+            <svg key={i} viewBox="0 0 20 20" width={p.size} height={p.size} className={`petal absolute bottom-2 ${p.left ? "left-1" : "right-1"}`} style={{ "--x": `${p.x}px`, "--up": `${p.up}px`, "--spin": `${p.spin}deg`, animationDelay: `${p.wait}s`, animationDuration: `${p.long}s` } as CSSProperties}>
+              {p.kind === 3 ? <path d={RIBBON} fill="none" stroke={p.color} strokeWidth="3" strokeLinecap="round" /> : <path d={SHAPES[p.kind]} fill={p.color} />}
+            </svg>
+          ))}
+        </div>
+      ) : null}
       {who ? (
         <div key={`act-${act}`} className="climb absolute inset-x-0 bottom-[26px] flex justify-center">
           <div className={singing ? "sway" : ""}><Figure who={who} size={220} /></div>
@@ -91,7 +122,6 @@ export function Stage({ who, act, singing, petals, party }: { who: Guest | null;
       <svg viewBox="0 0 400 34" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 h-[34px] w-full" aria-hidden="true">
         <path d="M0 26h400v8H0z" fill="#b98a35" /><path d="M0 26h400v2.5H0z" fill="#f3dc9d" />
       </svg>
-      {petals ? <div key={`petals-${petals}`} aria-hidden="true">{PETALS.map((c, i) => <span key={i} className="petal absolute top-0 size-4 rounded-full rounded-tl-none" style={{ background: c, left: `${12 + i * 10}%`, animationDelay: `${(i * 3) % 8 / 10}s` }} />)}</div> : null}
       {party ? (
         <div aria-hidden="true">
           {CONFETTI.map((c, i) => <span key={i} className="confetti absolute" style={{ left: `${c.left}%`, top: `${c.top}%`, width: c.wide, height: c.tall, borderRadius: c.round ? "50%" : 2, background: c.color, animationDelay: `${c.wait}s`, animationDuration: `${c.long}s`, "--drift": `${c.drift}px` } as CSSProperties} />)}

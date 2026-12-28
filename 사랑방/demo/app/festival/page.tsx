@@ -11,7 +11,7 @@ import { DECOS, decosFor, decosIn, KINDS, looksOf, wear, type Deco, type Kind, t
 
 type Entry = { id: number; title: string; author: Person; look: Look | null; deco: Deco[]; text: string | null; voice: Voice; claps: number; clapped: boolean; at: number };
 type Mine = { id: number; title: string; status: string; note: string | null; text: string | null; voice: Voice };
-type Fest = { id: number; title: string; intro: string; closes_at: number; open: boolean; entries: Entry[]; mine: Mine[]; seats: Guest[] };
+type Fest = { id: number; title: string; intro: string; open: boolean; entries: Entry[]; mine: Mine[]; seats: Guest[] };
 type Act = { id: number; title: string; who: Guest; text: string | null; voice: Voice; claps: number; clapped: boolean; own: boolean; waiting: boolean; at: number };
 const STATUS: Record<string, string> = { pending: "운영자가 확인하고 있어요", approved: "잔치에 올라갔어요", revise: "조금 고쳐 주세요", closed: "공개가 끝났어요" };
 const REST = 5000; // 노래가 끝나고 박수를 칠 시간
@@ -75,7 +75,6 @@ export default function Festival() {
   }, [singing]);
 
   if (!data) return <Loading error={error} reload={reload} />;
-  const until = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" }).format(data.closes_at);
 
   if (!inside) {
     const enter = () => {
@@ -93,9 +92,9 @@ export default function Festival() {
     return (
       <>
         <section className="head gap-3!">
-          <p className="font-bold text-umber">이달의 노래잔치</p>
+          <p className="font-bold text-umber">이번 노래잔치</p>
           <h1>{data.title}</h1>
-          {picking === "deco" ? null : <><p>{data.intro}</p><p className="font-semibold">{data.open ? `${until}까지 노래를 받아요` : "노래 접수가 끝났어요"}</p></>}
+          {picking === "deco" ? null : <p>{data.intro}</p>}
         </section>
         <div className="page sheet">
           {picking === "look" ? (
@@ -156,7 +155,6 @@ export default function Festival() {
           <section aria-label="지금 무대" className="flex flex-col gap-3">
             <div className="text-center" role="status">
               <h1>{now.own ? "내 무대예요" : `${now.who.nick} 님`}</h1>
-              <p className="font-bold">{now.title}</p>
               {now.waiting ? <p className="mt-2 rounded-2xl bg-butter p-3">지금은 나에게만 보여요. 운영자가 확인하면 이웃도 들을 수 있어요.</p> : null}
               {over ? <p className="mt-2 font-bold text-umber">{last ? "모든 무대가 끝났어요. 함께해 주셔서 고마워요." : "노래가 끝났어요. 곧 다음 분이 올라와요."}</p> : null}
             </div>
@@ -173,7 +171,7 @@ export default function Festival() {
             <Problem text={problem || error} />
           </section>
         ) : <p className="text-center font-bold">아직 무대가 비어 있어요. 첫 노래를 불러 주세요.</p>}
-        <button type="button" className="btn plain" onClick={() => setMusic(!music)}>{music ? "배경음 끄기" : "배경음 켜기"}</button>
+        <button type="button" className="btn plain text-[1.0667rem]" onClick={() => setMusic(!music)}>{music ? "배경음 끄기" : "배경음 켜기"}</button>
         {!me.verified ? <Gate /> : data.open && !me.admin ? <button className="btn line min-h-20! text-[1.2rem]" onClick={() => { stopSound(); hush(); setSinging(true); }}><Mic />나도 부르기</button> : null}
         {now && !now.own ? <Safety key={now.id} who={now.who} kind="entry" target={now.id} onBlocked={reload} /> : null}
         {data.mine.length ? (

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
-import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
+import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
 import { AGES, decosIn, GUEST_LIMIT, LOOKS, RELATIONS, REPORT_REASONS, ROOMS, TIMES, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
@@ -259,7 +259,7 @@ const lookIn = (v: unknown) => LOOKS.find((l) => l === v) ?? null;
 const decosOf = (u: User | undefined) => decosIn(u?.deco?.split(","), u?.look);
 const lookOf = (db: DB, id: number) => { const u = getUser(db, id); return { look: u?.look ?? null, deco: decosOf(u) }; };
 function festival(db: DB) {
-  return one<Festival>(db, "SELECT * FROM festivals ORDER BY id DESC LIMIT 1") ?? fail(404, "열린 잔치가 없어요.");
+  return openFestival<Festival>(db) ?? fail(404, "열린 잔치가 없어요.");
 }
 const SLOTS = ["아침", "점심", "저녁", "자기 전"];
 function medsView(db: DB, uid: number) {
@@ -273,12 +273,11 @@ const talk = (db: DB, me: User, kind: string) => ({
   posts: all<Post>(db, "SELECT p.* FROM posts p JOIN prompts q ON q.id=p.prompt_id WHERE q.kind=? ORDER BY p.created_at DESC", kind).filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
 });
 
-// 행사가 끝나면 홈의 노래잔치 칸이 사라진다.
-export const festivalOn = (db: DB, now = Date.now()) => !!one(db, "SELECT 1 FROM festivals WHERE ends_at>?", now);
+export const festivalOn = (db: DB, now = Date.now()) => !!openFestival(db, now);
 const claps = (db: DB, id: number) => one<{ n: number }>(db, "SELECT COUNT(*) n FROM claps WHERE entry_id=?", id)!.n;
 const openEntry = (db: DB, me: User, id: number): Entry => {
   const e = one<Entry>(db, "SELECT *, 0 hidden FROM entries WHERE id=?", id);
-  const live = e && e.status === "approved" && festival(db).ends_at > Date.now();
+  const live = e && e.status === "approved" && e.festival_id === festival(db).id; // 지난 잔치의 노래는 공개하지 않는다
   return e && live && visible(db, me, e) ? e : fail(404, "지금은 볼 수 없는 작품이에요.");
 };
 
@@ -679,7 +678,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       // 응원이 적은 작품을 먼저 보여준다. 순위는 만들지 않는다.
       entries: list.map((e) => ({ id: e.id, title: e.title, author: card(db, e.user_id), ...lookOf(db, e.user_id), text: e.text, voice: voice(db, e.media_id), claps: claps(db, e.id), clapped: !!one(db, "SELECT 1 FROM claps WHERE entry_id=? AND user_id=?", e.id, me.id), at: e.created_at }))
         .sort((x, y) => x.claps - y.claps || y.at - x.at),
-      mine: all<Entry>(db, "SELECT * FROM entries WHERE festival_id=? AND user_id=? AND deleted_at IS NULL ORDER BY id DESC", f.id, me.id).map((e) => ({ id: e.id, title: e.title, status: e.status, note: e.note, text: e.text, voice: voice(db, e.media_id) })),
+      // 지난 잔치에서 부른 노래도 본인은 보고 지울 수 있다.
+      mine: all<Entry>(db, "SELECT * FROM entries WHERE user_id=? AND deleted_at IS NULL ORDER BY id DESC", me.id).map((e) => ({ id: e.id, title: e.title, status: e.festival_id === f.id ? e.status : "closed", note: e.note, text: e.text, voice: voice(db, e.media_id) })),
       // 이번 잔치에 실제로 들어온 이웃만 앉힌다. 차단했거나 떠난 이웃은 뺀다.
       seats: all<{ user_id: number }>(db, "SELECT user_id FROM seats WHERE festival_id=? AND user_id<>? ORDER BY at DESC", f.id, me.id).flatMap(({ user_id }) => {
         const u = getUser(db, user_id);
