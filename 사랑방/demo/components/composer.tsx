@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { MAX_MS } from "@/lib/options";
 import Gate from "./gate";
+import { Pinned } from "./pinned";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
 import { api, Listen, message, Problem, stopSound } from "./ui";
@@ -15,27 +16,31 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
 // tidy: 말로 쓴 편지를 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
-// side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(취미 이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
+// side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
+// draft: 여러 단계 중 쓰는 단계에만 쓴다. 글은 부른 쪽이 갖고 있어 앞뒤로 오가도 남고, 바로 올리지 않고 다음 단계로 넘긴다.
+// pin: 올리기 버튼을 하단 메뉴 바로 위에 늘 보이게 둔다(답장).
+// children: 쓰는 칸 아래에 함께 보여줄 것(고른 사진).
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
 const Pencil = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>;
 
 type Props = {
-  audience: string; action: string; onSend: (p: Payload) => Promise<unknown>; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean;
+  audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; purpose?: "talk" | "festival"; placeholder?: string; disabled?: boolean; dictate?: boolean; tidy?: boolean; record?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean;
 };
 // 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
 export default function Composer(p: Props) {
   return useMe().me.verified ? <Writer {...p} /> : <Gate />;
 }
 
-function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true, brief = false, letter = false, limit = 500, side = false }: Props) {
+function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여기에 써 주세요", disabled = false, dictate = false, tidy = false, record = true, brief = false, letter = false, limit = 500, side = false, draft, children, pin = false }: Props) {
   const max = MAX_MS[purpose];
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const sing = purpose === "festival"; // 노래잔치는 노래만 받고 글로 쓰는 칸을 두지 않는다
   const [mode, setMode] = useState<"idle" | "asking" | "recording" | "sending">("idle");
   const [clip, setClip] = useState<Clip>();
-  const [text, setText] = useState("");
+  const [own, setOwn] = useState("");
+  const [text, setText] = draft ? [draft.text, draft.set] : [own, setOwn];
   const [writing, setWriting] = useState(false);
   const [ms, setMs] = useState(0);
   const [error, setError] = useState("");
@@ -47,6 +52,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   const url = clip?.url;
   const { me, refresh } = useMe();
   const [asking, setAsking] = useState(false);
+  const agreed = useRef(false); // 동의가 저장되는 동안 다시 말하기를 눌러도 또 묻지 않는다
   const [sure, setSure] = useState(false); // 편지는 한 번만 보낼 수 있어 보내기 전에 한 번 더 묻는다
   const [neat, setNeat] = useState<{ raw: string; ai: string | null }>();
   const [tidying, setTidying] = useState(false);
@@ -66,17 +72,18 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
   // 듣는 도중에 직접 쓰기로 바꾸면 하신 말씀은 AI에 보내지 않고 그대로 남기며, 못 들었다는 안내는 띄우지 않는다.
   const byHand = useRef(false);
   const speech = useDictation((said) => { if (tidy && !byHand.current) arrange(said); else { setText((t) => `${again ? "" : t} ${said}`.trim().slice(0, limit)); if (again) setWriting(false); } }, (t) => setError(byHand.current ? "" : t));
-  useDraft(!!text.trim() || !!clip || mode === "recording" || speech.on || tidying);
+  useDraft((!draft && !!text.trim()) || !!clip || mode === "recording" || speech.on || tidying);
   const speak = (over = false) => {
     byHand.current = false;
     setAgain(over);
     stopSound();
     setError("");
-    if (!me.speech || (tidy && !me.tidyLetter)) return setAsking(true);
+    if (!agreed.current && (!me.speech || (tidy && !me.tidyLetter))) return setAsking(true);
     speech.start();
   };
   const agree = () => {
     setAsking(false);
+    agreed.current = true;
     speech.start();
     api("POST", "me/speech", { on: true, tidyLetter: tidy }).then(refresh, () => {});
   };
@@ -157,7 +164,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
         if (!res?.ok) throw new Error(out?.error ?? "목소리를 올리지 못했어요. 녹음은 그대로 있으니 다시 눌러 주세요.");
         uploaded.current = out.id;
       }
-      await onSend({ text, mediaId: clip ? uploaded.current : null, key: key.current });
+      await onSend?.({ text, mediaId: clip ? uploaded.current : null, key: key.current });
       if (!alive.current) return;
       key.current = "";
       uploaded.current = null;
@@ -198,6 +205,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
     const sending = mode === "sending";
     const twin = side && !writing && !text;
     return (
+      <>
       <div className="card">
         {writing || text ? (
           <label className="flex flex-col gap-2 font-bold">{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}
@@ -214,8 +222,8 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
         <Problem text={error} />
         {text.trim() ? (
           <>
-            <p className="font-semibold text-soft">{audience}</p>
-            {sure ? (
+            {audience ? <p className="font-semibold text-soft">{audience}</p> : null}
+            {draft || pin ? null : sure ? (
               <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-butter p-4">
                 <p className="font-bold">답장은 한 번만 보낼 수 있어요. 이대로 보낼까요?</p>
                 <button className="btn main" disabled={sending} onClick={send}>{sending ? busyLabel : "네, 보낼게요"}</button>
@@ -225,7 +233,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
             {sure ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className="flex flex-wrap gap-3">
               <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
-              <button className="btn plain" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
+              <button className={`btn ${side ? "line" : "plain"}`} disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             </div>}
           </>
         ) : twin ? (
@@ -238,6 +246,10 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
         {letter ? <p className="text-soft">말로 쓰면 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 친구에게는 글만 가요.</p> : null}
         {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>
+      {children}
+      {pin && text.trim() ? <Pinned><button className="btn main w-full border-2 border-bark" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button></Pinned> : null}
+      {draft && text.trim() ? <Pinned><button className="btn main w-full border-2 border-bark" disabled={disabled} onClick={() => { stopSound(); draft.next(); }}>{action}</button></Pinned> : null}
+      </>
     );
   }
   return (

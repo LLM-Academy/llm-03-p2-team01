@@ -8,7 +8,7 @@ import { House, Loading, useApi, type PostView } from "@/components/ui";
 
 type Data = { id: number; nick: string; mine: boolean; about: string[]; tie: PostView["tie"]; posts: (PostView & { last: Last })[] };
 
-// 취미 이야기방에서 이름을 누르면 오는 화면. 친구 요청을 맨 위에 두고, 그 아래에 이때까지 올린 글을 보여준다.
+// 이야기방에서 이름을 누르면 오는 화면. 친구 요청을 맨 위에 두고, 그 아래에 이때까지 올린 글을 보여준다.
 export default function People() {
   const { id } = useParams<{ id: string }>();
   const { me } = useMe();
@@ -16,17 +16,17 @@ export default function People() {
   if (!data) return <Loading error={error} reload={reload} />;
   const who = { id: data.id, nick: data.nick, admin: false };
   return (
-    <div className="page gap-4! pt-1!">
+    <div className="page leaf gap-4! pt-1!">
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <House who={who} size={72} />
           <div className="min-w-[min(9rem,100%)] flex-1"><h1 className="text-[1.3rem]!">{data.nick} 님</h1>{data.about.length ? <p className="leading-snug text-soft">{data.about.join(" · ")}</p> : null}</div>
         </div>
-        {data.mine || me.admin ? null : <div className="flex flex-col [&>button.btn]:border-bark [&>button.btn]:bg-sun [&>button.btn]:text-ink"><Befriend who={who} tie={data.tie} onDone={reload} /></div>}
+        {data.mine || me.admin ? null : <div className="flex flex-col [&>button.btn]:border-bark [&>button.btn]:bg-sun [&>button.btn]:text-white"><Befriend who={who} tie={data.tie} onDone={reload} /></div>}
       </section>
       <section>
         <h2>{data.mine ? "내가 올린 글" : "올린 글"} {data.posts.length}개</h2>
-        {data.posts.map((p) => <Story key={p.id} post={p} me={me.id} />)}
+        {data.posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} />)}
         {data.posts.length ? null : <p className="pt-3 text-soft">아직 올린 글이 없어요.</p>}
       </section>
     </div>

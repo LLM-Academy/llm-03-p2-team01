@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "game_best"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "game_best"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS entries (
   text TEXT, media_id INTEGER REFERENCES media(id), status TEXT NOT NULL DEFAULT 'pending', note TEXT, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
   UNIQUE (user_id, req_key));
 CREATE TABLE IF NOT EXISTS claps (entry_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (entry_id, user_id));
+CREATE TABLE IF NOT EXISTS cheers (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (post_id, user_id));
 CREATE TABLE IF NOT EXISTS seats (festival_id INTEGER NOT NULL, user_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (festival_id, user_id));
 CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL, reason TEXT NOT NULL,
