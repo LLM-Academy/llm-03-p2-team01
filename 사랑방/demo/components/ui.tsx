@@ -6,7 +6,7 @@ import { REPORT_REASONS } from "@/lib/options";
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; box?: number };
-export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; buddy: { text: string; ready: boolean; at: number } | null; waiting: boolean; help: "109" | "119" | null };
+export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null };
 
 // 열린 칸(확인, 신고·차단, 인사말)은 휴대폰·브라우저 뒤로 가기를 누르면 화면을 떠나지 않고 칸만 닫는다.
 // 칸을 열 때 같은 주소로 기록을 하나 남기고, 뒤로 가기로 그 기록을 벗어나면 맨 위 칸을 닫는다.
@@ -245,7 +245,7 @@ export const PostPhoto = ({ post }: { post: PostView }) => post.photo ? (
 ) : post.art ? (
   <div className="relative overflow-hidden rounded-2xl"><HobbyPicture art={post.art} /><p className="absolute bottom-2 left-2 rounded-full bg-white/90 px-3 text-[.95rem]">시연용 그림</p></div>
 ) : null;
-// read: 글도 소리로 읽는 버튼을 둔다. 고민방에서는 끄고, 목소리만 올린 글에만 듣기를 남긴다.
+// read: 글도 소리로 읽는 버튼을 둔다. 끄면 목소리만 올린 글에만 듣기를 남긴다.
 export const Said = ({ text, voice, read = true }: { text: string | null; voice: Voice; read?: boolean }) => (
   <>
     {text ? <p>{text}</p> : null}

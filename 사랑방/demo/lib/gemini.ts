@@ -1,6 +1,6 @@
 import type { Line } from "./options.ts";
 
-// Gemini 호출. 말동무(lib/buddy.ts)와 가입 때 말씀 나누기(lib/sort.ts)에서 쓴다. 글 정리와 고민방 댓글은 Claude다.
+// Gemini 호출. 말동무(lib/buddy.ts)와 가입 때 말씀 나누기(lib/sort.ts)에서 쓴다. 편지 글 정리는 Claude다.
 // 2026-12-24에 시험했을 때 1~2초 안에 대답한 모델이다. 바꾸려면 GEMINI_MODEL을 넣는다.
 const MODEL = "gemini-3.5-flash-lite";
 type Reply = { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[] };

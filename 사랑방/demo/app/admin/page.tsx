@@ -21,7 +21,6 @@ export default function AdminPage() {
   const { data, error, reload } = useApi<Admin>("admin", 5000);
   const { busy, error: problem, act } = useAction();
   const [notes, setNotes] = useState<Record<number, string>>({});
-  const [q, setQ] = useState({ topic: "", text: "" });
   if (!data) return <Loading error={error} reload={reload} />;
   const send = (method: string, path: string, b: object) => act(async () => { await api(method, path, b); await reload(); });
   const none = (list: unknown[], text: string) => (list.length ? null : <p className="pt-2 text-soft">{text}</p>);
@@ -52,12 +51,6 @@ export default function AdminPage() {
         </div>))}</section>
       <section><h2>신고 {data.reports.length}개</h2>{none(data.reports, "처리할 신고가 없어요.")}{data.reports.map((r) => <div key={r.id} className="item"><p className="font-bold text-coral">{r.reason}</p><Name who={r.author} />{/* eslint-disable-next-line @next/next/no-img-element */}
 {r.photo ? <img src={`/api/media/${r.photo}`} alt="신고된 사진" className="max-h-72 rounded-2xl object-contain" /> : null}<Said text={r.text} voice={r.voice} /><button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "hide" })}>내용 숨기기</button><button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "dismiss" })}>문제없음</button></div>)}</section>
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); act(async () => { await api("POST", "admin/prompts", q); setQ({ topic: "", text: "" }); await reload(); }); }}>
-        <h2>오늘의 고민 바꾸기</h2>
-        <label className="flex flex-col gap-2 font-bold">주제<input id="topic" className="field font-normal" maxLength={10} placeholder="예: 은퇴 후 하루" value={q.topic} onChange={(e) => setQ({ ...q, topic: e.target.value })} /></label>
-        <label className="flex flex-col gap-2 font-bold">고민<textarea id="question" className="field font-normal" rows={2} maxLength={60} value={q.text} onChange={(e) => setQ({ ...q, text: e.target.value })} /></label>
-        <button className="btn main" disabled={busy}>오늘의 고민으로 올리기</button>
-      </form>
       <Link href="/demo" className="btn line">회원 바꾸기</Link>
     </div>
   );

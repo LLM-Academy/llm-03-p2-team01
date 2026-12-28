@@ -14,7 +14,6 @@ import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, openDb, run, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
-import { COMMENT_AFTER, READY, runComments } from "../lib/comment.ts";
 import { usable } from "../lib/tidy.ts";
 
 let db: DB;
@@ -42,26 +41,26 @@ test("손님은 메인 화면과 복지 소식만 보고, 사람과 만나는 �
   const home = call(999, "GET home");
   assert.equal(home.care, null); // 안부 알림 같은 개인 정보는 없다
   assert.ok(call(999, "GET welfare").items);
-  for (const r of ["GET meet", "GET friends", "GET mailbox", "GET posts", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
+  for (const r of ["GET meet", "GET friends", "GET mailbox", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
 });
 
 test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
-  const a = call(1, "POST posts", { promptId: 1, text: "동생 교복", key: "same" });
-  const b = call(1, "POST posts", { promptId: 1, text: "동생 교복", key: "same" });
+  const a = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
+  const b = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
   assert.equal(a.id, b.id);
 });
 
 test("빈 글, 남의 음성, 이미 쓴 음성은 게시할 수 없다", () => {
-  status(422, () => call(1, "POST posts", { promptId: 1, text: " " }));
+  status(422, () => call(1, "POST posts", { room: "free", text: " " }));
   const m = media(2);
-  status(403, () => call(1, "POST posts", { promptId: 1, mediaId: m }));
-  call(2, "POST posts", { promptId: 1, mediaId: m });
-  status(422, () => call(2, "POST posts", { promptId: 1, mediaId: m }));
+  status(403, () => call(1, "POST posts", { room: "free", mediaId: m }));
+  call(2, "POST posts", { room: "free", mediaId: m });
+  status(422, () => call(2, "POST posts", { room: "free", mediaId: m }));
 });
 
 test("남의 글은 지울 수 없고, 지운 글의 음성은 들을 수 없다", () => {
   const m = media(1);
-  const { id } = call(1, "POST posts", { promptId: 1, mediaId: m });
+  const { id } = call(1, "POST posts", { room: "free", mediaId: m });
   assert.equal(readableMedia(db, getUser(db, 2)!, m).id, m);
   status(403, () => call(2, `DELETE posts/${id}`));
   call(1, `DELETE posts/${id}`);
@@ -70,7 +69,7 @@ test("남의 글은 지울 수 없고, 지운 글의 음성은 들을 수 없다
 });
 
 test("답장은 글쓴이의 새 소식이 되고 열면 읽음이 된다", () => {
-  const { id } = call(1, "POST posts", { promptId: 1, text: "동생 교복을 샀어요" });
+  const { id } = call(1, "POST posts", { room: "free", text: "동생 교복을 샀어요" });
   const before = unreadReplies();
   call(2, `POST posts/${id}/replies`, { text: "동생이 좋아했겠네요" });
   assert.equal(unreadReplies(), before + 1);
@@ -193,14 +192,14 @@ test("차단하면 글, 편지, 음성이 양쪽 모두에게 막힌다", () => 
   const { id, accept } = befriend();
   accept();
   const m = media(1);
-  const post = call(1, "POST posts", { promptId: 1, mediaId: m });
+  const post = call(1, "POST posts", { room: "free", mediaId: m });
   const l = call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" });
   call(2, "POST blocks", { userId: 1 });
   status(403, () => call(1, `POST mailbox/${id}/letters`, { text: "여보세요" }));
   status(404, () => call(2, `POST letters/${l.id}/open`));
   status(404, () => call(2, `GET posts/${post.id}`));
   status(403, () => readableMedia(db, getUser(db, 2)!, m));
-  assert.ok(!call(1, "GET today").posts.some((p: { author: { id: number } }) => p.author.id === 2));
+  assert.ok(!call(1, "GET memory").posts.some((p: { author: { id: number } }) => p.author.id === 2));
 });
 
 test("승인 전 작품은 남에게 보이지 않고, 운영자만 승인하며, 박수는 한 번이다", () => {
@@ -218,11 +217,11 @@ test("승인 전 작품은 남에게 보이지 않고, 운영자만 승인하며
 });
 
 test("신고는 운영자가 처리하고 숨긴 글은 보이지 않는다", () => {
-  call(1, "POST reports", { kind: "post", target: 7, reason: "말이 불쾌해요" });
+  call(1, "POST reports", { kind: "post", target: 13, reason: "말이 불쾌해요" });
   status(403, () => call(1, "GET admin"));
   const r = call(9, "GET admin").reports[0];
   call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
-  status(404, () => call(3, "GET posts/7"));
+  status(404, () => call(3, "GET posts/13"));
 });
 
 test("운영자는 신고되지 않은 예전 대화의 음성을 들을 수 없다", () => {
@@ -238,7 +237,7 @@ test("운영자는 신고되지 않은 예전 대화의 음성을 들을 수 없
 
 test("탈퇴하면 글과 음성이 지워지고 이웃에게 보이지 않는다", () => {
   const m = media(2);
-  const p = call(2, "POST posts", { promptId: 1, mediaId: m });
+  const p = call(2, "POST posts", { room: "free", mediaId: m });
   call(2, "DELETE me");
   status(404, () => call(1, `GET posts/${p.id}`));
   status(404, () => readableMedia(db, getUser(db, 1)!, m));
@@ -254,7 +253,7 @@ test("가입은 만 65세 이상, 별명, 관심사가 필요하고 동의는 �
 test("반복 교류율은 기획안 검산 예시와 같은 2/5다", () => {
   const m = metrics(db);
   assert.deepEqual(m.repeat, { num: 2, den: 5, unknown: 0 });
-  assert.deepEqual(m.firstReply, { num: 2, den: 5 });
+  assert.deepEqual(m.firstReply, { num: 0, den: 0 }); // 남은 예시 글은 모두 이틀이 안 되어 아직 셀 글이 없다
   run(db, "UPDATE connections SET known='unknown' WHERE id=1");
   assert.deepEqual(metrics(db).repeat, { num: 0, den: 5, unknown: 2 });
 });
@@ -312,9 +311,9 @@ test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
   status(422, () => call(1, "POST care", { name: "큰딸", phone: "123", agree: true, told: true }));
 });
 
-test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금자는 받은 답장과 친구 요청으로 시작한다", () => {
+test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금자는 친구 요청으로 시작한다", () => {
   assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "정호", "사랑방 운영자"]);
-  assert.equal(unreadReplies(), 1);
+  assert.equal(unreadReplies(), 0); // 예시 고민 글에 달렸던 답장은 고민방과 함께 지웠다
   const [r] = call(1, "GET friends").requests;
   call(1, `PATCH connections/${r.id}`, { action: "accept" });
   assert.equal(call(1, `GET mailbox/${r.id}`).letters.length, 1);
@@ -329,13 +328,14 @@ test("내 소식에 본인의 걸음 수가 보이고, 안부 알림을 꺼도 �
   assert.equal(call(9, "GET inbox").steps, null);
 });
 
-test("고민방에는 회원이 직접 올린 고민만 보이고 오늘의 고민 답과 섞이지 않는다", () => {
-  const own = call(1, "POST posts", { text: "잠이 잘 안 와요" }).id;
-  const answer = call(1, "POST posts", { promptId: 1, text: "먼저 전화해요" }).id;
-  const ids = (route: string) => call(2, route).posts.map((p: { id: number }) => p.id);
-  assert.ok(ids("GET posts").includes(own) && !ids("GET posts").includes(answer));
-  assert.ok(ids("GET today").includes(answer) && !ids("GET today").includes(own));
+test("고민방은 없어서 글은 자유소통방이나 그때 그 부산에만 올린다", () => {
+  status(422, () => call(1, "POST posts", { text: "잠이 잘 안 와요" }));
+  status(422, () => call(1, "POST posts", { promptId: 1, text: "예전 오늘의 고민" }));
   status(422, () => call(1, "POST posts", { promptId: 999, text: "없는 주제" }));
+  status(422, () => call(1, "POST posts", { room: "free", promptId: 101, text: "두 곳에 올리기" }));
+  for (const route of ["GET posts", "GET today", "POST me/comment", "POST admin/prompts"]) status(404, () => call(route.includes("admin") ? 9 : 1, route));
+  // 예시 고민 글(1~11번)은 지웠다
+  for (const id of [1, 6, 9, 11]) status(404, () => call(1, `GET posts/${id}`));
 });
 
 test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
@@ -348,25 +348,27 @@ test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
 });
 
 test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 1, letters: 1, requests: 1 });
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 0, letters: 1, requests: 1 });
   assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
   assert.equal("requests" in call(1, "GET inbox"), false);
 });
 
 test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계에 따라 상태가 바뀐다", () => {
   run(db, "UPDATE users SET recommend=0 WHERE id=4"); // 이웃 소개를 꺼도 글을 보고 보내는 요청은 받는다
-  const state = (uid: number) => call(uid, "GET posts/10").tie.state;
+  const postBy = (author: number) => call(1, "GET memory").posts.find((p: { author: { id: number } }) => p.author.id === author).id;
+  const [dongsu, malsun] = [postBy(4), postBy(3)];
+  const state = (uid: number) => call(uid, `GET posts/${dongsu}`).tie.state;
   assert.equal(state(1), "none");
   assert.equal(state(4), "off");
   assert.equal(state(9), "off");
-  assert.equal(call(1, "GET posts/11").tie.state, "received");
+  assert.equal(call(1, `GET posts/${malsun}`).tie.state, "received");
   call(1, "POST connections", { userId: 4, greeting: "저도 낮이 길어요" });
   assert.equal(state(1), "sent");
   const { id } = call(4, "GET friends").requests[0];
   call(4, `PATCH connections/${id}`, { action: "reject" });
   assert.equal(state(1), "sent"); // 거절한 사실은 드러나지 않는다
   run(db, "UPDATE connections SET status='accepted' WHERE id=?", id);
-  assert.deepEqual(call(1, "GET posts/10").tie, { state: "friend", box: id });
+  assert.deepEqual(call(1, `GET posts/${dongsu}`).tie, { state: "friend", box: id });
 });
 
 test("노래잔치 칸은 접수와 감상 기간에 보이고 행사가 끝나면 사라진다", () => {
@@ -392,10 +394,9 @@ test("약 챙기기는 동의가 필요하고 처음 누른 시각을 지키며,
   assert.equal(db.prepare("SELECT COUNT(*) n FROM med_logs").get()!.n, 0);
 });
 
-test("추억 이야기는 오늘의 고민과 섞이지 않는다", () => {
+test("그때 그 부산에 답한 이야기는 자유소통방의 옛날 쪽에 모인다", () => {
   const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
-  const has = (route: string) => call(2, route).posts.some((p: { id: number }) => p.id === id);
-  assert.deepEqual([has("GET memory"), has("GET today"), has("GET posts")], [true, false, false]);
+  assert.equal(call(2, "GET memory").posts.find((p: { id: number }) => p.id === id).room, "old");
 });
 
 test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소식은 빠진다", () => {
@@ -480,22 +481,17 @@ test("신고된 사진은 운영자만 확인하고, 숨기면 지워진다", ()
   status(404, () => call(1, "POST reports", { kind: "photo", target: again, reason: "그 밖의 이유" })); // 볼 수 없는 사진
 });
 
-test("AI 정리는 따로 동의한 회원만, 하루 서른 번까지 쓴다", () => {
-  const ask = (text = "어 그 잠이 안 와요") => tidyInput(db, getUser(db, 1), { text });
+test("AI 정리는 편지 정리에 따로 동의한 회원만, 하루 서른 번까지 쓴다", () => {
+  const ask = (text = "내일 보입시더") => tidyInput(db, getUser(db, 1), { text, letter: true });
   status(401, () => tidyInput(db, undefined, { text: "잠" }));
   call(1, "POST me/speech", { on: true });
   status(403, () => ask()); // 말로 쓰기만 동의한 상태
-  call(1, "POST me/speech", { on: true, tidy: true });
-  status(422, () => ask(" "));
-  // 편지는 고민방 동의로 쓰지 못하고 따로 동의받는다
-  const letter = () => tidyInput(db, getUser(db, 1), { text: "내일 보입시더", letter: true });
-  status(403, letter);
   call(1, "POST me/speech", { on: true, tidyLetter: true });
-  assert.equal(letter(), "내일 보입시더");
-  for (let k = 0; k < 29; k++) assert.equal(ask(), "어 그 잠이 안 와요");
+  status(422, () => ask(" "));
+  for (let k = 0; k < 30; k++) assert.equal(ask(), "내일 보입시더");
   status(429, () => ask());
   call(1, "POST me/speech", { on: false });
-  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidy, session(db, getUser(db, 1)).me!.tidyLetter], [false, false, false]);
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidyLetter], [false, false]);
 });
 
 test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {
@@ -522,19 +518,19 @@ test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
   assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
 });
 
-test("자유소통방의 글은 고민방과 섞이지 않고, 사진은 글을 볼 수 있는 사람만 본다", () => {
+test("자유소통방의 사진은 글을 볼 수 있는 사람만 본다", () => {
   const u = (id: number) => getUser(db, id)!;
   const snap = addSnap(db, u(1), "none").id;
   status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전
   status(403, () => call(2, "POST posts", { room: "hobby", photoId: snap, text: "남의 사진" }));
-  status(422, () => call(1, "POST posts", { photoId: snap, text: "고민방에는 사진을 붙이지 않는다" }));
+  status(422, () => call(1, "POST posts", { photoId: snap, text: "올릴 곳 없이 사진만" }));
   status(422, () => call(1, "POST posts", { room: "constructor", text: "없는 갈래" }));
   status(422, () => call(1, "POST posts", { room: "old", photoId: setPhoto(db, u(1), "none").id, text: "얼굴 사진" }));
   status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "" }));
   const { id } = call(1, "POST posts", { room: "old", photoId: snap, text: "광안리에서 찍었어요" });
   status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "두 번 쓰기" }));
   const seen = (uid: number, route: string) => call(uid, route).posts.find((p: { id: number }) => p.id === id);
-  assert.deepEqual([seen(2, "GET memory").room, seen(2, "GET memory").photo, seen(2, "GET posts"), seen(2, "GET today")], ["old", snap, undefined, undefined]);
+  assert.deepEqual([seen(2, "GET memory").room, seen(2, "GET memory").photo], ["old", snap]);
   assert.equal(readableMedia(db, u(2), snap).id, snap);
   assert.equal(call(1, "GET posts/" + call(1, "POST posts", { room: "free", text: "점심 드셨어요?" }).id).room, "free"); // 사진 없이 한마디만
   // 차단하면 사진도 막힌다
@@ -642,11 +638,11 @@ test("이웃에게 닿는 일은 동의와 본인 확인을 마친 뒤에만 한
   const u = () => getUser(db, id)!;
   assert.deepEqual([u().consent_at, u().speech_at, u().recommend], [null, null, 0]);
   const blockedAll = () => {
-    for (const [route, b] of [["POST posts", { text: "안녕" }], ["POST posts/6/replies", { text: "안녕" }], ["POST connections", { userId: 2, greeting: "안녕" }], ["POST entries/1/clap", { on: true }]] as const) status(403, () => call(id, route, b));
+    for (const [route, b] of [["POST posts", { room: "free", text: "안녕" }], ["POST posts/13/replies", { text: "안녕" }], ["POST connections", { userId: 2, greeting: "안녕" }], ["POST entries/1/clap", { on: true }]] as const) status(403, () => call(id, route, b));
     status(403, () => addSnap(db, u(), "none"));
   };
   blockedAll();
-  call(id, "GET posts/6"); // 읽기는 된다
+  call(id, "GET posts/13"); // 읽기는 된다
   call(1, "POST connections", { userId: id, greeting: "반갑습니다" });
   const req = call(id, "GET friends").requests[0].id;
   status(403, () => call(id, `PATCH connections/${req}`, { action: "accept" }));
@@ -669,11 +665,11 @@ test("이웃에게 닿는 일은 동의와 본인 확인을 마친 뒤에만 한
   assert.equal(u().id_photo, again); // 확인한 뒤에도 보관하지만 운영자도 다시 보지 못한다
   status(403, () => readableMedia(db, getUser(db, 9)!, again));
   call(id, `PATCH connections/${req}`, { action: "accept" });
-  call(id, "POST posts", { text: "안녕하세요" });
+  call(id, "POST posts", { room: "free", text: "안녕하세요" });
   // 동의를 거두면 사진을 지우고 다시 막는다
   call(id, "DELETE me/id");
   assert.deepEqual([u().id_state, u().id_photo, u().consent_at, !!db.prepare("SELECT 1 FROM media WHERE id=?").get(again)], [null, null, null, false]);
-  status(403, () => call(id, "POST posts", { text: "안녕" }));
+  status(403, () => call(id, "POST posts", { room: "free", text: "안녕" }));
 });
 
 test("시연용 배포에서 서버가 바뀌어도 가입한 회원을 되살리고, 예시 회원은 바꾸지 못한다", () => {
@@ -707,8 +703,8 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
   try {
     mode("");
     const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
-    call(id, "POST posts", { text: "안녕하세요" });
-    call(id, "POST posts/6/replies", { text: "안녕하세요" });
+    call(id, "POST posts", { room: "free", text: "안녕하세요" });
+    call(id, "POST posts/13/replies", { text: "안녕하세요" });
     call(id, "POST entries/1/clap", { on: true });
     addSnap(db, getUser(db, id)!, "none");
     assert.ok(call(id, "GET friends").picks.length); // 추천 친구도 바로 나온다
@@ -719,15 +715,15 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
     // 음성과 AI 동의 화면은 건너뛰지만, 동의했다고 적어 두지는 않는다
     const u = getUser(db, id)!;
     assert.equal(tidyInput(db, u, { text: "안녕" }), "안녕");
-    assert.deepEqual([snapshot(u).speech, snapshot(u).tidy, snapshot(u).talk], [false, false, false]);
+    assert.deepEqual([snapshot(u).speech, snapshot(u).tidyLetter, snapshot(u).talk], [false, false, false]);
     mode("", "production", "1");
-    call(id, "POST posts", { text: "배포한 데모" });
+    call(id, "POST posts", { room: "free", text: "배포한 데모" });
     mode("", "production");
     status(403, () => tidyInput(db, u, { text: "안녕" }));
-    status(403, () => call(id, "POST posts", { text: "일반 배포" }));
+    status(403, () => call(id, "POST posts", { room: "free", text: "일반 배포" }));
     status(403, () => call(id, `POST mailbox/${req}/letters`, { text: "일반 배포" }));
     mode("1", "production", "1");
-    status(403, () => call(id, "POST posts", { text: "확인 켬" }));
+    status(403, () => call(id, "POST posts", { room: "free", text: "확인 켬" }));
   } finally {
     mode("1", ...(old as [string?, string?]));
   }
@@ -746,35 +742,6 @@ test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () 
   for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
   for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
   for (const t of ["배고파 죽겠어요", "마음이 아파요", "무릎이 아파요", "숨은 이야기 해 줄까"]) assert.equal(helpFor(t), null, t);
-});
-
-test("고민방 글에는 30분 뒤 방이가 꼭 한 번 댓글을 달고, 동의한 글만 AI가 읽는다", async () => {
-  const seen: string[] = [];
-  const ask = async (said: string) => { seen.push(said); return "들려주셔서 고마워요."; };
-  const at = (id: number, uid = 1) => call(uid, `GET posts/${id}`);
-  const news = () => session(db, getUser(db, 1)).unread.news;
-  const before = news();
-  const quiet = call(1, "POST posts", { text: "손주가 인사를 안 해요" }).id;
-  const free = call(1, "POST posts", { room: "free", text: "점심 드셨어요?" }).id;
-  assert.equal(await runComments(db, Date.now() + COMMENT_AFTER - 5000, ask), 0); // 30분 전
-  assert.deepEqual([at(quiet).buddy, at(quiet).waiting, at(quiet, 2).waiting], [null, true, false]);
-  const later = Date.now() + COMMENT_AFTER + 5000;
-  await Promise.all([runComments(db, later, ask), runComments(db, later, ask)]); // 겹쳐 불러도 한 번
-  assert.equal(news(), before + 1);
-  assert.ok(at(quiet, 2).buddy.ready && READY.includes(at(quiet, 2).buddy.text)); // 이웃에게도 보인다
-  assert.deepEqual([seen.length, at(free).buddy, at(quiet).replies], [0, null, 0]); // 동의 전에는 보내지 않고, 답장 수에 넣지 않는다
-  assert.equal(news(), before);
-  call(1, "POST me/comment", { on: true });
-  const read = call(1, "POST posts", { text: "살기 싫어요" }).id;
-  const broken = call(1, "POST posts", { text: "잠이 안 와요" }).id;
-  const gone = call(1, "POST posts", { text: "지울 글" }).id;
-  assert.deepEqual([at(read).help, at(read, 2).help], ["109", null]); // 도움 전화는 기다리지 않고 본인에게만
-  call(1, `DELETE posts/${gone}`);
-  await runComments(db, later, async (said) => (said === "잠이 안 와요" ? null : ask(said)));
-  assert.deepEqual([at(read).buddy.text, at(read).buddy.ready, at(broken).buddy.ready], ["들려주셔서 고마워요.", false, true]); // AI가 안 되면 인사
-  assert.deepEqual(seen, ["살기 싫어요"]);
-  call(1, "POST me/speech", { on: false });
-  assert.equal(session(db, getUser(db, 1)).me!.comment, false);
 });
 
 test("박금자의 편지함에는 상태가 다른 가상 대화 세 개가 있고, 추천에는 나오지 않는다", () => {
