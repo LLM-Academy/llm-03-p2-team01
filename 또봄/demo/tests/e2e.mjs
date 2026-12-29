@@ -6,7 +6,7 @@ import { buddy } from "./e2e/buddy.mjs";
 import { backward, narrow } from "./e2e/common.mjs";
 import { festival } from "./e2e/festival.mjs";
 import { friends } from "./e2e/friends.mjs";
-import { games } from "./e2e/games.mjs";
+import { card, games } from "./e2e/games.mjs";
 import { home, news } from "./e2e/home.mjs";
 import { join } from "./e2e/join.mjs";
 import { open, problems, report, start, stop } from "./e2e/kit.mjs";
@@ -17,7 +17,7 @@ import { daily, dictation, voice } from "./e2e/story.mjs";
 
 const features = {
   홈: [home, news],
-  게임방: [games],
+  게임방: [games, card],
   취미이야기방: [voice, daily, dictation],
   친구: [friends],
   편지함: [letters],
@@ -46,7 +46,7 @@ try {
   const inOrder = async (list) => { for (const f of list) if (picked.has(f)) await f(s); };
   await inOrder([home, games, voice, friends, letters]);
   // 서로 다른 회원으로 하는 검사는 한꺼번에 한다. 잔치와 안부 알림은 같은 화면을 이어 쓴다
-  await Promise.all([[festival, care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet]].map(inOrder));
+  await Promise.all([[festival, care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet], [card]].map(inOrder));
   await inOrder([narrow]);
   assert.deepEqual(problems, []);
 } catch (e) {
