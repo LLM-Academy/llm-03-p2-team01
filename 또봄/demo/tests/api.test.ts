@@ -14,6 +14,7 @@ import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
+import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
 import { pick, welfareFor } from "../lib/welfare.ts";
@@ -23,6 +24,7 @@ let db: DB;
 let n = 0;
 beforeEach(() => {
   process.env.REQUIRE_ID = "1";
+  process.env.LETTER_NOW = "1"; // 도착 시각은 아래의 도착 검사에서만 본다
   db = openDb(":memory:");
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -163,7 +165,7 @@ test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 �
   assert.equal(fresh(), before - 1);
   // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
   assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
-  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["arrives", "at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
   assert.equal(top(1).sealed, false);
 });
 
@@ -214,6 +216,51 @@ test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 �
   status(409, () => call(1, `DELETE letters/${l}`));
   call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
   assert.deepEqual(state(), [false, false]);
+});
+
+test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 도착한다", (t) => {
+  const kst = (s: string) => Date.parse(`2026-12-${s}:00+09:00`);
+  for (const [sent, got] of [["28T00:30", "28T06:00"], ["28T05:59", "28T06:00"], ["28T06:00", "28T12:00"], ["28T11:59", "28T12:00"], ["28T12:00", "28T18:00"], ["28T18:00", "29T06:00"], ["28T23:50", "29T06:00"]]) assert.equal(nextDelivery(kst(sent)), kst(got), sent);
+
+  const { id, accept } = befriend();
+  t.mock.timers.enable({ apis: ["Date"], now: nextDelivery(Date.now()) + 1000 });
+  accept();
+  delete process.env.LETTER_NOW;
+  const go = (at: number) => t.mock.timers.setTime(at);
+  const box = (uid: number) => call(uid, `GET mailbox/${id}`);
+  const texts = (uid: number) => box(uid).letters.map((l: { text: string | null }) => l.text);
+  const count = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  // 날이 바뀌지 않게 다음 날 아침 9시부터 본다
+  const nine = Date.parse(`${new Date(Date.now() + 9 * 3_600_000 + DAY).toISOString().slice(0, 10)}T09:00:00+09:00`), noon = nine + 3 * 3_600_000;
+  go(nine);
+  const before = count(2);
+  const a = call(1, `POST mailbox/${id}/letters`, { text: "아침 편지" }).id;
+  // 도착 전: 보낸 사람은 도착할 때를 보고 지울 수 있고, 받는 사람은 온다는 것도 모른다
+  assert.deepEqual([box(1).letters[0].arrives, box(1).letters[0].erasable, box(1).wait], [noon, true, true]);
+  assert.deepEqual([texts(2), count(2), box(2).wait], [["반갑습니다"], before, false]);
+  assert.equal(call(2, "GET mailbox").boxes.find((c: { id: number }) => c.id === id).unread, 0);
+  status(404, () => call(2, `POST letters/${a}/open`));
+  // 같은 때에 서로 보낸 편지는 함께 도착하고, 도착한 뒤에 답장할 수 있다. 도착 전에는 내 편지를 지우는 데 영향을 주지 않는다
+  go(nine - 1000 * 60);
+  const c = call(2, `POST mailbox/${id}/letters`, { text: "엇갈린 편지" }).id;
+  go(noon - 1);
+  assert.deepEqual([box(1).letters.length, box(1).letters[0].erasable, box(1).wait], [2, true, true]);
+  go(noon);
+  assert.deepEqual([box(1).letters.map((l: { id: number }) => l.id).slice(0, 2), box(1).letters[0].at, box(1).wait], [[c, a], noon, false]);
+  assert.deepEqual([box(1).letters[1].arrives, box(1).letters[1].erasable, count(2)], [null, false, before + 1]);
+  // 대화방을 나갈 때 오고 있던 편지는 도착하면 보인다
+  call(2, `POST letters/${a}/open`);
+  const late = call(1, `POST mailbox/${id}/letters`, { text: "오후 편지" }).id;
+  call(2, `POST mailbox/${id}/leave`);
+  assert.deepEqual(texts(2), []);
+  go(noon + 6 * 3_600_000);
+  assert.deepEqual(box(2).letters.map((l: { id: number }) => l.id), [late]);
+  // 도착 전에 지운 편지는 배달하지 않는다
+  go(noon + 7 * 3_600_000);
+  const gone = call(2, `POST mailbox/${id}/letters`, { text: "잘못 쓴 편지" }).id;
+  call(2, `DELETE letters/${gone}`);
+  go(noon + DAY);
+  assert.ok(!box(1).letters.some((l: { id: number }) => l.id === gone));
 });
 
 test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {

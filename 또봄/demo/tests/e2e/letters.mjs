@@ -47,11 +47,33 @@ export async function letters({ a, b, box }) {
   assert.equal(await b.getByText("친구에게는 글만 가요").count(), 0); // 목소리 전송 안내는 처음 동의받을 때만 보여준다
   assert.equal(await b.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
   await btn(b, "직접 작성할게요").click();
-  await b.getByRole("textbox").fill("저는 어묵 가게요.");
+  // 들어 보기, 이어서 말하기, 지우고 다시는 제목과 쓰는 칸 사이에 나란히 있고, 쓰기 시작해도 쓰는 칸이 밀리지 않는다
+  {
+    const tools = ["들어 보기", "이어서 말하기", "지우고 다시"].map((name) => btn(b, name));
+    const field = await b.getByRole("textbox").boundingBox();
+    assert.deepEqual(await Promise.all(tools.map((x) => x.isDisabled())), [true, true, true]);
+    await b.getByRole("textbox").fill("저는 어묵 가게요.");
+    assert.deepEqual(await Promise.all(tools.map((x) => x.isDisabled())), [false, false, false]);
+    const [head, now, ...row] = await Promise.all([b.getByRole("heading", { name: "박금자 님께 편지 쓰기" }), b.getByRole("textbox"), ...tools].map((x) => x.boundingBox()));
+    assert.ok(row.every((x) => Math.abs(x.y - row[0].y) < 1 && Math.abs(x.width - row[0].width) < 1 && x.height >= 48 && x.y > head.y + head.height && x.y + x.height < now.y), `세 버튼은 제목 바로 아래에 나란히: ${JSON.stringify([head, now, ...row])}`);
+    assert.equal(now.y, field.y);
+  }
   await btn(b, "편지 보내기").waitFor();
   assert.equal(await b.getByText("님만 읽을 수 있어요").count(), 0);
   await shot(b, "letter-write");
+  // 보내기 전에 화면 가운데의 모달로 한 번 더 묻는다. 닫거나 뒤로 가면 쓰던 편지가 그대로 있다
+  const ask = b.getByRole("dialog", { name: "이대로 보낼까요?" });
+  for (const close of [() => btn(b, "더 고칠래요").click(), () => b.goBack()]) {
+    await btn(b, "편지 보내기").click();
+    await ask.waitFor();
+    await close();
+    await ask.waitFor({ state: "detached" });
+    assert.equal(await b.getByRole("textbox").inputValue(), "저는 어묵 가게요.");
+  }
   await btn(b, "편지 보내기").click();
+  const [pop, go, back] = await Promise.all([ask, btn(b, "네, 보낼게요"), btn(b, "더 고칠래요")].map((x) => x.boundingBox()));
+  assert.ok(Math.abs(pop.y + pop.height / 2 - b.viewportSize().height / 2) < 4 && go.y === back.y && go.width === back.width, "모달은 가운데에, 두 버튼은 나란히");
+  await shot(b, "letter-ask");
   await btn(b, "네, 보낼게요").click();
   await b.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   // 답장은 한 번만. 친구의 편지가 오면 다시 쓸 수 있다

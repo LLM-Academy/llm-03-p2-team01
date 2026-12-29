@@ -8,13 +8,15 @@ import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, stopSou
 import { REPORT_REASONS } from "@/lib/options";
 
 const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone: "Asia/Seoul" });
-type Letter = { id: number; mine: boolean; erasable: boolean; coming: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
+type Letter = { id: number; mine: boolean; erasable: boolean; coming: boolean; sealed: boolean; text: string | null; voice: Voice; at: number; arrives: number | null };
 type Box = { user: Person; wait: boolean; letters: Letter[] };
 const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
 const UNFOLD = 900; // 이어서 편지지가 다 펼쳐진 뒤에 읽기 시작한다
 // 대화방을 연 탭. 위의 '뒤로'를 누르면 그 탭으로 돌아간다. 다른 화면에서 왔으면 바로 앞 화면으로 간다.
 const FROM: Record<string, string | undefined> = { friends: "/friends", letters: "/letters" };
+// 보낸 편지가 도착하는 때. 예: 오늘 오후 6시, 내일 아침 6시
+const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}`;
 const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 
 // 편지지 테마의 색. 이 화면에서만 쓴다.
@@ -121,7 +123,7 @@ function Erase({ id, nick, onDone }: { id: number; nick: string; onDone: () => v
 function Ask({ title, yes, onYes, onNo }: { title: string; yes: string; onYes: () => Promise<unknown>; onNo: () => void }) {
   const { busy, error, act } = useAction();
   return (
-    <div role="group" aria-label={title} className="flex w-full flex-col gap-3 rounded-2xl bg-[#d8914e] p-4">
+    <div role="group" aria-label={title} className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       <p role="status" className="text-[1.2rem] font-bold">{title}</p>
       <div className={WIDE}>
         <button className="btn" disabled={busy} onClick={() => act(onYes)}>{yes}</button>
@@ -212,6 +214,7 @@ export default function Letters() {
   if (!data || error) return <Loading error={error} reload={reload} />;
   const { user } = data;
   const letters = [...data.letters].reverse(); // 새 편지가 맨 아래에 온다
+  const coming = data.letters.find((l) => l.mine)?.arrives; // 방금 보낸 편지가 도착할 때
 
   if (writing) return (
     <div className="page">
@@ -293,6 +296,7 @@ export default function Letters() {
                   </article>
                 )}
                 {l.coming ? <p role="status" className="flex min-h-14 items-center justify-end px-2 text-[1.05rem] font-bold text-soft">편지가 오는 중···</p> : null}
+                {l.arrives ? <p className="px-2 text-right text-[1.05rem] font-bold text-soft">{arriveText(l.arrives)}에 도착해요</p> : null}
                 {l.mine && l.erasable ? <Erase id={l.id} nick={user.nick} onDone={reload} /> : null}
               </li>
             </Fragment>
@@ -304,6 +308,7 @@ export default function Letters() {
         <section aria-labelledby="wait" className="mt-auto flex flex-col items-center gap-3 rounded-3xl border-2 border-line bg-[#fffdf8] p-5 text-center shadow-md">
           <Sealed width={150} />
           <h2 id="wait" role="status" className="text-balance">{user.nick} 님께 편지를 잘 보냈어요.</h2>
+          {coming ? <p className="font-bold text-umber">{arriveText(coming)}에 도착해요.</p> : null}
           <p className="text-[1.05rem] leading-snug text-balance text-soft">편지는 하루에 한 번씩 주고받아요. {user.nick} 님의 편지가 오거나 내일이 되면 다시 쓸 수 있어요.</p>
           <Link className="btn main w-full text-[1.15rem]" href="/memory">다른 이웃 소식 보기</Link>
         </section>
