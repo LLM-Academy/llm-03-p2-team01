@@ -16,9 +16,9 @@ export default function MailboxPage() {
   if (!data) return <Loading error={error} reload={reload} />;
   const { welfare } = data;
   return (
-    <div className="page">
+    <div className="page pt-0">
       <h1 className="sr-only">편지함</h1>
-      <ul className="-mx-5 border-y border-line bg-white">
+      <ul className="-mx-5 border-b border-line bg-white">
         <li className="border-b border-line bg-butter last:border-0">
           <Link href="/letters/welfare" className={ROW}>
             <WelfareFace className="size-16 min-[480px]:row-span-2" />
