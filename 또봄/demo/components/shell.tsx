@@ -91,7 +91,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
       {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다. */}
       {up ? (
-        <header className="sticky top-0 z-10 flex bg-cream px-5 py-2">
+        // 게임방은 게임 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
+        <header className={`${path === "/games" ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
           {leaving ? (
             <div role="alert" className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
               <p className="font-bold">쓰시던 내용이 지워져요. 그만 쓰실까요?</p>
@@ -104,7 +105,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin"].includes(path)) ? null : (
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
-          <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">또봄</Link>
+          <Link href="/" className="flex min-h-14 items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="또봄" width={484} height={447} className="h-[2.6rem] w-auto" />
+          </Link>
           {me && path === "/" ? <Bell count={data.unread.news} /> : null}
           {!me && path === "/" ? <Link href="/onboarding" className="flex min-h-14 shrink-0 items-center pl-3 font-bold underline underline-offset-4">가입하기</Link> : null}
         </header>

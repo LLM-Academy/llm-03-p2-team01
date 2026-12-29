@@ -13,7 +13,7 @@ const TYPES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 // dictate: 말하면 글자로 바뀌는 방식을 먼저 권한다. 노래잔치에는 쓰지 않는다(외부 전송 없음).
-// letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것을 늘 보여준다.
+// letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것은 처음 동의받을 때 알린다.
 // tidy: 말로 쓴 편지를 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
@@ -235,7 +235,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
             {sure ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className={tight ? "grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3 [&>.btn]:px-1!" : "flex flex-wrap gap-3"}>
               <Listen text={text} label="들어 보기" />
               <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
-              <button className={`btn ${side ? "line" : "plain"}`} disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
+              <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
               {tight && !writing ? <button className="btn line" disabled={sending} onClick={() => setWriting(true)}>직접 고칠게요</button> : null}
             </div>}
           </>
@@ -246,7 +246,6 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
           </div>
         ) : <button className="btn main" onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
         {writing || sure || twin || (tight && text.trim()) ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
-        {letter ? <p className="text-soft">말로 쓰면 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. 친구에게는 글만 가요.</p> : null}
         {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>
       {children}

@@ -27,7 +27,7 @@ export type User = {
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
 type Conn = { id: number; a: number; b: number; requester: number; status: string; greeting: string; known: string; updated_at: number };
-type Letter = Content & { connection_id: number; to_id: number; read_at: number | null };
+type Letter = Content & { connection_id: number; to_id: number; read_at: number | null; req_key: string | null };
 type Media = { id: number; user_id: number; file: string; mime: string; ms: number; purpose: string; used: number };
 type Entry = Content & { festival_id: number; title: string; status: string; note: string | null };
 type Festival = { id: number; title: string; intro: string; closes_at: number; ends_at: number };
@@ -134,12 +134,14 @@ function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received
   return { state: c.status === "rejected" && c.requester === me.id ? "sent" : "off" };
 }
 // 답장은 한 번만: 한 통을 보내면 친구의 새 편지가 오거나 날(한국 시간)이 바뀌어야 또 보낼 수 있다.
-// 친구 요청의 첫 인사(req_key 없음)는 세지 않고, 보낸 뒤 지운 편지는 센다.
+// 친구 요청의 첫 인사(req_key 없음)와 보낸 뒤 지운 편지는 세지 않는다. 지우면 바로 다시 쓸 수 있다.
 function waiting(db: DB, me: User, id: number): boolean {
-  const mine = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND user_id=? AND req_key IS NOT NULL ORDER BY id DESC LIMIT 1", id, me.id);
+  const mine = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND user_id=? AND req_key IS NOT NULL AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", id, me.id);
   const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
   return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
 }
+// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 읽으면 답장이 올 때까지 "편지가 오는 중"으로 보여준다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
+const newest = (db: DB, id: number) => one<{ n: number | null }>(db, "SELECT MAX(id) n FROM messages WHERE connection_id=?", id)!.n;
 // 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 그때의 마지막 편지 번호를 적어 두며, 상대의 편지함은 그대로다.
 const leftAt = (db: DB, me: User, id: number) => one<{ n: number | null }>(db, "SELECT MAX(e.target) n FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, id)!.n ?? 0;
 function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
@@ -353,6 +355,8 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
 }
 
 // AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
+// 회원의 하루 횟수(each)는 대답을 받았을 때만 센다. 보낸 횟수(tries)는 AI가 계속 실패할 때 끝없이 부르지 않게 막는다. 숫자는 가정이다.
+export const TALK_LIMIT = { each: 50, tries: 100 };
 // 봄이에게 보낼 말. 가장 최근 20줄만 보낸다.
 function talkLines(b: Body): Line[] {
   const all_ = Array.isArray(b.lines) ? (b.lines as unknown[]) : [];
@@ -371,11 +375,14 @@ export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string)
   member(me);
   if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
-  const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='talk'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= 50) fail(429, "오늘은 이야기를 많이 나눴어요. 내일 또 만나요.");
-  log(db, me.id, "talk", null);
+  const today = (name: string) => all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name=?", me.id, name).filter((e) => kstDay(e.created_at) === kstDay(Date.now())).length;
+  if (today("talk") >= TALK_LIMIT.each) fail(429, `오늘 이야기할 수 있는 ${TALK_LIMIT.each}번을 다 쓰셨어요. 내일 다시 이야기할 수 있어요.`);
+  if (today("talk_try") >= TALK_LIMIT.tries) fail(429, "오늘은 이야기하기가 어려워요. 내일 다시 눌러 주세요.");
+  log(db, me.id, "talk_try", null);
   return lines;
 }
+// 대답을 받은 뒤에 부른다.
+export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
@@ -638,6 +645,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   // 편지함. 아직 열지 않은 편지는 내용을 보내지 않고, 열 때만 읽은 것으로 적는다.
   "GET mailbox/:id": ({ db, me, id }) => {
     const { to } = friendship(db, me, id);
+    const end = newest(db, id);
     return {
       user: card(db, to.id),
       wait: waiting(db, me, id),
@@ -645,7 +653,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
-        return { id: m.id, mine, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
+        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
       }),
     };
   },
@@ -678,6 +686,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "DELETE letters/:id": ({ db, me, id }) => {
     const m = one<Letter>(db, "SELECT * FROM messages WHERE id=? AND deleted_at IS NULL", id) ?? fail(404, "이미 지운 편지예요.");
     if (m.user_id !== me.id) fail(403, "내가 쓴 편지만 지울 수 있어요.");
+    if (m.id !== newest(db, m.connection_id)) fail(409, "답장이 왔거나 지난 대화의 편지는 지울 수 없어요.");
+    if (m.read_at) fail(409, "상대가 이미 읽은 편지는 지울 수 없어요.");
     erase(db, "messages", m);
     return { ok: true };
   },
