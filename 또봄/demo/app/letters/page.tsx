@@ -10,6 +10,7 @@ const HEAD = "flex min-w-0 flex-col leading-snug min-[480px]:flex-row min-[480px
 const FOOT = "col-span-2 flex items-start justify-between gap-3 text-[1.3rem] leading-snug min-[480px]:col-span-1";
 const COUNT = "min-w-9 shrink-0 rounded-full bg-coral px-3 text-center text-[1.2rem] font-bold text-white";
 // 메신저의 대화 목록처럼 한 줄에 한 사람씩: 그림, 별명, 마지막 편지, 시각. 맨 위 줄은 늘 복지 소식 알리미다.
+// 친구의 그림을 누르면 그 친구가 올린 글로, 나머지를 누르면 편지로 간다.
 export default function MailboxPage() {
   const { data, error, reload } = useApi<Mailbox>("mailbox", 5000);
   if (!data) return <Loading error={error} reload={reload} />;
@@ -32,10 +33,10 @@ export default function MailboxPage() {
           </Link>
         </li>
         {data.boxes.map((c) => (
-          <li key={c.id} className="border-b border-line last:border-0">
+          <li key={c.id} className="relative border-b border-line last:border-0">
             {/* 좁은 휴대폰에서는 답장하기가 한 줄에 들어가도록 편지 내용을 그림 아래에 놓는다. */}
             <Link href={`/letters/${c.id}?from=letters`} onClick={wakeVoice} className={ROW}>
-              <span className="size-16 shrink-0 overflow-hidden rounded-[38%] min-[480px]:row-span-2 [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
+              <span aria-hidden="true" className="size-16 self-start min-[480px]:row-span-2" />
               <span className={HEAD}>
                 <b className="text-[1.4rem]">{c.user.nick} 님</b>
                 {c.at ? <span className="text-[1.2rem] text-soft">{letterWhen(c.at)}</span> : null}
@@ -44,6 +45,10 @@ export default function MailboxPage() {
                 <span className={c.reply ? "grow rounded-2xl bg-sun px-4 py-2 text-center font-extrabold text-ink min-[480px]:grow-0" : `line-clamp-2 ${c.unread ? "font-bold" : "text-soft"}`}>{c.reply ? `${c.user.nick}님께 답장하기` : c.last}</span>
                 {c.unread ? <span className={COUNT}>{c.unread}<span className="sr-only">통의 새 편지</span></span> : null}
               </span>
+            </Link>
+            {/* 링크 안에 링크를 넣을 수 없어 위에서 비워 둔 그림 자리에 겹쳐 놓는다. 누르는 곳은 그림보다 조금 넓다. */}
+            <Link href={`/people/${c.user.id}`} aria-label={`${c.user.nick}님이 올린 글 보기`} className="absolute top-2 left-3 p-2 min-[480px]:top-3">
+              <span className="block size-16 overflow-hidden rounded-[38%] border-2 border-bark [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
             </Link>
           </li>
         ))}

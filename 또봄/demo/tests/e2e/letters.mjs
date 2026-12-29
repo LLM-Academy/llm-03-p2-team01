@@ -85,8 +85,16 @@ export async function letters({ a, b, box }) {
   await r.waitForURL(/letters$/);
   const row = r.locator("main").getByRole("link", { name: /정호 님.*새 편지가 왔어요/ });
   await row.waitFor();
-  assert.equal(await row.locator('image[href="/character/grandpa.webp"]').count(), 1); // 친구 탭과 같은 프로필 그림
+  const face = r.locator("main").getByRole("link", { name: "정호님이 올린 글 보기" });
+  assert.equal(await face.locator('image[href="/character/grandpa.webp"]').count(), 1); // 친구 탭과 같은 프로필 그림
   await shot(r, "mailbox");
+  // 그림을 누르면 편지가 아니라 그 친구가 올린 글로 가고, '뒤로'를 누르면 편지함으로 돌아온다
+  await face.click();
+  await r.waitForURL(/people\/2$/);
+  await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
+  await r.getByRole("heading", { name: /^올린 글 \d+개$/ }).waitFor();
+  await r.locator("header").getByRole("link", { name: "뒤로" }).click();
+  await r.waitForURL(/letters$/);
   await row.click();
   await r.waitForURL(/letters\/\d/);
   // 저절로 열지 못하면 큰 봉투를 눌러 연다
