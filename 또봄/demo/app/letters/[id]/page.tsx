@@ -1,14 +1,17 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
+import Portrait from "@/components/portrait";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Envelope, House, letterDay, letterTime, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, useBackClose, wakeVoice, type Person, type Voice } from "@/components/ui";
+import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, useBackClose, wakeVoice, WIDE, type Person, type Voice } from "@/components/ui";
 
-type Letter = { id: number; mine: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
+type Letter = { id: number; mine: boolean; erasable: boolean; coming: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
 type Box = { user: Person; wait: boolean; letters: Letter[] };
 const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
-const UNFOLD = 1300; // 편지지가 다 펼쳐진 뒤에 읽기 시작한다
+const UNFOLD = 2600; // 편지지가 다 펼쳐진 뒤에 읽기 시작한다
+// 대화방을 연 탭. 위의 '뒤로'를 누르면 그 탭으로 돌아간다. 다른 화면에서 왔으면 바로 앞 화면으로 간다.
+const FROM: Record<string, string | undefined> = { friends: "/friends", letters: "/letters" };
 const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 
 const Heart = () => <path d="M60 58c-9-6-13-10-13-15a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 5-4 9-13 15z" fill="var(--color-coral)" />;
@@ -18,12 +21,63 @@ const Sealed = ({ width = 132 }: { width?: number }) => (
     <rect x="4" y="4" width="112" height="76" rx="6" fill="var(--color-butter)" /><path d="M5 8l55 40L115 8" fill="var(--color-honey)" /><g stroke="none"><Heart /></g>
   </svg>
 );
-// 뚜껑이 열린 봉투. 아래로 편지지가 이어진다.
-const Opened = () => (
-  <svg width="180" height="150" viewBox="0 0 120 100" aria-hidden="true" stroke="var(--color-wheat)" strokeWidth="3" strokeLinejoin="round" className="mx-auto">
-    <path className="flap" d="M6 36 60 3l54 33z" fill="var(--color-honey)" /><rect x="4" y="36" width="112" height="62" rx="4" fill="var(--color-butter)" />
-  </svg>
+// 뚜껑이 열리는 작은 봉투. 접힌 편지지가 뒷면과 앞면 사이에서 올라오고, 봉투의 정가운데에서 펼쳐져 봉투를 덮는다.
+const Opened = ({ children }: { children: React.ReactNode }) => (
+  <div className="letter relative isolate">
+    <div className="absolute top-(--spot) left-1/2 -z-10 h-[5.6rem] w-[44%] -translate-1/2" aria-hidden="true">
+      <div className="absolute inset-x-0 top-[2.2rem] bottom-0 rounded-b-lg border-3 border-wheat bg-honey" />
+      <svg className="flap absolute inset-x-0 top-0 h-9 w-full overflow-visible" viewBox="0 0 300 80" preserveAspectRatio="none" stroke="var(--color-wheat)" strokeWidth="3" strokeLinejoin="round">
+        <path vectorEffect="non-scaling-stroke" d="M2 80 150 2l148 78z" fill="var(--color-honey)" />
+      </svg>
+      <div className="slip absolute inset-x-[8%] top-[3rem] z-1 h-[1.85rem] rounded-sm border-2 border-line bg-white" />
+      <div className="absolute inset-x-0 top-[2.2rem] bottom-0 z-2 rounded-b-lg border-3 border-wheat bg-butter" />
+    </div>
+    {children}
+  </div>
 );
+
+// 대화창 맨 위의 차단하기와 대화방 나가기. 버튼은 그대로 있고, 묻는 칸은 마지막에 누른 것 하나만 열린다. 같은 버튼을 다시 누르면 닫힌다.
+function RoomMenu({ user, id }: { user: Person; id: string }) {
+  const router = useRouter();
+  const [ask, setAsk] = useState<"block" | "leave" | null>(null);
+  const dismiss = useBackClose(!!ask, () => setAsk(null));
+  const press = (a: "block" | "leave") => () => { if (ask === a) dismiss(); else setAsk(a); };
+  const done = () => { router.push("/letters"); setAsk(null); }; // 다른 화면으로 가므로 남긴 기록은 지우지 않는다
+  return (
+    <>
+      <button className="btn plain" aria-expanded={ask === "block"} onClick={press("block")}>차단하기</button>
+      <button className="btn plain max-[430px]:max-w-[4.5rem] max-[430px]:px-1 max-[430px]:py-0 max-[430px]:leading-tight" aria-expanded={ask === "leave"} onClick={press("leave")}>대화방 나가기</button>
+      {ask === "block" ? <Ask key="block" title={`${user.nick} 님을 차단할까요?`} yes="차단하기" onYes={async () => { await api("POST", "blocks", { userId: user.id }); done(); }} onNo={dismiss} /> : null}
+      {ask === "leave" ? <Ask key="leave" title="대화방에서 나갈까요?" yes="나가기" onYes={async () => { await api("POST", `mailbox/${id}/leave`, {}); done(); }} onNo={dismiss} /> : null}
+    </>
+  );
+}
+// 내가 보낸 편지 지우기. 누르면 차단하기와 같은 칸이 버튼 아래에 열린다.
+function Erase({ id, nick, onDone }: { id: number; nick: string; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const dismiss = useBackClose(open, () => setOpen(false));
+  const spot = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) spot.current?.scrollIntoView({ block: "center" }); }, [open]); // 하단 메뉴에 가리지 않게 한다
+  return (
+    <div ref={spot} className="flex w-full flex-col items-end gap-2">
+      <button className="btn plain text-[.95rem]" aria-expanded={open} onClick={() => { if (open) dismiss(); else setOpen(true); }}>편지 지우기</button>
+      {open ? <Ask title={`${nick}님한테도 사라져요. 지울까요?`} yes="지우기" onYes={async () => { await api("DELETE", `letters/${id}`); onDone(); dismiss(); }} onNo={dismiss} /> : null}
+    </div>
+  );
+}
+function Ask({ title, yes, onYes, onNo }: { title: string; yes: string; onYes: () => Promise<unknown>; onNo: () => void }) {
+  const { busy, error, act } = useAction();
+  return (
+    <div role="group" aria-label={title} className="flex w-full flex-col gap-3 rounded-2xl bg-[#d8914e] p-4">
+      <p role="status" className="text-[1.2rem] font-bold">{title}</p>
+      <div className={WIDE}>
+        <button className="btn" disabled={busy} onClick={() => act(onYes)}>{yes}</button>
+        <button className="btn" disabled={busy} onClick={onNo}>아니요</button>
+      </div>
+      <div className="rounded-xl bg-white empty:hidden"><Problem text={error} /></div>
+    </div>
+  );
+}
 
 // 새 편지가 있는 대화에 들어오면 편지가 저절로 펼쳐져 읽어 준 뒤 대화창에 글로 남는다. 여러 통이면 먼저 온 것부터 이어서 연다.
 // 새 편지가 없으면 바로 대화창이 열린다. 대화창을 보는 중에 온 편지는 말풍선 자리에 봉투로 오고, 눌러야 열린다.
@@ -31,6 +85,7 @@ export default function Letters() {
   const { id } = useParams<{ id: string }>();
   const { refresh, setStep } = useMe();
   const router = useRouter();
+  const from = FROM[useSearchParams().get("from") ?? ""];
   const { data, error, reload } = useApi<Box>(`mailbox/${id}`, 5000);
   const [fresh, setFresh] = useState(true); // 들어와서 새 편지를 아직 다 열지 않았다
   const [reading, setReading] = useState(0);
@@ -44,10 +99,10 @@ export default function Letters() {
   const closeWriting = useBackClose(writing, () => setWriting(false));
   const close = writing ? closeWriting : reading ? closeLetter : null;
   useEffect(() => {
-    if (!close) return;
-    setStep({ close });
+    if (!close && !from) return;
+    setStep({ close: close ?? (() => router.push(from!)) });
     return () => setStep(null);
-  }, [close, setStep]);
+  }, [close, from, router, setStep]);
   useEffect(() => {
     if (!finished) return;
     const t = setTimeout(closeLetter, STAY);
@@ -91,27 +146,30 @@ export default function Letters() {
   if (writing) return (
     <div className="page">
       <h1>{user.nick} 님께 편지 쓰기</h1>
-      <Composer dictate letter tidy audience={`${user.nick} 님만 읽을 수 있어요.`} action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); setSent(true); }} />
+      <Composer dictate letter tidy action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); setSent(true); }} />
     </div>
   );
 
   const letter = letters.find((l) => l.id === reading);
   if (reading) return letter ? (
-    <div className="page">
-      <h1>{user.nick} 님이 보낸 편지</h1>
-      <div>
-        <Opened />
-        <article className="unfold relative -mt-14 flex flex-col gap-4 rounded-lg border-2 border-line bg-white px-6 py-6 shadow-lg">
-          <p className="text-[.95rem] text-soft">{letterDay(letter.at)} {letterTime(letter.at)}</p>
-          <p className="paper text-[1.2rem] whitespace-pre-wrap">{letter.text ?? "예전에 남긴 목소리예요."}</p>
+    // 제목 칸과 버튼 칸이 남는 높이를 똑같이 나눠 편지가 화면 가운데에 온다. 긴 편지는 위에서부터 이어진다.
+    <div className="page grow">
+      <h1 className="grow basis-0">{user.nick} 님이 보낸 편지</h1>
+      <Opened>
+        <article className="unfold mx-auto flex w-[88%] flex-col gap-4 rounded-lg border-2 border-line bg-white px-4 py-6 shadow-lg">
+          <p className="text-[1.28rem] text-soft">{letterDay(letter.at)} {letterTime(letter.at)}</p>
+          <p className="paper text-[1.53rem] whitespace-pre-wrap">{letter.text ?? "예전에 남긴 목소리예요."}</p>
         </article>
+      </Opened>
+      {/* 안내가 나와도 편지가 밀리지 않게 '뒤로' 줄 아래에 띄운다. */}
+      {finished ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
+      <div className="flex grow basis-0 flex-col gap-6">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-3 [&>button]:px-2">
+          <Listen auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
+          {letter.voice ? null : <Listen text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
+        </div>
+        <button className="btn main" onClick={closeLetter}>다 봤어요</button>
       </div>
-      {finished ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
-      <div className="flex flex-wrap gap-3">
-        <Listen auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
-        {letter.voice ? null : <Listen text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
-      </div>
-      <button className="btn main" onClick={closeLetter}>다 봤어요</button>
     </div>
   ) : (
     <div className="page">
@@ -132,10 +190,9 @@ export default function Letters() {
   return (
     <>
     {/* 맨 위 '뒤로' 줄의 오른쪽에 겹쳐 놓는다. 보이지 않는 첫 칸이 '뒤로' 자리를 비우고, 누르면 열리는 칸은 그 아래에 펼쳐진다. */}
-    <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center justify-end bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] px-5 py-2 [&>button]:pointer-events-auto [&>button]:bg-cream max-[430px]:[&>button:last-child]:max-w-[4.5rem] max-[430px]:[&>button:last-child]:px-1 max-[430px]:[&>button:last-child]:py-0 max-[430px]:[&>button:last-child]:leading-tight [&>div]:pointer-events-auto [&>div]:order-last [&>div]:mt-2 [&>div]:max-h-[60dvh] [&>div]:overflow-y-auto [&>div]:shadow-lg">
+    <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center justify-end bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] px-5 py-2 [&>button]:pointer-events-auto [&>button]:bg-cream [&>div]:pointer-events-auto [&>div]:order-last [&>div]:mt-2 [&>div]:max-h-[60dvh] [&>div]:overflow-y-auto [&>div]:shadow-lg">
       <span aria-hidden="true" className="btn line invisible mr-auto"><span className="w-[14px]" />뒤로</span>
-      <Safety who={user} onBlocked={() => router.push("/letters")} />
-      <Confirm label="대화방 나가기" ask="이 대화방이 내 편지함에서 사라져요. 나갈까요?" yes="나갈게요" onYes={async () => { await api("POST", `mailbox/${id}/leave`, {}); router.push("/letters"); }} leaves />
+      <RoomMenu user={user} id={id} />
     </div>
     <div className="page grow">
       <h1>{user.nick} 님</h1>
@@ -150,7 +207,7 @@ export default function Letters() {
             <Fragment key={l.id}>
               {i && letterDay(letters[i - 1].at) === letterDay(l.at) ? null : <li className="self-center rounded-full bg-butter px-4 text-[.95rem] text-umber">{letterDay(l.at)}</li>}
               <li id={`letter-${l.id}`} className={`flex max-w-full flex-col gap-1 ${l.mine ? "items-end" : "items-start"}`}>
-                {l.mine ? <span className="sr-only">내가 보낸 편지</span> : <div className="flex items-center gap-2"><House who={user} size={48} /><b>{user.nick} 님</b></div>}
+                {l.mine ? <span className="sr-only">내가 보낸 편지</span> : <div className="flex items-center gap-2"><span className="size-12 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={user} photo={null} /></span><b>{user.nick} 님</b></div>}
                 {l.sealed ? (
                   <div className="grid grid-cols-[minmax(0,max-content)_auto] items-end gap-2">
                     <button className="flex flex-col items-center gap-2 rounded-2xl rounded-tl-sm border-2 border-sun bg-white px-5 py-4 font-bold" disabled={busy} onClick={() => { wakeVoice(); open(l); }}><Sealed />편지를 눌러보세요!</button>
@@ -159,14 +216,10 @@ export default function Letters() {
                 ) : (
                   <div className={`grid items-end gap-2 ${l.mine ? "grid-cols-[auto_minmax(0,max-content)]" : "grid-cols-[minmax(0,max-content)_auto]"}`}>{l.mine ? <>{side}{words}</> : <>{words}{side}</>}</div>
                 )}
-                {l.sealed ? null : (
-                  <details className={`max-w-full text-[.95rem] text-soft ${l.mine ? "text-right" : ""}`}>
-                    <summary className="inline-flex min-h-12 cursor-pointer items-center px-2 underline underline-offset-4">더 보기</summary>
-                    {l.mine
-                      ? <Confirm label="이 편지 지우기" ask={`${user.nick} 님에게서도 사라져요. 지울까요?`} yes="지울게요" onYes={async () => { await api("DELETE", `letters/${l.id}`); reload(); }} />
-                      : <Safety who={user} kind="message" target={l.id} onBlocked={() => router.push("/letters")} />}
-                  </details>
-                )}
+                {l.coming ? <p role="status" className="flex min-h-14 items-center px-2 text-[.95rem] font-bold text-soft">편지가 오는 중···</p> : null}
+                {l.sealed || (l.mine && !l.erasable) ? null : l.mine ? (
+                  <Erase id={l.id} nick={user.nick} onDone={() => { setSent(false); reload(); }} />
+                ) : <div className="w-full text-[.95rem]"><Safety who={user} kind="message" target={l.id} label="신고" wide onBlocked={() => router.push("/letters")} /></div>}
               </li>
             </Fragment>
           );
