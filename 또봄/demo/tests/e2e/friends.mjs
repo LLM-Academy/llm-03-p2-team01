@@ -49,7 +49,7 @@ export async function friends(s) {
   await b.getByRole("listitem").filter({ hasText: "박금자 님" }).getByRole("link", { name: "편지함 열기" }).click();
   await b.waitForURL(/letters\/\d/);
   s.box = new URL(b.url()).pathname;
-  // 대화방의 '뒤로'는 대화방을 연 탭으로 간다. 같은 대화방을 두 탭에서 번갈아 열거나 새로고침해도 같다
+  // 대화창에는 '뒤로'가 없고 하단 메뉴나 휴대폰 뒤로 가기로 나간다
   const back = b.locator("header").getByText("뒤로");
   const at = (u) => b.waitForURL((x) => x.pathname === u);
   const row = b.locator("main").getByRole("link", { name: /박금자 님/ });
@@ -58,16 +58,17 @@ export async function friends(s) {
   await at("/letters");
   await row.click();
   await at(s.box);
-  await back.click();
+  await btn(b, "메뉴", true).waitFor();
+  assert.equal(await back.count(), 0);
+  await tab(/편지함/);
   await at("/letters");
   await tab(/친구/);
   await at("/friends");
   await row.click();
   await at(s.box);
-  await b.reload();
-  await back.click();
+  await b.goBack();
   await at("/friends");
   await row.click();
   await at(s.box);
-  ok("인사말 없이 보낸 요청을 수락, 편지함을 열고 온 탭으로 돌아가기");
+  ok("인사말 없이 보낸 요청을 수락, 편지함을 열고 하단 메뉴로 나가기");
 }
