@@ -76,7 +76,7 @@ export async function narrow({ postId, box }) {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", box, "/festival", "/settings", "/demo", "/care", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", box, "/festival", "/settings", "/demo", "/care", "/book", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       // 친구 요청 상자는 받은 요청이 있을 때만 있다

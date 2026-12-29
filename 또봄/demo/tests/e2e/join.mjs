@@ -114,11 +114,12 @@ export async function join() {
   await n.getByRole("dialog").waitFor({ state: "detached" });
   await n.getByText("저장했어요.").waitFor();
   await n.getByText("말벗, 낚시 친구, 밥 친구", { exact: true }).waitFor();
-  // 자녀 연락처 등록까지 한 화면에 보인다
+  // 자녀 연락처 등록과 내 이야기책까지 한 화면에 보인다
   await n.reload();
   const care = await n.getByRole("link", { name: "자녀 연락처 등록" }).boundingBox();
   const menu = await n.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
-  assert.ok(care.height >= 96 && care.y + care.height <= menu.y, `자녀 연락처 칸 ${care.y + care.height} / ${menu.y}`);
+  const story = await n.getByRole("link", { name: "내 이야기책" }).boundingBox();
+  assert.ok(care.height >= 88 && story.height >= 88 && story.y + story.height <= menu.y, `자녀 연락처 칸 ${care.height}, 이야기책 칸 ${story.height}, 끝 ${story.y + story.height} / ${menu.y}`);
   await shot(n, "settings-390");
   ok("묻고 듣고 저절로 넘어가는 다섯 질문, 분류와 시·군·구, 가입");
   // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
