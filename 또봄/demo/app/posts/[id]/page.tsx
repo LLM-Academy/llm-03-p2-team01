@@ -2,9 +2,8 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
-import { Cheers } from "@/components/cheers";
+import { Cheers, TILES } from "@/components/cheers";
 import { Befriend } from "@/components/greet";
-import { Pinned } from "@/components/pinned";
 import { useBack, useMe } from "@/components/shell";
 import { PersonLink } from "@/components/story";
 import { ROOMS } from "@/lib/options";
@@ -34,6 +33,11 @@ export default function Post() {
   const mine = data.author.id === me.id;
   const home = "/memory";
   const target = to?.author ?? (mine ? undefined : data.author);
+  // 친구 요청을 누르면 인사말 칸이 버튼 아래에 열린다.
+  const actions = <>
+    {mine ? null : <button className="btn main" onClick={() => write()}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4c5 0 9 3.600 9 8s-4 8-9 8c-1.500 0-3-.3-4.300-.9L3 20l1.400-3.700A7.300 7.300 0 0 1 3 12c0-4.400 4-8 9-8Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>댓글 쓰기</button>}
+    <Befriend who={data.author} tie={data.tie} onDone={reload} />
+  </>;
   // 쓰는 동안에는 받은 글과 쓰는 칸만 맨 위에 보여준다. 그만두려면 위의 '뒤로'를 누른다.
   if (writing && target) return (
     <div className="page grow gap-3! pt-1! pb-0!">
@@ -43,14 +47,13 @@ export default function Post() {
     </div>
   );
   return (
-    <div className={`page grow gap-4! pt-1! ${mine ? "" : "pb-0!"}`}>
+    <div className="page grow gap-4! pt-1!">
       {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">이야기방 · {ROOMS[data.room]}</p> : null}
       <article className="card gap-4! border border-line p-4!">
         {data.room ? <PersonLink who={data.author} at={data.at} me={me.id} /> : <Name who={data.author} at={data.at} />}
         <PostPhoto post={data} />
         <div className="flex flex-col gap-3 text-[1.25rem] leading-normal"><Said text={data.text} voice={data.voice} read={false} /></div>
-        {data.room ? <Cheers post={data} onDone={reload} /> : null}
-        <Befriend who={data.author} tie={data.tie} onDone={reload} />
+        {data.room ? <Cheers tall post={data} onDone={reload}>{actions}</Cheers> : <div className={TILES}>{actions}</div>}
         {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} leaves /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
       </article>
       <section ref={replies} className="border-t-2 border-bark pt-5">
@@ -74,12 +77,6 @@ export default function Post() {
         {data.list.length ? null : <p className="pt-3 text-soft">{mine ? "이웃의 댓글을 기다리고 있어요." : "첫 댓글을 남겨 보세요."}</p>}
         {done ? <p role="status" className="mt-3 rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">댓글을 올렸어요.</p> : null}
       </section>
-      {/* 글이 길어도 하단 메뉴 바로 위에 늘 떠 있다.  */}
-      {mine ? null : (
-        <Pinned>
-          <button className="btn main w-full border-2 border-bark" onClick={() => write()}>댓글 쓰기</button>
-        </Pinned>
-      )}
     </div>
   );
 }

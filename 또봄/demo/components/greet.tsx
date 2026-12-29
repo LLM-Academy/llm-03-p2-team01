@@ -18,13 +18,15 @@ export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: 
   );
 }
 
+const Friend = () => <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d="M11 13a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM3 24c0-5 3.500-8 8-8s8 3 8 8M22 8v8M18 12h8" /></svg>;
+
 // 글을 보고 글쓴이에게 친구 요청을 보낸다. 지금 관계에 따라 다른 버튼을 보여준다.
 export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   if (tie.state === "off") return null;
   if (tie.state === "sent") return <p className="px-1 font-bold text-bark">{who.nick} 님께 친구 요청을 보냈어요.</p>;
-  if (tie.state === "received") return <Link className="btn line" href="/friends">친구 요청이 와 있어요</Link>;
+  if (tie.state === "received") return <Link className="btn line" href="/friends"><Friend />친구 요청이 와 있어요</Link>;
   if (tie.state === "friend") return <Link className="btn line" href={`/letters/${tie.box}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>;
   if (open) return <Greet who={who} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onDone(); }} />;
-  return <button className="btn line" onClick={() => setOpen(true)}>친구 요청하기</button>;
+  return <button className="btn line" onClick={() => setOpen(true)}><Friend />친구 요청하기</button>;
 }

@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
-import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
+import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
 import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
@@ -271,12 +271,6 @@ const lookOf = (db: DB, id: number) => { const u = getUser(db, id); return { loo
 function festival(db: DB) {
   return openFestival<Festival>(db) ?? fail(404, "열린 잔치가 없어요.");
 }
-// 그때 그 부산의 이야깃거리와 거기에 답한 이야기.
-const talk = (db: DB, me: User, kind: string) => ({
-  prompts: all<{ id: number; topic: string; text: string; today: number }>(db, "SELECT id, topic, text, today FROM prompts WHERE kind=? ORDER BY today DESC, id DESC", kind),
-  posts: all<Post>(db, "SELECT p.* FROM posts p JOIN prompts q ON q.id=p.prompt_id WHERE q.kind=? ORDER BY p.created_at DESC", kind).filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
-});
-
 export const festivalOn = (db: DB, now = Date.now()) => !!openFestival(db, now);
 const claps = (db: DB, id: number) => one<{ n: number }>(db, "SELECT COUNT(*) n FROM claps WHERE entry_id=?", id)!.n;
 const openEntry = (db: DB, me: User, id: number): Entry => {
@@ -486,18 +480,17 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   // 취미 이야기방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
-    prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
-    today: pickDay(MEMORIES, Date.now()).id, stories: MEMORIES,
+    topic: pickDay(TOPICS, Date.now()), // 오늘의 이야깃거리
   }),
   "POST posts": ({ db, me, b }) => {
     member(me);
     const req_key = reqKey(b);
     const dup = one<Post>(db, "SELECT * FROM posts WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
-    const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=? AND kind='memory'", Number(b.promptId) || 0) ?? fail(422, "이야깃거리를 다시 골라 주세요.")).id;
+    const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=? AND kind IN ('memory', 'daily')", Number(b.promptId) || 0) ?? fail(422, "이야깃거리를 다시 골라 주세요.")).id;
     const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "어떤 이야기인지 다시 골라 주세요.");
-    // 고민방을 없앴으므로 취미 이야기방이나 그때 그 부산에만 올린다.
+    // 고민방을 없앴으므로 이야기방에만 올린다. 이야깃거리에 답한 글은 그 주제의 갈래로 들어가므로 갈래를 따로 받지 않는다.
     if (!room === !prompt_id) fail(422, "올릴 곳을 다시 골라 주세요.");
     let photo_id: number | null = null;
     if (b.photoId !== undefined && b.photoId !== null) {
@@ -506,7 +499,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       if (!room || m.purpose !== "snap" || m.used) return fail(422, "이 사진은 쓸 수 없어요. 다시 골라 주세요.");
       photo_id = m.id;
     }
-    const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
+    const id = insert(db, "posts", { user_id: me.id, prompt_id, room: room ?? DAILY.find((t) => t.id === prompt_id)?.room ?? null, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
     if (photo_id) run(db, "UPDATE media SET used=1 WHERE id=?", photo_id);
     log(db, me.id, "post", id);
     return { id };

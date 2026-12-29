@@ -11,7 +11,7 @@ import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor, mixHelp } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
-import { pickDay, welfareNow } from "../lib/daily.ts";
+import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
@@ -440,6 +440,19 @@ test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
   const now = Date.now();
   assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, true]); // 잔치가 끝나면 다음 잔치가 열린다
   assert.equal(call(1, "GET home").festival, true);
+});
+
+test("오늘의 이야깃거리는 열네 날 동안 겹치지 않고, 답한 글은 그 주제의 갈래에 모인다", () => {
+  const day = 86_400_000, days = Array.from({ length: 14 }, (_, i) => pickDay(TOPICS, i * day).id);
+  assert.equal(new Set(days).size, 14);
+  assert.equal(pickDay(TOPICS, 14 * day).id, days[0]);
+  assert.ok(TOPICS.some((t) => t.id === call(1, "GET memory").topic.id));
+  for (const t of TOPICS) {
+    const { id } = call(1, "POST posts", { promptId: t.id, text: `${t.topic} 이야기` });
+    const p = call(2, "GET memory").posts.find((x: { id: number }) => x.id === id);
+    assert.deepEqual([p.room, p.prompt], [t.room, t.topic]);
+    assert.equal(call(2, `GET posts/${id}`).question, t.text);
+  }
 });
 
 test("그때 그 부산에 답한 이야기는 취미 이야기방의 옛날 쪽에 모인다", () => {
