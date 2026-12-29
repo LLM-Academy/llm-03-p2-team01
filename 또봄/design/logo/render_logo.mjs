@@ -20,15 +20,58 @@ for (let i = 0; i < cut.data.length; i += 4) if (cut.data[i + 1] > cut.data[i]) 
 const face = await sharp(cut.data, { raw: cut.info }).png().toBuffer();
 
 const save = (img, name) => img.png({ palette: true, quality: 90 }).toFile(path.join(demo, "public", name));
-// 대화 화면의 배경: 꽃밭에 서 있는 봄이. 긴 화면에서도 끊기지 않게 위로는 하늘을, 아래로는 맨 밑 풀밭(왼쪽 절반과 그 거울상)을 이어 붙인다
-const scene = path.join(root, "character", "bomi_background.png");
+// 대화 화면의 배경: 봄이가 없는 꽃밭. 긴 화면에서도 끊기지 않게 위로는 하늘을, 아래로는 맨 밑 풀밭(왼쪽 절반과 그 거울상)을 이어 붙인다
 const [W, H, G] = [864, 1152, 170]; // 원본 크기와 줄기 아래 풀밭의 높이
+const scene = await withoutBomi(path.join(root, "character", "bomi_background.png"));
+// 봄이만 따로 흔들 수 있게 꽃밭에서 봄이를 지운다. 지운 자리의 하늘과 언덕은 양옆 색을 이어 칠하고, 풀밭은 옆의 풀을 옮겨 메운다
+async function withoutBomi(file) {
+  const [size, left, top] = [733, 66, 257]; // 꽃밭 그림 속 봄이의 크기와 자리(app/buddy/page.tsx의 FLOWER와 같다)
+  const gray = { raw: { width: W, height: H, channels: 1 } };
+  const src = await sharp(file).removeAlpha().raw().toBuffer();
+  const shape = await sharp({ create: { width: W, height: H, channels: 4, background: "#0000" } }).composite([{ input: await sharp(bomi).resize(size, size).png().toBuffer(), left, top }]).png().toBuffer();
+  const near = await sharp(shape).extractChannel(3).blur(7).raw().toBuffer();
+  const hole = near.map((v) => (v > 6 ? 255 : 0));
+  const edge = await sharp(hole, gray).blur(5).extractChannel(0).raw().toBuffer(); // 가장자리는 원래 그림과 서서히 섞는다
+  const inHole = (x, y) => hole[y * W + x] > 0;
+  const wash = Buffer.from(src);
+  for (let y = 0; y < H; y++) {
+    const a = hole.subarray(y * W, (y + 1) * W).indexOf(255), b = hole.subarray(y * W, (y + 1) * W).lastIndexOf(255);
+    if (a < 0) continue;
+    const mean = (from, to, c) => {
+      let [sum, n] = [0, 0];
+      for (let v = Math.max(0, y - 14); v <= Math.min(H - 1, y + 14); v++) for (let x = Math.max(0, from); x <= Math.min(W - 1, to); x++) if (!inHole(x, v)) { sum += src[(v * W + x) * 3 + c]; n++; }
+      return n ? sum / n : 0;
+    };
+    for (let c = 0; c < 3; c++) {
+      const [l, r] = [mean(a - 26, a - 1, c), mean(b + 1, b + 26, c)];
+      for (let x = a; x <= b; x++) { const k = (x - a) / (b - a || 1); wash[(y * W + x) * 3 + c] = l + (r - l) * k * k * (3 - 2 * k); }
+    }
+  }
+  const soft = await sharp(wash, { raw: { width: W, height: H, channels: 3 } }).blur(14).raw().toBuffer();
+  const out = Buffer.from(src);
+  const ramp = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = inHole(x, y) ? 1 : Math.min(1, edge[y * W + x] / 128);
+    if (!k) continue;
+    const step = y > 790 ? 140 : 250;
+    const from = (dir) => { let q = x; for (let i = 0; i < 4; i++) { q = Math.abs(q + dir * step); if (q >= W) q = 2 * W - 2 - q; if (!inHole(q, y)) break; } return (y * W + q) * 3; };
+    const [l, r, side, grass] = [from(-1), from(1), ramp(x, 402, 462), ramp(y, 655, 705)];
+    for (let c = 0; c < 3; c++) {
+      const i = (y * W + x) * 3 + c;
+      out[i] = src[i] * (1 - k) + (soft[i] * (1 - grass) + (src[l + c] * (1 - side) + src[r + c] * side) * grass) * k;
+    }
+  }
+  return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
+}
 const half = await sharp(scene).extract({ left: 0, top: H - G, width: W / 2, height: G }).toBuffer();
 const strip = await sharp(half).extend({ right: W / 2, extendWith: "mirror" }).toBuffer();
 const flipped = await sharp(strip).flip().toBuffer();
 const field = Array.from({ length: 6 }, (_, i) => ({ input: i % 2 ? strip : flipped, left: 0, top: 300 + H + G * i }));
 const tall = await sharp(scene).extend({ top: 300, extendWith: "mirror" }).toBuffer();
 await sharp({ create: { width: W, height: 300 + H + G * 6, channels: 3, background: "#7d9c48" } }).composite([{ input: tall, left: 0, top: 0 }, ...field]).webp({ quality: 80 }).toFile(path.join(demo, "public", "character", "bomi-scene.webp"));
+// 꽃밭 위에 따로 올려 흔드는 봄이. 줄기 밑동은 풀 속으로 옅어진다
+const foot = Buffer.from(`<svg width="816" height="816"><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset=".94" stop-color="#fff"/><stop offset=".966" stop-color="#fff" stop-opacity="0"/></linearGradient><rect width="816" height="816" fill="url(#g)"/></svg>`);
+await sharp(bomi).composite([{ input: foot, blend: "dest-in" }]).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi-flower.webp"));
 // 가입 화면과 홈 버튼의 봄이 얼굴: 줄기 없이 투명 배경
 await sharp(face).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi-face.webp"));
 // 브라우저 탭: 투명 배경

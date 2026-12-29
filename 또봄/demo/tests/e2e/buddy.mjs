@@ -40,6 +40,26 @@ export async function buddy() {
     const hi = await g.getByText(HELLO).boundingBox();
     assert.ok(hi.y + hi.height <= bar.y, `${width}×${height} 화면에서 첫인사가 가린다`);
   }
+  // 봄이는 줄기 밑동을 축으로 좌우 15도씩 흔들리고, 끝까지 기울어도 꽃이 옆으로 잘리지 않는다
+  for (const [width, height] of [[390, 844], [320, 568], [430, 932], [1280, 800]]) {
+    await g.setViewportSize({ width, height });
+    const lean = await g.locator('img[src*="bomi-flower"]').evaluate((el) => {
+      const [a] = el.getAnimations(), page = el.closest(".page").getBoundingClientRect(), box = el.parentElement.getBoundingClientRect();
+      const [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+      a.pause();
+      const seen = [3749.9, 1249.9].map((t) => { // 가운데에서 시작해 1.25초에 오른쪽 끝, 3.75초에 왼쪽 끝이다
+        a.currentTime = t;
+        const m = new DOMMatrix(getComputedStyle(el).transform);
+        const at = (px, py) => { const p = m.transformPoint({ x: px * el.offsetWidth - x, y: py * el.offsetHeight - y }); return box.left + el.offsetLeft + x + p.x; };
+        const mid = at(0.5, 0.387), r = 0.354 * el.offsetWidth;
+        return { turn: Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI), in: mid - r >= page.left && mid + r <= page.right };
+      });
+      return seen;
+    });
+    if (shots) await g.screenshot({ path: `${shots}/buddy-lean-${width}.png` });
+    await g.locator('img[src*="bomi-flower"]').evaluate((el) => el.getAnimations()[0].play());
+    assert.deepEqual(lean, [{ turn: -15, in: true }, { turn: 15, in: true }], `${width}×${height}`);
+  }
   await g.setViewportSize({ width: 390, height: 844 });
   await shot(g, "buddy");
   assert.equal((await g.request.post("/api/ai/buddy", { data: { lines: [{ me: true, text: "안녕" }] } })).status(), 403);

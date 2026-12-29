@@ -54,6 +54,11 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 }
+/* 봄이와 이야기하기: 봄이가 줄기 밑동을 축으로 좌우로 15도씩 천천히 흔들린다. 똑바로 선 자세에서 시작한다. */
+@media (prefers-reduced-motion: no-preference) {
+  .rooted { animation: rooted 2.5s ease-in-out -1.25s infinite alternate; }
+  @keyframes rooted { from { transform: rotate(-15deg); } to { transform: rotate(15deg); } }
+}
 /* 이야기방: 꽃을 보내면 한 번 피어난다. */
 @media (prefers-reduced-motion: no-preference) {
   .blossom { animation: blossom .45s ease-out; }

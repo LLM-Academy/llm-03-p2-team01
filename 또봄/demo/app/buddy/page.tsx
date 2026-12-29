@@ -12,9 +12,11 @@ const PAUSE = 2000;
 // 한 번에 보내는 글자 수. 인식기는 480자가 넘으면 스스로 마친다(components/speech.ts).
 const [LONG, MAX] = [480, 500];
 
-// 배경 그림(864×2472)은 봄이가 잘리지 않게 크기와 자리를 정한다. --d는 꽃의 지름, --t는 꽃 위쪽 끝의 자리다.
+// 배경 그림(864×2472)과 봄이는 봄이가 좌우로 15도씩 기울어도 잘리지 않게 크기와 자리를 정한다. --d는 꽃의 지름, --t는 꽃 위쪽 끝의 자리다.
 // 대화 칸 위에 남는 높이(100cqh)에 줄기까지(지름의 1.32배) 들어가게 하고, 자리가 좁으면 줄기만 대화 칸 뒤로 들어간다.
-const SCENE = "[--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.84)] [--t:max(min(3.4rem,100cqh-var(--d)),(100cqh-var(--d)*1.32)*.7)] top-[calc(var(--t)-var(--d)*1.128)] w-[calc(var(--d)*1.671)]";
+const SCENE = "[--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.7)] [--t:max(min(3.4rem,100cqh-var(--d)),(100cqh-var(--d)*1.32)*.7)] top-[calc(var(--t)-var(--d)*1.128)] w-[calc(var(--d)*1.671)]";
+// 배경 그림에서 봄이가 서는 자리. 줄기 밑동을 축으로 흔들린다(globals.css의 .rooted).
+const FLOWER = "left-[7.64%] top-[22.53%] w-[84.84%] max-w-none origin-[48.2%_95.2%]";
 // 말씀이 없으면 차례로 다시 말을 걸고, 끝까지 없으면 마이크를 끈다. TV 소리를 계속 듣거나 하루 횟수를 쓰지 않게 하려는 것이다. AI를 부르지 않는 정해진 말이다.
 const NUDGES = [(says: string) => `다시 말씀드릴게요. ${says}`, () => "천천히 생각하셔도 돼요. 듣고 있을게요."];
 const REST = "지금은 쉬고 계신가 봐요. 마이크를 끌게요. 또 이야기하고 싶으시면 다시 듣기를 눌러 주세요.";
@@ -194,8 +196,12 @@ export default function BuddyTalk() {
       <div className="relative -z-10 -mx-5 min-h-[calc(var(--w)*.64)] grow" aria-hidden="true">
         {/* 늘어나는 칸을 바로 재면 크롬에서 높이가 0으로 나와, 그 안을 채운 칸으로 잰다 */}
         <div className="@container-size absolute inset-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/character/bomi-scene.webp" alt="" width={864} height={2472} className={`absolute left-1/2 max-w-none -translate-x-1/2 ${SCENE}`} />
+          <div className={`absolute left-1/2 -translate-x-1/2 ${SCENE}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/character/bomi-scene.webp" alt="" width={864} height={2472} className="w-full max-w-none" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/character/bomi-flower.webp" alt="" width={816} height={816} className={`rooted absolute ${FLOWER}`} />
+          </div>
         </div>
       </div>
       {help ? <HelpCard help={help} /> : null}
