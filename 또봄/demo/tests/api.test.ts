@@ -655,16 +655,34 @@ test("이야기방 사진은 하루 스무 장까지다", () => {
   status(409, () => addSnap(db, getUser(db, 1)!, "none"));
 });
 
+test("예시 이야기마다 이웃의 댓글과 좋아요가 있고, 다시 열어도 늘지 않으며 새 소식으로 뜨지 않는다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "talked.sqlite");
+  let seen = "";
+  for (let k = 0; k < 2; k++) {
+    const d = openDb(file);
+    const get = (id: number, at: string) => handle(d, getUser(d, id), "GET", [at]);
+    const { posts } = get(1, "memory") as { posts: { id: number; replies: number; cheers: { like?: number }; cheer: string | null }[] };
+    assert.equal(posts.length, 7);
+    for (const p of posts) assert.ok(p.replies >= 1 && p.cheers.like! >= 1 && !p.cheer, `글 ${p.id}`);
+    const now = JSON.stringify(posts.map((p) => [p.id, p.replies, p.cheers]));
+    if (k) assert.equal(now, seen);
+    seen = now;
+    assert.deepEqual([1, 2].map((id) => session(d, getUser(d, id)).unread.news), [0, 0]);
+    d.close();
+  }
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
 test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "old.sqlite");
   const before = openDb(file);
-  before.exec("DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
+  before.exec("DELETE FROM replies; DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
   const count = (d: DB) => d.prepare("SELECT COUNT(*) n FROM posts").get()!.n as number;
   const n0 = count(before);
   before.close();
   for (let k = 0; k < 2; k++) { // 두 번 열어도 한 번만 더한다
     const after = openDb(file);
-    assert.equal(count(after), n0 + 3);
+    assert.equal(count(after), n0 + 4); // 취미·일상 예시 셋과 더보기를 보여줄 긴 이야기 하나
     after.close();
   }
   fs.rmSync(path.dirname(file), { recursive: true });
