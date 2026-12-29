@@ -101,7 +101,27 @@ export async function photo(p) {
   await btn(p, "새 글").click();
   assert.equal(await write.inputValue(), "");
   // 그림: 원하는 만큼 붙이고, 눌러서 고르고, 끌어 옮긴다
-  for (const n of ["장미", "나비"]) await changes(() => btn(p, n, true).click());
+  await changes(() => btn(p, "장미", true).click());
+  // 고른 것의 손잡이: 옆은 옆으로만, 아래는 아래로만, 모서리는 대각선으로 늘어난다. 줄일 수도 있다
+  const differs = (x, y, old) => p.waitForFunction(([x, y, old]) => [...document.querySelector("canvas[role=img]").getContext("2d").getImageData(x, y, 1, 1).data].slice(0, 3).join() !== old, [x, y, old]);
+  const pick = async (x, y) => { await p.evaluate(() => scrollTo(0, 0)); await p.mouse.click(...await at(x, y)); };
+  await pick(60, 1000);
+  const [side, below, corner, edge] = [await dot(860, 600), await dot(600, 860), await dot(800, 800), await dot(600, 480)];
+  for (const [from, to, change, same] of [
+    [[795, 600], [945, 600], [860, 600, side], [600, 860, below]],
+    [[600, 795], [600, 945], [600, 860, below], [860, 600, side]],
+    [[795, 795], [945, 945], [800, 800, corner]],
+    [[600, 405], [600, 600], [600, 480, edge], [860, 600, side]],
+  ]) {
+    await pick(600, 600);
+    await rub(from, to);
+    await pick(60, 1000);
+    await differs(...change);
+    if (same) assert.equal(await dot(same[0], same[1]), same[2]);
+    await btn(p, "되돌리기").click(); // 한 번 끈 것은 한 번에 되돌아간다
+    await until(...change);
+  }
+  await changes(() => btn(p, "나비", true).click());
   await p.getByRole("img", { name: "만드는 사진: 건강하세요, 장미, 나비" }).waitFor();
   await p.evaluate(() => scrollTo(0, 0));
   await p.mouse.click(...await at(60, 1000)); // 빈 곳을 누르면 고른 것이 풀린다

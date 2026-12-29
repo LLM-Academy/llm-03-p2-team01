@@ -5,8 +5,8 @@ export const BRUSHES = [{ id: 10, label: "가늘게" }, { id: 24, label: "보통
 export const FRAMES = [{ id: "none", label: "없음" }, { id: "gold", label: "금색" }, { id: "rainbow", label: "무지개" }] as const;
 export const STICKERS = [{ id: "rose", label: "장미" }, { id: "pink", label: "분홍 꽃" }, { id: "flower", label: "빨간 꽃" }, { id: "leaf", label: "잎" }, { id: "heart", label: "하트" }, { id: "butterfly", label: "나비" }, { id: "spark", label: "반짝이" }, { id: "sun", label: "해" }] as const;
 export type Sticker = (typeof STICKERS)[number]["id"];
-// x, y는 가운데 자리, size는 글자 크기나 그림의 폭(px), turn은 기울기(도)
-type Spot = { id: number; x: number; y: number; size: number; turn: number };
+// x, y는 가운데 자리, size는 글자 크기나 그림의 폭(px), turn은 기울기(도), sx와 sy는 옆과 위아래로 늘인 배수다
+type Spot = { id: number; x: number; y: number; size: number; turn: number; sx: number; sy: number };
 export type Piece = Spot & ({ kind: "text"; text: string; color: string } | { kind: "sticker"; sticker: Sticker });
 // 손가락으로 칠한 자국. points는 x, y가 번갈아 든 자리다. color가 없으면 지우개다
 export type Stroke = { id: number; kind: "stroke"; color: string | null; width: number; points: number[] };
@@ -179,9 +179,31 @@ function lines(g: G, text: string, size: number) {
 }
 // 한 조각이 차지하는 폭과 높이. 누른 자리를 찾고 고른 표시를 그릴 때 쓴다
 function box(g: G, t: Piece): [number, number] {
-  if (t.kind === "sticker") return [t.size, t.size];
+  if (t.kind === "sticker") return [t.size * t.sx, t.size * t.sy];
   const rows = lines(g, t.text, t.size);
-  return [Math.max(t.size, ...rows.map((r) => g.measureText(r).width)) + 30, rows.length * t.size * 1.25 + 20];
+  return [Math.max(t.size, ...rows.map((r) => g.measureText(r).width)) * t.sx + 30, rows.length * t.size * 1.25 * t.sy + 20];
+}
+// 고른 조각 둘레의 손잡이 여덟 개. 작은 글도 가운데를 잡아 옮길 수 있게 바깥으로 조금 띄우고, 종이 밖으로 나가면 가장자리에 붙인다
+export type Grip = { hx: number; hy: number; x: number; y: number };
+function grips(g: G, t: Piece): Grip[] {
+  const [w, h] = box(g, t), a = (t.turn * Math.PI) / 180, keep = (n: number) => Math.min(SIZE - 34, Math.max(34, n));
+  return [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([hx, hy]) => {
+    const x = hx * (w / 2 + 45), y = hy * (h / 2 + 45);
+    return { hx, hy, x: keep(t.x + x * Math.cos(a) - y * Math.sin(a)), y: keep(t.y + x * Math.sin(a) + y * Math.cos(a)) };
+  });
+}
+export function findGrip(g: G, t: Piece, x: number, y: number) {
+  const near = grips(g, t).map((p) => ({ p, far: Math.hypot(p.x - x, p.y - y) })).sort((a, b) => a.far - b.far)[0];
+  return near.far < 72 && near.far < Math.hypot(t.x - x, t.y - y) ? near.p : undefined;
+}
+// 손잡이를 dx, dy만큼 끌었을 때의 모양. 반대쪽 끝은 제자리에 두고, 모서리는 가로세로 비율을 지킨다
+export function stretch(g: G, t: Piece, { hx, hy }: Grip, dx: number, dy: number): Piece {
+  const [w, h] = box(g, t), a = (t.turn * Math.PI) / 180, fit = (n: number) => Math.min(2400, Math.max(60, n));
+  const mx = (dx * Math.cos(a) + dy * Math.sin(a)) * hx, my = (dy * Math.cos(a) - dx * Math.sin(a)) * hy;
+  let kx = hx ? fit(w + mx) / w : 1, ky = hy ? fit(h + my) / h : 1;
+  if (hx && hy) kx = ky = Math.min(2400 / Math.max(w, h), Math.max(60 / Math.min(w, h), 1 + (mx / w + my / h) / 2));
+  const x = (hx * w * (kx - 1)) / 2, y = (hy * h * (ky - 1)) / 2;
+  return { ...t, sx: t.sx * kx, sy: t.sy * ky, x: t.x + x * Math.cos(a) - y * Math.sin(a), y: t.y + x * Math.sin(a) + y * Math.cos(a) };
 }
 // 누른 자리에 있는 조각. 겹치면 맨 위의 것이고, 작은 것도 누르기 쉽게 조금 넓게 본다
 export function find(g: G, items: Item[], x: number, y: number) {
@@ -212,6 +234,7 @@ export function drawCard(g: G, card: Card, chosen?: number) {
   border(g, card.frame);
   // 넣은 차례대로 겹친다. 나중에 칠한 색이 먼저 붙인 그림 위에 온다
   for (const t of layers(card.items)) if (t instanceof HTMLCanvasElement) g.drawImage(t, 0, 0); else at(g, t.x, t.y, (t.turn * Math.PI) / 180, 1, () => {
+    g.scale(t.sx, t.sy);
     if (t.kind === "text") words(g, t.text, t.size, t.color);
     else g.drawImage(stamp(t.sticker), (-t.size * 2) / 3, (-t.size * 2) / 3, (t.size * 4) / 3, (t.size * 4) / 3);
   });
@@ -221,6 +244,7 @@ export function drawCard(g: G, card: Card, chosen?: number) {
     g.lineWidth = 12; g.strokeStyle = "#fff"; g.strokeRect(-w / 2, -h / 2, w, h);
     g.lineWidth = 7; g.strokeStyle = "#bf3f17"; g.setLineDash([26, 16]); g.strokeRect(-w / 2, -h / 2, w, h);
   });
+  if (t && t.kind !== "stroke") for (const p of grips(g, t)) { g.beginPath(); g.arc(p.x, p.y, 25, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 9; g.strokeStyle = "#bf3f17"; g.stroke(); }
   g.restore();
 }
 export const loadFont = () => document.fonts.load(`800 100px "NanumSquare Web"`, "가").catch(() => []);

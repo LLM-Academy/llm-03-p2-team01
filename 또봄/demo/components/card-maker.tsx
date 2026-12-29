@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { BRUSHES, COLORS, drawCard, drawSticker, find, FRAMES, loadFont, SIZE, STICKERS, type Card, type Piece, type Sticker } from "@/lib/card";
+import { BRUSHES, COLORS, drawCard, drawSticker, find, findGrip, FRAMES, loadFont, SIZE, STICKERS, stretch, type Card, type Grip, type Piece, type Sticker } from "@/lib/card";
 import { shrink } from "@/lib/shrink";
 import { useBack, useDraft } from "./shell";
 import { Problem, useAction, useBackClose } from "./ui";
 
 // 사진 만들기: 빈 종이에서 시작해 색을 칠하고 글, 배경, 그림, 테두리를 마음대로 놓는다. 도구를 칸으로 나누지 않고 한 화면에 모두 펼쳐 둔다.
 // 고른 사진과 쓴 글은 기기에만 있고 서버나 AI로 보내지 않는다.
-// 색이나 지우개를 고르면 종이를 문질러 칠하거나 칠한 것을 지운다. 붙인 것을 톡 누르면 칠하기가 꺼지고, 그것을 끌어 옮기거나 고칠 수 있다.
+// 색이나 지우개를 고르면 종이를 문질러 칠하거나 칠한 것을 지운다. 붙인 것을 톡 누르면 칠하기가 꺼지고, 그것을 끌어 옮기거나 둘레의 손잡이를 끌어 늘이고 줄일 수 있다.
 const BLANK: Card = { color: "#ffffff", photo: null, frame: "none", items: [] };
 const CELLS = "grid grid-cols-4 gap-[3px] min-[350px]:grid-cols-8"; // 여덟 개를 한 줄에 놓고, 아주 좁은 화면에서는 두 줄로 나눈다
 const cell = (on: boolean) => `grid h-[max(48px,2.4rem)] min-w-0 cursor-pointer place-items-center rounded-xl border-2 ${on ? "border-bark bg-honey ring-2 ring-bark" : "border-line bg-white"}`;
@@ -47,7 +47,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
   const { busy, error, act } = useAction();
   const view = useRef<HTMLCanvasElement>(null);
   const write = useRef<HTMLTextAreaElement>(null);
-  const drag = useRef<{ kind: "move"; id: number; dx: number; dy: number; tag: string } | { kind: "paint"; x: number; y: number; hit?: number; tag: string; id?: number } | null>(null);
+  const drag = useRef<{ kind: "move"; id: number; dx: number; dy: number; tag: string } | { kind: "size"; grip: Grip; from: Piece; x: number; y: number; tag: string } | { kind: "paint"; x: number; y: number; hit?: number; tag: string; id?: number } | null>(null);
   const item = card.items.find((t): t is Piece => t.id === chosen && t.kind !== "stroke");
   const text = item?.kind === "text" ? item : undefined;
   const painted = card.items.some((t) => t.kind === "stroke" && t.color);
@@ -60,9 +60,9 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
   const fix = (edit: (t: Piece) => Piece, id = chosen, tag = "") => change((c) => ({ ...c, items: c.items.map((t) => (t.id === id && t.kind !== "stroke" ? edit(t) : t)) }), tag);
   const drop = (id = chosen, tag = "") => { change((c) => ({ ...c, items: c.items.filter((t) => t.id !== id) }), tag); setChosen(undefined); };
   const nextId = Math.max(0, ...card.items.map((t) => t.id)) + 1;
-  const add = (make: (spot: { id: number; x: number; y: number; turn: number }) => Piece, tag = "") => {
+  const add = (make: (spot: { id: number; x: number; y: number; turn: number; sx: number; sy: number }) => Piece, tag = "") => {
     const step = ((nextId - 1) % 4) * 60; // 새로 붙인 것이 앞의 것을 꼭 덮지 않게 조금씩 비껴 놓는다
-    change((c) => ({ ...c, items: [...c.items, make({ id: nextId, x: SIZE / 2 + step, y: SIZE / 2 + step, turn: 0 })] }), tag);
+    change((c) => ({ ...c, items: [...c.items, make({ id: nextId, x: SIZE / 2 + step, y: SIZE / 2 + step, turn: 0, sx: 1, sy: 1 })] }), tag);
     setChosen(nextId);
     setBrush(undefined);
   };
@@ -102,6 +102,12 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
       if (!hit) stroke(x, y);
       return;
     }
+    const grip = item && findGrip(e.currentTarget.getContext("2d")!, item, x, y);
+    if (grip) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { kind: "size", grip, from: item, x, y, tag: `size${e.timeStamp}` };
+      return;
+    }
     setChosen(hit?.id);
     if (!hit) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -116,6 +122,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
       if (d.id === undefined && Math.hypot(x - d.x, y - d.y) < 30) return;
       return stroke(x, y);
     }
+    if (d.kind === "size") { const next = stretch(e.currentTarget.getContext("2d")!, d.from, d.grip, x - d.x, y - d.y); return fix(() => next, d.from.id, d.tag); }
     fix((t) => ({ ...t, x: inside(x + d.dx), y: inside(y + d.dy) }), d.id, d.tag);
   };
   const up = () => {
