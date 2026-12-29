@@ -174,7 +174,7 @@ export async function buddy() {
 // 살아온 이야기를 들려주면 책에 남길지 묻고, 적은 글을 확인한 뒤에만 남긴다. 자녀에게 보여줄 이야기도 본인이 고른다
 async function book() {
   const g = await open(4);
-  await listen(g, ["어릴 때 영도에 살았어요", null, null, "바다에서 놀았어요"]);
+  await listen(g, ["어릴 때 영도에 살았어요"]);
   await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 100); }; });
   await g.goto("/");
   await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
@@ -191,7 +191,7 @@ async function book() {
   await shot(g, "book-draft");
   assert.match(ai.books.at(-1).contents[0].parts[0].text, /어르신: 어릴 때 영도에 살았어요/);
   assert.equal((await (await g.request.get("/api/book")).json()).length, 0); // 확인하기 전에는 저장하지 않는다
-  assert.equal(await g.getByText("바다에서 놀았어요").count(), 0);
+  await g.evaluate(() => { window.say.push("바다에서 놀았어요"); }); // 마이크가 꺼져 있을 때 넣어, 남긴 뒤에 켜진 마이크가 듣는다
   await btn(g, "이대로 남기기").click();
   // 남긴 뒤에는 봄이가 알려 주고 대화를 이어 간다
   await g.waitForFunction(() => window.read.at(-1).startsWith("이야기책에 남겼어요"));
