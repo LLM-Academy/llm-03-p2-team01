@@ -3,12 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talkInput, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { helpFor } from "../lib/buddy.ts";
+import { helpFor, mixHelp } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, welfareNow } from "../lib/daily.ts";
@@ -589,10 +589,16 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   const long = Array.from({ length: 41 }, (_, i) => ({ me: i % 2 === 0, text: `말 ${i}` }));
   const sent = ask(long);
   assert.deepEqual([sent.length, sent[0], sent.at(-1)], [19, { me: true, text: "말 22" }, { me: true, text: "말 40" }]);
-  for (let k = 0; k < 49; k++) ask();
-  status(429, () => ask());
+  // 대답을 받은 것만 하루 횟수로 세고, 보낸 횟수는 따로 막는다
+  for (let k = 1; k < TALK_LIMIT.each; k++) ask();
+  ask();
+  for (let k = 0; k < TALK_LIMIT.each; k++) talked(db, u(1)!);
+  assert.throws(() => ask(), /50번을 다 쓰셨어요/);
+  run(db, "DELETE FROM events WHERE name='talk'");
+  for (let k = TALK_LIMIT.each + 1; k < TALK_LIMIT.tries; k++) ask();
+  assert.throws(() => ask(), /이야기하기가 어려워요/);
   // 나눈 말은 저장하지 않는다
-  assert.deepEqual(db.prepare("SELECT DISTINCT target FROM events WHERE name='talk'").all().map((e) => e.target), [null]);
+  assert.deepEqual(db.prepare("SELECT DISTINCT target FROM events WHERE name LIKE 'talk%'").all().map((e) => e.target), [null]);
   call(1, "POST me/speech", { on: false });
   assert.equal(u(1)!.talk_at, null);
 });
@@ -817,8 +823,11 @@ test("주민번호 앞자리 오른쪽을 지울 곳으로 찾는다", () => {
 
 test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () => {
   for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
-  for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
+  for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "숨도 못 쉬겠어요", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
   for (const t of ["배고파 죽겠어요", "마음이 아파요", "무릎이 아파요", "숨은 이야기 해 줄까"]) assert.equal(helpFor(t), null, t);
+  // 둘 다 있으면 119와 109를 함께 보여준다. AI의 판단과 서버의 판단이 달라도 같다
+  for (const t of ["죽고 싶고 지금 숨도 못 쉬겠어", "가슴이 너무 아파서 죽고 싶어"]) assert.equal(helpFor(t), "both", t);
+  assert.deepEqual([mixHelp("109", "119"), mixHelp("both", "109"), mixHelp(null, "119"), mixHelp("109", null), mixHelp("109", "109"), mixHelp(null, null)], ["both", "both", "119", "109", "109", null]);
 });
 
 test("박금자의 편지함에는 상태가 다른 가상 대화 세 개가 있고, 추천에는 나오지 않는다", () => {
