@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
+import { Pinned } from "@/components/pinned";
 import { useMe } from "@/components/shell";
 import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, stopSound, useAction, useApi, useBackClose, wakeVoice, WIDE, type Person, type Voice } from "@/components/ui";
 import { REPORT_REASONS } from "@/lib/options";
@@ -22,6 +23,8 @@ const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 // 편지지 테마의 색. 이 화면에서만 쓴다.
 const DESK = "bg-[#f4eadb]"; // 편지를 올려 둔 바탕
 const FLAP = "#f7ecdb", FOLD = "#ead9bd", EDGE = "#b59a70"; // 봉투
+// 줄 간격(--gap)에 맞춰 편지지의 줄을 긋는다. 색은 --rule이다.
+const RULED = "bg-[repeating-linear-gradient(transparent_0_calc(var(--gap)-2px),var(--rule)_calc(var(--gap)-2px)_var(--gap))]";
 // 봉투를 붙인 빨간 밀랍과 하트
 const Heart = () => <><circle cx="60" cy="46" r="16" fill="#b8322a" /><path d="M60 55c-7-4.5-10-7.8-10-11.5a5.4 5.4 0 0 1 10-3 5.4 5.4 0 0 1 10 3c0 3.7-3 7-10 11.5z" fill="#fdeee4" /></>;
 // 우표. 받은 편지에는 꽃, 내가 쓴 편지에는 잎을 그린다.
@@ -35,6 +38,22 @@ const Stamp = ({ mine }: { mine: boolean }) => (
       <g><path d="M26 34v14M26 44c5 0 8-2 9-5" fill="none" stroke="#4c7355" strokeWidth="2" />{[0, 72, 144, 216, 288].map((d) => <ellipse key={d} cx="26" cy="18.5" rx="5" ry="6.5" fill="#e0607a" transform={`rotate(${d} 26 26)`} />)}<circle cx="26" cy="26" r="4" fill="#ffcc00" /></g>
     )}
   </svg>
+);
+// 편지지의 맨 윗줄: 받는 사람, 소인, 우표
+const Top = ({ to, at, mine = false }: { to: string; at: number; mine?: boolean }) => (
+  <div className="flex flex-wrap items-center justify-end gap-2">
+    <p className="min-w-0 flex-[1_1_5.5rem] font-bold">{to} 님께,</p>
+    <p className="w-min -rotate-6 [overflow-wrap:normal] rounded-[50%] border-2 border-wheat px-2 py-1.5 text-center text-[max(19px,.95rem)] leading-none font-bold text-soft">{letterTime(at)}</p>
+    <Stamp mine={mine} />
+  </div>
+);
+// 맨 위 '뒤로' 줄에 겹쳐 놓는다. 보이지 않는 첫 칸이 '뒤로' 자리를 비운다. 글자를 크게 키워 한 줄에 들어가지 않으면 다음 줄로 내려간다.
+const Bar = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+  <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center gap-x-1.5 border-b-2 border-line bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] py-2 pr-2 pl-5">
+    <span aria-hidden="true" className="btn line invisible"><span className="w-[14px]" />뒤로</span>
+    <h1 className="line-clamp-2 min-w-0 flex-[1_1_3.2rem] text-center text-[max(19px,min(1.05rem,5.2vw))]!">{title}</h1>
+    {children}
+  </div>
 );
 // 대화창에 도착하는 닫힌 봉투
 const Sealed = ({ width = 132 }: { width?: number }) => (
@@ -146,6 +165,7 @@ export default function Letters() {
   const [opening, setOpening] = useState(false); // 봉투가 그 자리에서 열리는 중
   const seat = useRef<HTMLSpanElement>(null); // 큰 봉투
   const paper = useRef<HTMLElement>(null); // 펼친 편지지
+  const words = useRef<HTMLParagraphElement>(null); // 펼친 편지의 글
   const lift = useRef({ y: 0, width: 0 }); // 화면에서 큰 봉투의 세로 가운데와 접힌 편지지의 너비
   const [reading, setReading] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -190,6 +210,20 @@ export default function Letters() {
     el.style.setProperty("--from", `${lift.current.y - box.top - Math.min(box.height / 2, 8 * rem)}px`);
     el.style.setProperty("--fit", `${lift.current.width / el.offsetWidth}`);
   }, [reading]);
+  // 새 편지는 화면을 내리지 않고 다 보이게 한다. 넘치면 글자를 조금씩 줄이되 다른 화면의 글보다 작게 하지는 않는다. 그래도 넘치는 긴 편지만 화면을 내려 읽는다.
+  useLayoutEffect(() => {
+    if (!reading) return;
+    const fit = () => {
+      for (const size of [1.4, 1.3, 1.2, 1.1]) {
+        if (!words.current) return;
+        words.current.style.fontSize = `${size}rem`;
+        if (document.body.offsetHeight <= innerHeight) return;
+      }
+    };
+    fit();
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, [reading]);
   // 열지 못하면 저절로 다시 하지 않고 봉투를 눌러 열게 한다.
   const next = fresh && !reading && !busy && !problem ? sealed.at(-1) : undefined;
   const openNext = useRef(() => {});
@@ -225,25 +259,30 @@ export default function Letters() {
 
   const letter = letters.find((l) => l.id === reading);
   if (reading) return letter ? (
-    // 제목 칸과 버튼 칸이 남는 높이를 똑같이 나눠 편지가 화면 가운데에 온다. 긴 편지는 위에서부터 이어진다.
-    <div className="page grow">
-      <h1 className="grow basis-0">{user.nick} 님이 보낸 편지</h1>
-      <div className="letter">
-        <article ref={paper} className="unfold mx-auto flex w-[88%] flex-col gap-4 rounded-lg border-2 border-line bg-white px-4 py-6 shadow-lg">
-          <p className="text-[1.28rem] text-soft">{letterDay(letter.at)} {letterTime(letter.at)}</p>
-          <p className="paper text-[1.53rem] whitespace-pre-wrap">{letter.text ?? "예전에 남긴 목소리예요."}</p>
-        </article>
-      </div>
-      {/* 안내가 나와도 편지가 밀리지 않게 '뒤로' 줄 아래에 띄운다. */}
-      {finished ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
-      <div className="after flex grow basis-0 flex-col gap-6">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-3 [&>button]:px-2">
-          <Listen auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
-          {letter.voice ? null : <Listen text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
+    // 대화창과 같은 편지지다. 편지는 맨 윗줄과 버튼 줄 사이의 가운데에 오고, 버튼은 늘 하단 메뉴 바로 위에 보인다.
+    <>
+      <Bar title={`${user.nick} 님이 보낸 편지`} />
+      <div className={`page grow gap-3! pt-3! pb-0! ${DESK}`}>
+        <div className="flex grow flex-col justify-center text-[1.2rem]">
+          <div className="letter">
+            <article ref={paper} className="unfold flex flex-col gap-2 rounded-3xl border-2 border-line bg-[#fffdf8] px-4 py-3 shadow-md">
+              <Top to={me.nick} at={letter.at} />
+              <p ref={words} className={`leading-[1.6em] whitespace-pre-wrap ${RULED} [--gap:1.6em] [--rule:#e6dccb]`}>{letter.text ?? "예전에 남긴 목소리예요."}</p>
+              <p className="text-right font-bold text-soft">- {user.nick} 올림</p>
+            </article>
+          </div>
         </div>
-        <button className="btn main" onClick={closeLetter}>다 봤어요</button>
+        {/* 안내가 나와도 편지가 밀리지 않게 '뒤로' 줄 아래에 띄운다. */}
+        {finished ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
+        <Pinned>
+          <div className="after -mx-2 grid grid-cols-[repeat(auto-fit,minmax(min(4.4rem,45%),1fr))] gap-2 [&>button]:px-1! [&>button]:leading-tight">
+            <Listen auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
+            {letter.voice ? null : <Listen text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
+            <button className="btn main" onClick={closeLetter}>다 봤어요</button>
+          </div>
+        </Pinned>
       </div>
-    </div>
+    </>
   ) : (
     <div className="page">
       <h1>지워진 편지예요</h1>
@@ -262,12 +301,7 @@ export default function Letters() {
 
   return (
     <>
-    {/* 맨 위 '뒤로' 줄에 겹쳐 놓는다. 보이지 않는 첫 칸이 '뒤로' 자리를 비운다. 글자를 크게 키워 한 줄에 들어가지 않으면 다음 줄로 내려간다. */}
-    <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center gap-x-1.5 border-b-2 border-line bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] py-2 pr-2 pl-5">
-      <span aria-hidden="true" className="btn line invisible"><span className="w-[14px]" />뒤로</span>
-      <h1 className="line-clamp-2 min-w-0 flex-[1_1_3.2rem] text-center text-[max(19px,min(1.05rem,5.2vw))]!">{user.nick} 님과의 편지함</h1>
-      <RoomMenu user={user} id={id} got={data.letters.filter((l) => !l.mine && !l.sealed)} />
-    </div>
+    <Bar title={`${user.nick} 님과의 편지함`}><RoomMenu user={user} id={id} got={data.letters.filter((l) => !l.mine && !l.sealed)} /></Bar>
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
     <div className={`page grow gap-5! pt-4! text-[1.2rem] ${DESK}`}>
       <p className="text-[1rem] leading-snug text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 위의 ‘메뉴’에서 신고해 주세요.</p>
@@ -284,13 +318,8 @@ export default function Letters() {
                   <button className="flex w-full flex-col items-center gap-2 rounded-3xl border-2 border-sun bg-[#fffdf8] px-5 py-4 font-bold shadow-md" disabled={busy} onClick={() => { wakeVoice(); open(l); }}><Sealed />편지를 눌러보세요!</button>
                 ) : (
                   <article aria-label={l.mine ? "내가 쓴 편지" : `${user.nick} 님이 쓴 편지`} className={`flex flex-col gap-3 rounded-3xl border-2 px-4 py-4 shadow-md ${l.mine ? "border-[#ecd48a] bg-[#fff6d9]" : "border-line bg-[#fffdf8]"}`}>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <p className="min-w-0 flex-[1_1_5.5rem] font-bold">{l.mine ? user.nick : me.nick} 님께,</p>
-                      <p className="w-min -rotate-6 [overflow-wrap:normal] rounded-[50%] border-2 border-wheat px-2 py-1.5 text-center text-[max(19px,.95rem)] leading-none font-bold text-soft">{letterTime(l.at)}</p>
-                      <Stamp mine={l.mine} />
-                    </div>
-                    {/* 줄 간격에 맞춰 편지지의 줄을 긋는다. */}
-                    <p className={`text-[1.4rem] leading-[1.7em] whitespace-pre-wrap ${l.mine ? "[--rule:#ecd9a0]" : "[--rule:#e6dccb]"} bg-[repeating-linear-gradient(transparent_0_calc(1.7em-2px),var(--rule)_calc(1.7em-2px)_1.7em)]`}>{l.text ?? "예전에 남긴 목소리"}</p>
+                    <Top to={l.mine ? user.nick : me.nick} at={l.at} mine={l.mine} />
+                    <p className={`text-[1.4rem] leading-[1.7em] whitespace-pre-wrap ${RULED} [--gap:1.7em] ${l.mine ? "[--rule:#ecd9a0]" : "[--rule:#e6dccb]"}`}>{l.text ?? "예전에 남긴 목소리"}</p>
                     <p className="text-right font-bold text-soft">- {l.mine ? "나" : user.nick} 올림</p>
                     {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1.15rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
                   </article>
