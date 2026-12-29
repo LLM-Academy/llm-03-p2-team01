@@ -105,7 +105,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin"].includes(path)) ? null : (
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
-          <Link href="/" className="flex min-h-14 items-center text-[1.2rem] font-extrabold">또봄</Link>
+          <Link href="/" className="flex min-h-14 items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="또봄" width={484} height={447} className="h-[2.6rem] w-auto" />
+          </Link>
           {me && path === "/" ? <Bell count={data.unread.news} /> : null}
           {!me && path === "/" ? <Link href="/onboarding" className="flex min-h-14 shrink-0 items-center pl-3 font-bold underline underline-offset-4">가입하기</Link> : null}
         </header>
