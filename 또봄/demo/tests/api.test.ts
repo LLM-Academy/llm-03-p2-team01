@@ -14,14 +14,17 @@ import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
+import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
 import { pick, welfareFor } from "../lib/welfare.ts";
+import { SHORT_TITLES, shortTitle } from "../lib/welfare-titles.ts";
 
 let db: DB;
 let n = 0;
 beforeEach(() => {
   process.env.REQUIRE_ID = "1";
+  process.env.LETTER_NOW = "1"; // 도착 시각은 아래의 도착 검사에서만 본다
   db = openDb(":memory:");
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -162,7 +165,7 @@ test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 �
   assert.equal(fresh(), before - 1);
   // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
   assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
-  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["arrives", "at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
   assert.equal(top(1).sealed, false);
 });
 
@@ -213,6 +216,51 @@ test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 �
   status(409, () => call(1, `DELETE letters/${l}`));
   call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
   assert.deepEqual(state(), [false, false]);
+});
+
+test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 도착한다", (t) => {
+  const kst = (s: string) => Date.parse(`2026-12-${s}:00+09:00`);
+  for (const [sent, got] of [["28T00:30", "28T06:00"], ["28T05:59", "28T06:00"], ["28T06:00", "28T12:00"], ["28T11:59", "28T12:00"], ["28T12:00", "28T18:00"], ["28T18:00", "29T06:00"], ["28T23:50", "29T06:00"]]) assert.equal(nextDelivery(kst(sent)), kst(got), sent);
+
+  const { id, accept } = befriend();
+  t.mock.timers.enable({ apis: ["Date"], now: nextDelivery(Date.now()) + 1000 });
+  accept();
+  delete process.env.LETTER_NOW;
+  const go = (at: number) => t.mock.timers.setTime(at);
+  const box = (uid: number) => call(uid, `GET mailbox/${id}`);
+  const texts = (uid: number) => box(uid).letters.map((l: { text: string | null }) => l.text);
+  const count = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  // 날이 바뀌지 않게 다음 날 아침 9시부터 본다
+  const nine = Date.parse(`${new Date(Date.now() + 9 * 3_600_000 + DAY).toISOString().slice(0, 10)}T09:00:00+09:00`), noon = nine + 3 * 3_600_000;
+  go(nine);
+  const before = count(2);
+  const a = call(1, `POST mailbox/${id}/letters`, { text: "아침 편지" }).id;
+  // 도착 전: 보낸 사람은 도착할 때를 보고 지울 수 있고, 받는 사람은 온다는 것도 모른다
+  assert.deepEqual([box(1).letters[0].arrives, box(1).letters[0].erasable, box(1).wait], [noon, true, true]);
+  assert.deepEqual([texts(2), count(2), box(2).wait], [["반갑습니다"], before, false]);
+  assert.equal(call(2, "GET mailbox").boxes.find((c: { id: number }) => c.id === id).unread, 0);
+  status(404, () => call(2, `POST letters/${a}/open`));
+  // 같은 때에 서로 보낸 편지는 함께 도착하고, 도착한 뒤에 답장할 수 있다. 도착 전에는 내 편지를 지우는 데 영향을 주지 않는다
+  go(nine - 1000 * 60);
+  const c = call(2, `POST mailbox/${id}/letters`, { text: "엇갈린 편지" }).id;
+  go(noon - 1);
+  assert.deepEqual([box(1).letters.length, box(1).letters[0].erasable, box(1).wait], [2, true, true]);
+  go(noon);
+  assert.deepEqual([box(1).letters.map((l: { id: number }) => l.id).slice(0, 2), box(1).letters[0].at, box(1).wait], [[c, a], noon, false]);
+  assert.deepEqual([box(1).letters[1].arrives, box(1).letters[1].erasable, count(2)], [null, false, before + 1]);
+  // 대화방을 나갈 때 오고 있던 편지는 도착하면 보인다
+  call(2, `POST letters/${a}/open`);
+  const late = call(1, `POST mailbox/${id}/letters`, { text: "오후 편지" }).id;
+  call(2, `POST mailbox/${id}/leave`);
+  assert.deepEqual(texts(2), []);
+  go(noon + 6 * 3_600_000);
+  assert.deepEqual(box(2).letters.map((l: { id: number }) => l.id), [late]);
+  // 도착 전에 지운 편지는 배달하지 않는다
+  go(noon + 7 * 3_600_000);
+  const gone = call(2, `POST mailbox/${id}/letters`, { text: "잘못 쓴 편지" }).id;
+  call(2, `DELETE letters/${gone}`);
+  go(noon + DAY);
+  assert.ok(!box(1).letters.some((l: { id: number }) => l.id === gone));
 });
 
 test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
@@ -497,14 +545,22 @@ test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대�
   assert.deepEqual(welfareNow(Date.parse("2026-12-24T08:59:59+09:00")), []); // 보낼 때가 되기 전에는 없다
 });
 
+test("복지 소식의 제목은 내용을 한 문장으로 요약한다", () => {
+  assert.equal(shortTitle("gov24-SSE000000170", "기초연금"), "소득 하위 70%면 기초연금을 드려요");
+  assert.equal(shortTitle("gov24-SSE000000170", "기초연금 개편"), "기초연금 개편"); // 정부24의 제목이 바뀌면 요약한 제목을 쓰지 않는다
+  assert.equal(shortTitle("gov24-new", "새 혜택 (시범사업)"), "새 혜택");
+  assert.equal(shortTitle("gov24-new", "부산에 사는 어르신을 위한 겨울철 난방비 지원 사업"), "부산에 사는 어르신을 위한 겨울철…");
+  assert.ok(SHORT_TITLES.every((t) => t.length <= 26 && t.endsWith("요")));
+});
+
 test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하나씩 보낸다", () => {
-  const row = (id: string, org: string, more = {}) => ({ 서비스ID: id, 서비스명: `혜택 ${id}`, 서비스목적요약: "○ 어르신을 도와 드려요.", 소관기관명: org, 소관기관유형: org === "보건복지부" ? "중앙행정기관" : "시군구", 상세조회URL: "https://plus.gov.kr/x", 사용자구분: "개인", 서비스분야: "보건·의료", 지원대상: "○ 만 65세 이상", 전화문의: "보건소||복지과/051-000-0000", 신청기한: "상시신청", 수정일시: "20261201000000", ...more });
-  const rows = [row("n", "보건복지부"), row("b", "부산광역시"), row("h", "부산광역시 해운대구"), row("j", "부산광역시 중구"), row("seoul", "서울특별시 중구"), row("young", "보건복지부"), row("sixty", "보건복지부"), row("vet", "보건복지부", { 서비스명: "참전유공자 수당" }), row("metro", "부산교통공사", { 서비스목적요약: "만 65세 이상 노인, 국가유공자 등에게 요금 면제", 수정일시: "20251101000000" }), row("bad", "보건복지부", { 상세조회URL: "https://gov.kr.evil.com/" }), row("long", "보건복지부", { 지원대상: "가".repeat(61), 전화문의: "관할 세무서", 수정일시: "20251201000000" })];
+  const row = (id: string, org: string, more = {}) => ({ 서비스ID: id, 서비스명: `혜택 ${id}`, 서비스목적요약: "○ 어르신을 도와 드려요.", 소관기관명: org, 소관기관유형: org === "보건복지부" ? "중앙행정기관" : "시군구", 상세조회URL: "https://plus.gov.kr/x", 사용자구분: "개인", 서비스분야: "보건·의료", 전화문의: "보건소||복지과/051-000-0000", 수정일시: "20261201000000", ...more });
+  const rows = [row("n", "보건복지부"), row("b", "부산광역시"), row("h", "부산광역시 해운대구"), row("j", "부산광역시 중구"), row("seoul", "서울특별시 중구"), row("young", "보건복지부"), row("sixty", "보건복지부"), row("vet", "보건복지부", { 서비스명: "참전유공자 수당" }), row("metro", "부산교통공사", { 서비스목적요약: "만 65세 이상 노인, 국가유공자 등에게 요금 면제", 수정일시: "20251101000000" }), row("bad", "보건복지부", { 상세조회URL: "https://gov.kr.evil.com/" }), row("long", "보건복지부", { 전화문의: "관할 세무서", 수정일시: "20251201000000" })];
   const now = Date.parse("2027-01-10T10:00:00+09:00");
   const items = pick(rows, rows.map((r) => ({ 서비스ID: r.서비스ID, JA0110: ({ young: 18, sixty: 60 } as Record<string, number>)[r.서비스ID] ?? 65, JA0111: 120 })), now);
   assert.deepEqual(items.map((b) => [b.id, b.place]), [["gov24-h", "해운대구"], ["gov24-j", "중구"], ["gov24-b", "부산"], ["gov24-metro", "부산"], ["gov24-n", "전국"], ["gov24-long", "전국"]]);
-  assert.deepEqual([items[0].body, items[0].who, items[0].telName, items[0].tel, items[0].source], ["어르신을 도와 드려요. 신청 기한: 상시신청", "만 65세 이상", "복지과", "051-000-0000", "정부24, 부산광역시 해운대구 (2026년 12월 1일 수정)"]);
-  assert.deepEqual([items[5].tel, items[5].who], [undefined, "만 65세 이상. 자세한 조건은 아래에서 확인하세요."]);
+  assert.deepEqual([items[0].title, items[0].telName, items[0].tel, items[0].source], ["혜택 h", "복지과", "051-000-0000", "정부24, 부산광역시 해운대구 (2026년 12월 1일 수정)"]);
+  assert.equal(items[5].tel, undefined);
   const got = (id: number, gu: string | null, day: number) => welfareFor(db, { id, gu }, [], now + day * DAY, items).map((w) => w.id);
   assert.deepEqual(got(1, "해운대구", 0), ["gov24-h"]);
   assert.deepEqual(got(1, "해운대구", 0), ["gov24-h"]); // 같은 날 다시 봐도 하나다
@@ -721,7 +777,7 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
+test("인생 이야기는 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
   const page = (id: number) => call(id, "GET book").page;
   assert.deepEqual([page(1).shared, page(1).sample], [true, true]); // 가상 이야기
   assert.equal(page(2), null);
@@ -745,7 +801,7 @@ test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지
   assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book")!.n, 0);
 });
 
-test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
+test("인생 이야기 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
   const said = [{ me: true, text: "어릴 때 영도에 살았어요" }, { me: false, text: "바다가 가까웠겠네요." }];
   const ask = (lines: unknown = said, id = 2) => bookInput(db, getUser(db, id), { lines });
   status(401, () => bookInput(db, undefined, { lines: said }));
@@ -764,7 +820,7 @@ test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 
   assert.equal(draftOf("가".repeat(100), "영도에 살았어요", ok), null); // 지금까지의 글이 빠졌다
 });
 
-test("여러 쪽이던 이야기책은 한 편으로 합치고 보여주기는 끈다", () => {
+test("여러 쪽이던 인생 이야기는 한 편으로 합치고 보여주기는 끈다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "book-")), "old.sqlite");
   const old = openDb(file);
   old.exec("DELETE FROM book; CREATE TABLE book_pages (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, text TEXT, shared INTEGER, sample INTEGER, req_key TEXT, created_at INTEGER); INSERT INTO book_pages VALUES (1,1,'ㄱ','가상',1,1,NULL,1),(2,2,'ㄴ','하나.',1,0,'a',2),(3,2,'ㄷ','둘.',0,0,'b',3)");
