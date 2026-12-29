@@ -191,10 +191,8 @@ export default function FreeRoom() {
   return (
     <div className="page grow gap-4! pt-0! pb-0!">
       <div className="-mx-5 flex flex-col gap-3 border-b border-line bg-white px-5 py-3">
-        <div className="flex items-center gap-2">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-butter text-bark">{/* 홈에서 누른 찻잔 그림과 같다 */}<svg aria-hidden="true" viewBox="0 0 28 28" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 11h15v6a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM20 12h1.5a3 3 0 0 1 0 6H20M10 4v3M15 4v3" /></svg></span>
-          <h1 className="text-[1.3rem]!">이야기방</h1>
-        </div>
+        {/* 제목은 눈에 보이지 않고 화면을 읽어 주는 기기에만 알린다. 나갈 때는 하단 메뉴의 홈을 누른다. */}
+        <h1 className="sr-only">이야기방</h1>
         <div className="flex flex-wrap gap-2" role="group" aria-label="종류">
           {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} className="chip gap-1.5 border-wheat! px-4! text-[1.05rem] font-bold! aria-pressed:border-bark! aria-pressed:bg-bark" aria-pressed={kind === k} onClick={() => setKind(k)}>{kind === k ? <Tick className="size-[1.2rem]" /> : null}{KINDS[k]}</button>)}
         </div>
