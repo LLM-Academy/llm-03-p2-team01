@@ -10,7 +10,7 @@ export async function friends(s) {
   assert.equal(await a.getByText("친구가 되고 싶어 해요").count(), 0);
   await shot(a, "inbox");
   await a.goto("/friends");
-  await a.locator("[aria-controls=finder]").filter({ hasText: "받은 요청 1개" }).waitFor();
+  await a.locator("[aria-controls=finder]").filter({ hasText: /친구 요청\s*1개/ }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
   // 제목 '내 친구'는 화면에 보이지 않고 화면 읽기 프로그램에만 들린다
   assert.deepEqual(await a.getByRole("heading", { name: /^(내 )?친구$/ }).allTextContents(), ["내 친구"]);
@@ -34,10 +34,11 @@ export async function friends(s) {
   await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
   await a.goto("/friends");
   await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
-  assert.equal(await a.locator("[aria-controls=finder]").count(), 0); // 받은 요청이 없으면 친구 요청 상자도 없다
-  // 받은 요청이 없으면 편지함과 같은 여백(30px)만 두고 친구 목록이 온다
-  const first = await a.locator("main li").first().boundingBox();
-  assert.ok(Math.abs(first.y - 30) < 4, `친구 목록 위의 여백 ${first.y}`);
+  // 받은 요청이 없어도 친구 요청 상자는 목록 위에 있고, 개수와 펼치기는 없다
+  const none = await a.locator("main").getByText("받은 요청이 없어요").boundingBox();
+  assert.ok(none.y < (await a.locator("main li").first().boundingBox()).y);
+  assert.equal(await a.locator("[aria-controls=finder]").count(), 0);
+  assert.equal(await a.locator("main").getByText(/^\d+개$/).count(), 0);
   await shot(a, "friends-none");
   await b.goto("/friends");
   await b.locator("[aria-controls=finder]").click();
