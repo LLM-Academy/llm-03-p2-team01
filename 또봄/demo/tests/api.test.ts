@@ -158,9 +158,9 @@ test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 �
   call(2, `POST letters/${l.id}/open`);
   assert.deepEqual([top(2).sealed, top(2).text], [false, "비밀 이야기"]);
   assert.equal(fresh(), before - 1);
-  // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
-  assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
-  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  // 읽은 시각은 알리지 않고, 읽으면 지울 수만 없게 된다.
+  assert.equal(top(1).erasable, false);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "erasable", "id", "mine", "sealed", "text", "voice"]);
   assert.equal(top(1).sealed, false);
 });
 
@@ -198,19 +198,18 @@ test("상대의 답장이 왔거나 지난 대화의 편지는 지울 수 없다
   assert.deepEqual(erasable(1), []);
 });
 
-test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 오면 아무것도 없음으로 바뀐다", () => {
+test("보낸 편지는 상대가 읽기 전에만 지울 수 있고, 읽은 뒤와 답장이 온 뒤에는 지울 수 없다", () => {
   const { id, accept } = befriend();
   accept();
   const box = (uid: number) => call(uid, `GET mailbox/${id}`).letters;
-  assert.ok(!box(1).concat(box(2)).some((l: { coming: boolean }) => l.coming)); // 친구 요청의 첫 인사는 해당하지 않는다
   const l = call(1, `POST mailbox/${id}/letters`, { text: "편지", key: "s1" }).id;
-  const state = () => { const m = box(1).find((x: { id: number }) => x.id === l); return [m.erasable, m.coming]; };
-  assert.deepEqual(state(), [true, false]);
+  const erasable = () => box(1).find((x: { id: number }) => x.id === l).erasable;
+  assert.equal(erasable(), true);
   call(2, `POST letters/${l}/open`);
-  assert.deepEqual(state(), [false, true]);
+  assert.equal(erasable(), false);
   status(409, () => call(1, `DELETE letters/${l}`));
   call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
-  assert.deepEqual(state(), [false, false]);
+  assert.equal(erasable(), false);
 });
 
 test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {

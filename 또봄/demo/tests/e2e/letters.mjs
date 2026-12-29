@@ -168,15 +168,14 @@ export async function letters({ a, b, box }) {
   await btn(r, "뒤로").click();
   await btn(r, "편지 쓰기").waitFor();
   assert.equal(await r.getByText("편지가 정호 님께 도착했어요.").count(), 0);
-  // 상대가 읽으면 지우기가 "편지가 오는 중"으로 바뀐다
+  // 상대가 읽으면 지우기만 없어지고, 읽었다는 문구는 나오지 않는다
   const sentId = (await (await r.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text: "시장 앞에서 봬요.", key: "read" } })).json()).id;
   await erase.waitFor();
   const coming = r.getByText("편지가 오는 중···");
-  assert.equal(await coming.count(), 0);
   assert.ok((await b.request.post(`/api/letters/${sentId}/open`, { data: {} })).ok());
-  await coming.waitFor();
-  assert.equal(await erase.count(), 0);
-  await shot(r, "letters-coming");
+  await erase.waitFor({ state: "detached" });
+  assert.equal(await coming.count(), 0);
+  await shot(r, "letters-read");
   // 대화창을 보는 중에 온 편지는 말풍선 자리에 봉투로 오고, 읽다가 뒤로 가면 대화창으로 돌아온다
   await b.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text: "내일 봬요.", key: "late" } });
   await r.getByRole("listitem").filter({ has: seal }).waitFor();
@@ -189,7 +188,7 @@ export async function letters({ a, b, box }) {
   await sheet.waitFor();
   await r.goBack();
   await r.getByText("내일 봬요.").waitFor();
-  assert.equal(await erase.count() + await coming.count(), 0); // 답장이 오면 지우기도, 오는 중도 없다
+  assert.equal(await erase.count() + await coming.count(), 0); // 답장이 와도 지우기와 문구가 없다
   assert.equal(await seal.count(), 0);
   // 새 편지가 있는 대화를 누르면 아무것도 더 누르지 않아도 편지가 열리고 읽어 준다
   for (const [who, text, key] of [[r, "몇 시에 갈까요?", "ask"], [b, "장바구니 챙길게요.", "later"]]) assert.ok((await who.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text, key } })).ok());

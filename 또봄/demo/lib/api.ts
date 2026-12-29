@@ -140,7 +140,7 @@ function waiting(db: DB, me: User, id: number): boolean {
   const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
   return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
 }
-// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 읽으면 답장이 올 때까지 "편지가 오는 중"으로 보여준다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
+// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
 const newest = (db: DB, id: number) => one<{ n: number | null }>(db, "SELECT MAX(id) n FROM messages WHERE connection_id=?", id)!.n;
 // 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 그때의 마지막 편지 번호를 적어 두며, 상대의 편지함은 그대로다.
 const leftAt = (db: DB, me: User, id: number) => one<{ n: number | null }>(db, "SELECT MAX(e.target) n FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, id)!.n ?? 0;
@@ -653,7 +653,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
-        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
+        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
       }),
     };
   },
