@@ -16,13 +16,13 @@ export default function People() {
   if (!data) return <Loading error={error} reload={reload} />;
   const who = { id: data.id, nick: data.nick, admin: false };
   return (
-    <div className="page leaf gap-4! pt-1!">
+    <div className="page gap-4! pt-1!">
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <House who={who} size={72} />
           <div className="min-w-[min(9rem,100%)] flex-1"><h1 className="text-[1.3rem]!">{data.nick} 님</h1>{data.about.length ? <p className="leading-snug text-soft">{data.about.join(" · ")}</p> : null}</div>
         </div>
-        {data.mine || me.admin ? null : <div className="flex flex-col [&>button.btn]:border-bark [&>button.btn]:bg-sun [&>button.btn]:text-white"><Befriend who={who} tie={data.tie} onDone={reload} /></div>}
+        {data.mine || me.admin ? null : <div className="flex flex-col [&>button.btn]:border-bark [&>button.btn]:bg-sun [&>button.btn]:text-ink"><Befriend who={who} tie={data.tie} onDone={reload} /></div>}
       </section>
       <section>
         <h2>{data.mine ? "내가 올린 글" : "올린 글"} {data.posts.length}개</h2>
