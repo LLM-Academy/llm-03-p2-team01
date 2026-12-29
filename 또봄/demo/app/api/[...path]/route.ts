@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
-import { ApiError, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
+import { ApiError, bookInput, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
+import { draft } from "@/lib/book";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
@@ -47,10 +48,11 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     if (key === "POST ai/buddy") {
       const me = await currentUser();
-      const answer = await chat(talkInput(db, me, body, me ? undefined : await guestId()));
+      const answer = await chat(talkInput(db, me, body, me ? undefined : await guestId()), !!me);
       if (me && answer.text) talked(db, me);
       return Response.json(answer);
     }
+    if (key === "POST ai/book") return Response.json({ draft: await draft(bookInput(db, await currentUser(), body)) });
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
     const out = handle(db, me, req.method, path, body);

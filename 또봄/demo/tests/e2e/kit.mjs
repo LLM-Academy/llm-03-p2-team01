@@ -11,7 +11,7 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-"));
 export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [] };
+export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [] };
 const fake = http.createServer((req, res) => {
   // 정부24 혜택
   if (req.method === "GET") {
@@ -41,9 +41,13 @@ const fake = http.createServer((req, res) => {
       ai.asked.push(asked);
       return send(ai.broken ? 400 : 200, { text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" }, 300);
     }
+    if (rule.includes("받아 적는 도우미") && rule.includes("이야기책")) {
+      ai.books.push(asked);
+      return send(200, { title: "영도 살던 때", text: "어릴 때 영도에 살았어요." }, 300);
+    }
     // 말동무
     ai.talks.push(asked);
-    send(ai.asleep ? 503 : 200, { text: `${asked.contents.at(-1).parts[0].text.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none" }, 300);
+    send(ai.asleep ? 503 : 200, { text: `${asked.contents.at(-1).parts[0].text.slice(0, 20)} 그러셨군요. 조금 더 들려주시겠어요?`, help: "none", story: /어릴 때/.test(asked.contents.at(-1).parts[0].text) }, 300);
   });
 });
 let server;

@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { HelpCard } from "@/components/buddy-note";
-import { useMe } from "@/components/shell";
+import { useDraft, useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
-import { api, message, Problem, readAloud, stopSound, wakeVoice } from "@/components/ui";
+import { api, Listen, message, Problem, readAloud, stopSound, wakeVoice } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
@@ -18,10 +18,11 @@ const SCENE = "[--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.84)] [--t:m
 // 말씀이 없으면 차례로 다시 말을 걸고, 끝까지 없으면 마이크를 끈다. TV 소리를 계속 듣거나 하루 횟수를 쓰지 않게 하려는 것이다. AI를 부르지 않는 정해진 말이다.
 const NUDGES = [(says: string) => `다시 말씀드릴게요. ${says}`, () => "천천히 생각하셔도 돼요. 듣고 있을게요."];
 const REST = "지금은 쉬고 계신가 봐요. 마이크를 끌게요. 또 이야기하고 싶으시면 다시 듣기를 눌러 주세요.";
+const OFFER = "들려주신 이야기는 화면에서 이야기책에 남기기를 누르시면 남길 수 있어요.";
 const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
 // 들어오면 봄이가 먼저 소리로 인사한다. 봄이가 말을 마치면 마이크가 저절로 켜져 통화하듯 누르지 않고 말로만 주고받는다. 가장 최근에 주고받은 말만 보여준다.
-// 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다.
+// 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다. 회원이 이야기책에 남기기를 누르고 적은 글을 확인한 것만 저장한다.
 export default function BuddyTalk() {
   const { me, guest, refresh } = useMe();
   // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 이 화면에 있는 동안만 기억한다.
@@ -38,6 +39,15 @@ export default function BuddyTalk() {
   const [redo, setRedo] = useState(false); // 마지막 말을 다시 말하는 중
   const replay = useRef(false); // 듣던 것을 멈추고 봄이의 말을 다시 들려주는 중
   const now = useRef<Line[]>([]);
+  // 이야기책: 살아온 이야기를 들려주시면 남길지 여쭤본다. 거절하시면 이 화면에서는 다시 여쭤보지 않는다.
+  const [offer, setOffer] = useState(false);
+  const [page, setPage] = useState<{ title: string; text: string; key: string } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [bookError, setBookError] = useState("");
+  const refused = useRef(false);
+  const from = useRef(0); // 이미 책에 남긴 말 다음부터 옮긴다
+  const hush = useRef(false); // 책에 남기는 동안 마이크에 들어온 말은 버린다
+  useDraft(!!page);
   const alive = useRef(true);
   const foot = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
@@ -72,12 +82,15 @@ export default function BuddyTalk() {
     setWaiting(true);
     setError("");
     try {
-      const r = await api<{ text: string | null; help: Help }>("POST", "ai/buddy", guest ? { lines: now.current, agree: agreed } : { lines: now.current });
+      const r = await api<{ text: string | null; help: Help; story: boolean }>("POST", "ai/buddy", guest ? { lines: now.current, agree: agreed } : { lines: now.current });
       if (!alive.current) return;
       if (r.help) setHelp(r.help);
       if (r.text) {
         put([...now.current, { me: false, text: r.text }]);
-        say(r.text);
+        const fresh = r.story && !refused.current && !offer;
+        if (fresh) setOffer(true);
+        // 봄이의 말이 질문으로 끝나게, 안내는 마지막 질문 앞에 넣어 읽는다
+        say(fresh ? r.text.replace(/\s*([^.!?]*\?)?\s*$/, (_, q = "") => ` ${OFFER} ${q}`.trimEnd()) : r.text);
       } else setError(`지금은 ${BUDDY.name}가 쉬고 있어요. 조금 뒤에 다시 물어봐 주세요.`);
     } catch (e) {
       if (alive.current) setError(message(e));
@@ -85,13 +98,16 @@ export default function BuddyTalk() {
     if (alive.current) setWaiting(false);
   };
   const speech = useDictation((said) => {
+    if (hush.current) return;
     // 다시 말하기는 새 말씀이 들어온 뒤에야 마지막 말과 그 대답을 바꾼다. 말씀을 못 들었으면 그대로 남는다.
     const before = redo ? now.current.slice(0, now.current.findLastIndex((l) => l.me)) : now.current;
+    from.current = Math.min(from.current, before.length);
     quiet.current = 0;
     setLong(said.length >= LONG);
     put([...before, { me: true, text: said.slice(0, MAX) }]);
     ask();
   }, (text) => {
+    if (hush.current) return;
     const again = replay.current;
     replay.current = false;
     const last = now.current.findLast((l) => !l.me)?.text ?? BUDDY.hello;
@@ -101,8 +117,9 @@ export default function BuddyTalk() {
     else { setResting(true); readAloud(REST); }
   }, { typing: false, pause: PAUSE });
   // 새 말이나 칸이 하단 메뉴에 가리지 않게 따라 내려간다.
-  useEffect(() => { if (asking) notice.current?.scrollIntoView({ block: "start" }); else if (lines.length || error || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, speech.on]);
+  useEffect(() => { if (asking || page) notice.current?.scrollIntoView({ block: "start" }); else if (lines.length || error || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, page, offer, speech.on]);
   const listen = (again = false) => {
+    hush.current = false;
     setRedo(again);
     setTalking(false);
     setError("");
@@ -136,6 +153,38 @@ export default function BuddyTalk() {
     else api("POST", "me/talk", { on: true, speech: true }).then(refresh, (e) => setError(message(e)));
   };
 
+  const pause = () => { hush.current = true; clearTimeout(hello.current); stopSound(); setTalking(false); if (speech.on) speech.stop(); };
+  const write = async () => {
+    pause();
+    wakeVoice();
+    setBookError("");
+    setWriting(true);
+    try {
+      const { draft } = await api<{ draft: { title: string; text: string } | null }>("POST", "ai/book", { lines: now.current.slice(from.current) });
+      if (!alive.current) return;
+      if (draft) setPage({ ...draft, key: crypto.randomUUID() }); else setBookError("지금은 글로 옮기지 못했어요. 조금 뒤에 다시 눌러 주세요.");
+    } catch (e) {
+      if (alive.current) setBookError(message(e));
+    }
+    if (alive.current) setWriting(false);
+  };
+  // 책에 남기거나 그만두면 봄이가 한마디 하고 대화를 이어 간다.
+  const resume = (text: string) => { setPage(null); setOffer(false); setBookError(""); say(text, true); };
+  const keep = async () => {
+    setWriting(true);
+    setBookError("");
+    try {
+      await api("POST", "book", page!);
+      if (!alive.current) return;
+      from.current = now.current.length;
+      resume("이야기책에 남겼어요. 설정에 있는 내 이야기책에서 다시 보실 수 있어요. 또 들려주세요.");
+    } catch (e) {
+      if (alive.current) setBookError(message(e));
+    }
+    if (alive.current) setWriting(false);
+  };
+  const refuse = () => { refused.current = true; pause(); resume("알겠어요. 남기지 않을게요. 편하게 이야기해 주세요."); };
+
   if (me.admin) return <div className="page"><h1>{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
   const said = lines.findLast((l) => l.me)?.text;
   const retry = !!error && !!lines.at(-1)?.me;
@@ -155,13 +204,24 @@ export default function BuddyTalk() {
         <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)] gap-3! p-4! leading-snug">
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
-          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 남기지 않아요.</p>
+          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 {guest ? "" : "‘이야기책에 남기기’를 누르신 이야기만 남고, 나머지는 "}남기지 않아요.</p>
           <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
           {guest ? <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p> : null}
           <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
         </div>
-      ) : (
+      ) : page ? (
+        <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)]">
+          <p className="font-bold text-umber">{BUDDY.name}가 이렇게 적었어요. 아직 남기지 않았어요.</p>
+          <h2 className="break-keep">{page.title}</h2>
+          <p>{page.text}</p>
+          <Listen text={`${page.title}. ${page.text}`} auto={300} />
+          <p className="text-soft">남겨도 자녀에게 바로 보이지 않아요.</p>
+          <Problem text={bookError} />
+          <button className="btn main" disabled={writing} onClick={keep}>이대로 남기기</button>
+          <button className="btn line" disabled={writing} onClick={refuse}>남기지 않기</button>
+        </div>
+      ) : writing ? <p role="status" className="card flex-row! items-center gap-3! text-[1.2rem] font-bold"><span className="pulse size-4 shrink-0 rounded-full bg-bark" />{BUDDY.name}가 이야기를 적고 있어요</p> : (
         // 대화 칸. 풀밭이 살짝 비치는 연노란 바탕에 봄이의 말과 내 말을 함께 놓는다. 듣는 동안에도 봄이가 물은 말이 그대로 보인다.
         <section aria-label="대화" className="flex flex-col gap-2 rounded-3xl border-3 border-sun bg-butter/94 px-5 pt-2 pb-4 shadow-[0_4px_14px_rgb(42_38_32/.25)]">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -187,6 +247,14 @@ export default function BuddyTalk() {
           {long && !speech.on ? <p role="status" className="rounded-xl bg-white px-4 py-3">말씀이 길어 여기까지만 전했어요. 나머지는 이어서 말씀해 주세요.</p> : null}
           {error ? <div className="rounded-xl bg-white"><Problem text={error} /></div> : null}
           {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
+          {offer && !waiting && !speech.live ? (
+            <div className="flex flex-col gap-3 rounded-2xl bg-white p-4">
+              <p className="font-bold">들려주신 이야기를 이야기책에 남길까요?</p>
+              <Problem text={bookError} />
+              <button className="btn main" onClick={write}>이야기책에 남기기</button>
+              <button className="btn line" onClick={refuse}>괜찮아요</button>
+            </div>
+          ) : null}
           {speech.on ? (
             <>
               <p role="status" className="flex items-center gap-3 border-t-2 border-sun pt-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 shrink-0 rounded-full bg-coral" />{!speech.ready ? "마이크를 켜고 있어요" : redo ? "다시 말씀하세요" : "지금 말씀하세요"}</p>
