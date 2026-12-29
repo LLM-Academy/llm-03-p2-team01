@@ -353,6 +353,8 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
 }
 
 // AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
+// 회원의 하루 횟수(each)는 대답을 받았을 때만 센다. 보낸 횟수(tries)는 AI가 계속 실패할 때 끝없이 부르지 않게 막는다. 숫자는 가정이다.
+export const TALK_LIMIT = { each: 50, tries: 100 };
 // 봄이에게 보낼 말. 가장 최근 20줄만 보낸다.
 function talkLines(b: Body): Line[] {
   const all_ = Array.isArray(b.lines) ? (b.lines as unknown[]) : [];
@@ -371,11 +373,14 @@ export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string)
   member(me);
   if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
-  const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='talk'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= 50) fail(429, "오늘은 이야기를 많이 나눴어요. 내일 또 만나요.");
-  log(db, me.id, "talk", null);
+  const today = (name: string) => all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name=?", me.id, name).filter((e) => kstDay(e.created_at) === kstDay(Date.now())).length;
+  if (today("talk") >= TALK_LIMIT.each) fail(429, `오늘 이야기할 수 있는 ${TALK_LIMIT.each}번을 다 쓰셨어요. 내일 다시 이야기할 수 있어요.`);
+  if (today("talk_try") >= TALK_LIMIT.tries) fail(429, "오늘은 이야기하기가 어려워요. 내일 다시 눌러 주세요.");
+  log(db, me.id, "talk_try", null);
   return lines;
 }
+// 대답을 받은 뒤에 부른다.
+export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.

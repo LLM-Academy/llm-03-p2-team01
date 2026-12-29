@@ -41,6 +41,7 @@ http://localhost:3000 을 연다. AI 기능을 켜려면 `또봄/demo/.env.examp
 | [`또봄/business_plan/`](또봄/business_plan/Busan_Ttobom.md) | 사업계획서, [핵심기능](또봄/business_plan/Core_Features.md), [편지 기획서](또봄/business_plan/Letter_Feature.md) |
 | `또봄/presentation/` | 발표자료. `index.html`을 연다 |
 | [`또봄/research/`](또봄/research/README.md) | 조사 자료와 출처 |
+| [`또봄/ux_review/`](또봄/ux_review/봄이_대화_개선안.md) | 봄이 대화에 넣지 않은 제안과 어르신 시험 계획 |
 | `또봄/design/` | 캐릭터 원본, 색·글꼴·화면 참고 자료 |
 
 ## 팀원별 작업
