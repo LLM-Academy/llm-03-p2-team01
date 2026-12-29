@@ -46,7 +46,7 @@ const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
 // 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글, 이웃, 편지는 바로 앞에 보던 화면으로 간다.
-const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/scam": "/", "/inbox": "/", "/care": "/settings" };
+const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/book": "/settings" };
 const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/memory") : path.startsWith("/people/") ? (before ?? "/memory") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
 
 // 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.
@@ -120,7 +120,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
           {/* 손님에게는 설정이 없다. 친구와 편지함을 누르면 가입 화면으로 간다. */}
           {(me ? [...NAV, last] : NAV).map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/book", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-18 flex-col items-center justify-center gap-0.5 py-1 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>

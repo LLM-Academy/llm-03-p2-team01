@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book_pages"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES us
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
 -- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
+-- 내 이야기책. 본인이 남기기를 누른 글만 있다. shared는 본인이 자녀에게 보여주기로 고른 이야기다.
+CREATE TABLE IF NOT EXISTS book_pages (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, text TEXT NOT NULL, shared INTEGER NOT NULL DEFAULT 0,
+  sample INTEGER NOT NULL DEFAULT 0, req_key TEXT, created_at INTEGER NOT NULL, UNIQUE (user_id, req_key));
 `;
 
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
@@ -306,6 +310,10 @@ function seed(db: DB) {
   // 박금자의 가상 걸음 수: 어제와 오늘
   insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
   insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
+
+  // 박금자의 가상 이야기책
+  insert(db, "book_pages", { user_id: 1, title: "어머니와 국제시장", text: "어릴 때 어머니 손을 잡고 국제시장에 자주 갔어요. 사람이 많아서 어머니 치맛자락을 꼭 쥐고 다녔지요. 장을 다 보면 단팥죽을 한 그릇 사 주셨어요. 그 맛이 지금도 생각나요.", shared: 1, sample: 1, created_at: now - 9 * DAY });
+  insert(db, "book_pages", { user_id: 1, title: "처음 받은 월급", text: "스무 살에 신발 공장에 다녔어요. 첫 월급을 받아서 동생 운동화부터 샀지요. 동생이 그 신을 머리맡에 두고 잤어요.", sample: 1, created_at: now - 3 * DAY });
 
   const ends = midnight(now + 8 * DAY);
   insert(db, "festivals", { id: 1, title: THEMES[0], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
