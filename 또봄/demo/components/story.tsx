@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ROOMS } from "@/lib/options";
 import { Cheers, TOOL } from "./cheers";
 import { AddNeighbor } from "./greet";
 import { api, Confirm, House, PostPhoto, Said, type Person, type PostView } from "./ui";
@@ -37,11 +36,10 @@ const ago = (at: number) => {
   return m < 1 ? "방금 전" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : day.format(at);
 };
 
-// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(좋아요, 댓글) 순서다. 댓글을 누르면 바로 쓰는 화면으로 간다. 글만 따로 여는 화면은 없다. named: 글쓴이의 이름을 함께 보여준다.
+// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(꽃, 댓글) 순서다. 댓글을 누르면 바로 쓰는 화면으로 간다. 글만 따로 여는 화면은 없다. named: 글쓴이의 이름을 함께 보여준다.
 export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
   const mine = p.author.id === me;
-  // 종류는 누르는 것이 아니므로 버튼처럼 보이지 않게 때 옆에 글로 적는다.
-  const when = <>{ago(p.at)}{p.room ? <> · <b className="text-umber">{ROOMS[p.room]}</b></> : null}</>;
+  const when = ago(p.at);
   const who = <><House who={p.author} size={52} /><span className="min-w-0 flex-1"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block leading-snug text-soft">{when}</span></span></>;
   return (
     <article className="item border border-line p-4!">
