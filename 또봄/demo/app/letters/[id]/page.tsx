@@ -6,7 +6,7 @@ import Portrait from "@/components/portrait";
 import { useMe } from "@/components/shell";
 import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, useBackClose, wakeVoice, WIDE, type Person, type Voice } from "@/components/ui";
 
-type Letter = { id: number; mine: boolean; erasable: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
+type Letter = { id: number; mine: boolean; erasable: boolean; coming: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
 type Box = { user: Person; wait: boolean; letters: Letter[] };
 const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
@@ -237,6 +237,7 @@ export default function Letters() {
                 ) : (
                   <div className={`grid items-end gap-2 ${l.mine ? "grid-cols-[auto_minmax(0,max-content)]" : "grid-cols-[minmax(0,max-content)_auto]"}`}>{l.mine ? <>{side}{words}</> : <>{words}{side}</>}</div>
                 )}
+                {l.coming ? <p role="status" className="flex min-h-14 items-center px-2 text-[.95rem] font-bold text-soft">편지가 오는 중···</p> : null}
                 {l.sealed || (l.mine && !l.erasable) ? null : l.mine ? (
                   <Erase id={l.id} nick={user.nick} onDone={() => { setSent(false); reload(); }} />
                 ) : <div className="w-full text-[1.15rem]"><Safety who={user} kind="message" target={l.id} label="신고" wide onBlocked={() => router.push("/letters")} /></div>}
