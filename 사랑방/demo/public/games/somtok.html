@@ -60,8 +60,10 @@ function badge(g,sp){if(sp==='h'||sp==='v'){g.save();if(sp==='v')g.rotate(Math.P
 let SP={};const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 function sprite(k,sp,m,px){const q=k+(sp||'')+m+px;if(SP[q])return SP[q];const c=mk(px,px),g=c.getContext('2d');g.translate(px/2,px/2);g.scale(px/106,px/106);if(sp==='s')starry(g);else{if(sp)g.save(),g.scale(.86,.86);animal(g,k,m);if(sp){g.restore();badge(g,sp)}}return SP[q]=c}
 // ---------- 화면 ----------
+// 서비스 화면이 '뒤로' 버튼을 띄우는 맨 위 자리는 비워 둔다
+const TOP=+new URLSearchParams(location.search).get('top')||0;for(const p of document.querySelectorAll('.pan'))p.style.top=TOP+'px';
 let W,H,D,CS,BX,BY,bg;
-function size(){W=innerWidth;H=innerHeight;D=Math.min(3,devicePixelRatio||1);cv.width=W*D;cv.height=H*D;cv.style.width=W+'px';cv.style.height=H+'px';const w=Math.min(W-20,H-193,560);CS=Math.floor((w-16)/N);BX=Math.round((W-CS*N)/2);const all=CS*N+165;BY=Math.round(Math.max(151,(H-all)/2+145));const h=$('hud');h.style.width=CS*N+16+'px';h.style.top=BY-149+'px';$('gd').style.width=CS*N+20+'px';$('gd').style.top=BY-124+'px';SP={};
+function size(){W=innerWidth;H=innerHeight;D=Math.min(3,devicePixelRatio||1);cv.width=W*D;cv.height=H*D;cv.style.width=W+'px';cv.style.height=H+'px';const w=Math.min(W-20,H-193-TOP,560);CS=Math.floor((w-16)/N);BX=Math.round((W-CS*N)/2);const all=CS*N+165+TOP;BY=Math.round(TOP+Math.max(151,(H-all)/2+145));const h=$('hud');h.style.width=CS*N+16+'px';h.style.top=BY-149+'px';$('gd').style.width=CS*N+20+'px';$('gd').style.top=BY-124+'px';SP={};
  bg=mk(cv.width,cv.height);const g=bg.getContext('2d');g.scale(D,D);let q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,'#9fd6f8');q.addColorStop(.6,'#ffe3ec');g.fillStyle=q;g.fillRect(0,0,W,H);el(g,W*.84,H*.13,46,46,'#fff3b8');
  const cl=(a,b,s,c)=>{for(const [i,j,r]of[[-34,6,20],[-10,-6,28],[20,-2,24],[42,8,16]])el(g,a+i*s,b+j*s,r*s,r*s*.86,c)};cl(W*.16,H*.1,1.1,'#fff');cl(W*.62,H*.05,.8,'#ffffffcc');cl(W*.95,H*.33,1.3,'#ffffffcc');cl(W*.04,H*.4,1.2,'#ffffffb0');
  const hill=(y,a,f,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let i=0;i<W+8;i+=8)g.lineTo(i,H*y+Math.sin(i/W*TAU*f+a)*H*.035);g.lineTo(W,H);g.fill()};hill(.62,1,1,'#cfeecb');hill(.72,3,1.3,'#aee0ae');hill(.85,.5,1.1,'#8fd097');
