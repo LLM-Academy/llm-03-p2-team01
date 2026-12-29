@@ -41,9 +41,11 @@ export async function games({ a: p }) {
   assert.equal(await g.locator("#tip").isVisible(), false);
   await g.getByRole("button", { name: "2단계 시작하기" }).click();
   assert.equal(await frame.evaluate(() => window.game.goal), 40);
-  // 다시 들어오면 바로 시작하고, 연습하기로 다시 하거나 건너뛸 수 있다
+  // 처음 하는 사람은 연습을 건너뛸 수 있고, 다시 들어오면 바로 시작한다
+  await frame.evaluate(() => localStorage.removeItem("somtok-1"));
   await p.reload();
-  await g.getByRole("button", { name: "연습하기" }).click();
+  assert.equal(await g.getByRole("button", { name: "연습하기" }).count(), 0);
+  await g.getByRole("button", { name: "시작하기" }).click();
   await g.getByRole("button", { name: "건너뛰기" }).click();
   await g.getByText(/^\d+초$/).waitFor();
   await p.reload();
