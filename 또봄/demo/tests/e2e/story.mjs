@@ -335,7 +335,16 @@ export async function dictation() {
   const flower = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.text?.includes("베란다 화분")).id;
   await v.goto(`/posts/${flower}`);
   const post = v.getByRole("article").filter({ hasText: "베란다 화분" });
-  await post.getByRole("button", { name: "친구 요청하기" }).click();
+  const befriend = post.getByRole("button", { name: "친구 요청하기" });
+  // 뒤로와 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
+  for (const leave of [() => v.locator("header").getByText("뒤로").click(), () => v.evaluate(() => history.back())]) {
+    await befriend.click();
+    await post.getByText("님께 보낼 인사").waitFor();
+    await leave();
+    await befriend.waitFor();
+    assert.equal(new URL(v.url()).pathname, `/posts/${flower}`);
+  }
+  await befriend.click();
   // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
   await v.evaluate(() => window.say.splice(0, 9, "반갑습니다"));
   await post.getByRole("button", { name: "눌러서 말하기" }).click();
