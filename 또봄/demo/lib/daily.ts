@@ -11,11 +11,12 @@ export const MEMORIES: Memory[] = [
 ];
 
 export type Welfare = { id: string; title: string; body: string; who: string; tel: string; telName: string; source: string; url: string; until?: string };
-const WELFARE: Welfare[] = [
-  { id: "flu", title: "독감 예방접종이 무료예요", who: "만 65세 이상 (1961년 12월 31일 이전에 태어나신 분)", body: "2027년 4월 30일까지 가까운 지정 병원이나 보건소에서 맞을 수 있어요. 주소는 상관없어요. 가시기 전에 백신이 있는지 전화로 물어보세요.", tel: "1339", telName: "질병관리청 콜센터", source: "질병관리청 2026년 10월 2일 보도자료", url: "https://www.kdca.go.kr/bbs/kdca/41/312835/artclView.do", until: "2027-04-30" },
-  { id: "memory-check", title: "치매 검사를 무료로 받으세요", who: "만 60세 이상", body: "가까운 보건소 치매안심센터에 신분증을 가지고 가시면 첫 검사를 무료로 받을 수 있어요.", tel: "1899-9988", telName: "치매상담콜센터", source: "국민건강보험공단 웹진 2022년 9월호", url: "https://www.nhis.or.kr/static/alim/paper/oldpaper/202209/sub/16.html" },
-  { id: "phone", title: "휴대전화 요금을 깎아 드려요", who: "기초연금을 받으시는 분", body: "주민센터나 통신사에 신청하면 요금을 줄일 수 있어요. 알뜰폰은 안 될 수 있으니 먼저 전화로 물어보세요.", tel: "129", telName: "보건복지상담센터", source: "복지로 공지 (2018년 7월 13일 시행)", url: "https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1209854_1141.html" },
+// sent: 편지함의 복지 소식 알리미가 보내는 날. 그날 오전 9시(한국 시각)부터 보인다. 새 소식은 맨 아래에 한 줄 더한다. 보내는 날이 같으면 출처가 오래된 것부터 적는다.
+const WELFARE: (Welfare & { sent: string })[] = [
+  { id: "phone", sent: "2026-12-24", title: "휴대전화 요금을 깎아 드려요", who: "기초연금을 받으시는 분", body: "주민센터나 통신사에 신청하면 요금을 줄일 수 있어요. 알뜰폰은 안 될 수 있으니 먼저 전화로 물어보세요.", tel: "129", telName: "보건복지상담센터", source: "복지로 공지 (2018년 7월 13일 시행)", url: "https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1209854_1141.html" },
+  { id: "memory-check", sent: "2026-12-24", title: "치매 검사를 무료로 받으세요", who: "만 60세 이상", body: "가까운 보건소 치매안심센터에 신분증을 가지고 가시면 첫 검사를 무료로 받을 수 있어요.", tel: "1899-9988", telName: "치매상담콜센터", source: "국민건강보험공단 웹진 2022년 9월호", url: "https://www.nhis.or.kr/static/alim/paper/oldpaper/202209/sub/16.html" },
+  { id: "flu", sent: "2026-12-24", title: "독감 예방접종이 무료예요", who: "만 65세 이상 (1961년 12월 31일 이전에 태어나신 분)", body: "2027년 4월 30일까지 가까운 지정 병원이나 보건소에서 맞을 수 있어요. 주소는 상관없어요. 가시기 전에 백신이 있는지 전화로 물어보세요.", tel: "1339", telName: "질병관리청 콜센터", source: "질병관리청 2026년 10월 2일 보도자료", url: "https://www.kdca.go.kr/bbs/kdca/41/312835/artclView.do", until: "2027-04-30" },
 ];
 export const CHECKED = "2026년 12월 24일";
-// 기간이 끝난 소식은 저절로 빠진다.
-export const welfareNow = (now: number) => WELFARE.filter((w) => !w.until || now < Date.parse(`${w.until}T23:59:59+09:00`));
+// 보낼 때가 된 소식을 먼저 보낸 것부터 준다. 기간이 끝난 소식은 저절로 빠진다.
+export const welfareNow = (now: number) => WELFARE.map((w) => ({ ...w, at: Date.parse(`${w.sent}T09:00:00+09:00`) })).filter((w) => w.at <= now && (!w.until || now < Date.parse(`${w.until}T23:59:59+09:00`))).sort((x, y) => x.at - y.at);

@@ -1,0 +1,53 @@
+"use client";
+import { Fragment, useEffect, useRef } from "react";
+import { useMe } from "@/components/shell";
+import { api, letterDay, Listen, Loading, useApi } from "@/components/ui";
+import WelfareFace from "@/components/welfare-face";
+import type { Welfare } from "@/lib/daily";
+
+type News = Welfare & { at: number; unread: boolean };
+
+// 복지 소식 알리미의 대화방. 소식은 봉투 없이 바로 보이고, 답장이나 말하기는 없다.
+export default function WelfareRoom() {
+  const { refresh } = useMe();
+  const { data, error, reload } = useApi<{ checked: string; items: News[] }>("welfare", 5000);
+  const shown = useRef(false);
+  const news = data?.items.filter((w) => w.unread).map((w) => w.id).join() ?? "";
+  useEffect(() => {
+    if (!data || shown.current) return;
+    shown.current = true;
+    // 처음 들어왔을 때 아직 보지 않은 첫 소식을, 다 봤으면 마지막 소식을 보여준다.
+    const at = data.items.findIndex((w) => w.unread);
+    if (at) document.getElementById(`news-${data.items.at(at)?.id}`)?.scrollIntoView({ block: "start" });
+  }, [data]);
+  useEffect(() => {
+    if (news) api("POST", "welfare/read", {}).then(refresh, () => {}); // 실패하면 다음에 들어올 때 다시 적는다
+  }, [news, refresh]);
+  if (!data) return <Loading error={error} reload={reload} />;
+  return (
+    <div className="page grow text-[1.2rem]">
+      <h1 className="text-[1.7rem]!">복지 소식 알리미</h1>
+      <p className="text-soft">소식만 전해 드리는 곳이라 답장은 할 수 없어요. {data.checked}에 확인한 내용이니, 가시기 전에 전화로 물어보세요.</p>
+      {data.items.length ? null : <p className="text-soft">아직 온 소식이 없어요.</p>}
+      <ol className="flex flex-col gap-6">
+        {data.items.map((w, i) => (
+          <Fragment key={w.id}>
+            {i && letterDay(data.items[i - 1].at) === letterDay(w.at) ? null : <li className="self-center rounded-full bg-butter px-4 text-[1.15rem] text-umber">{letterDay(w.at)}</li>}
+            <li id={`news-${w.id}`} className="flex scroll-mt-24 flex-col gap-2">
+              <div className="flex items-center gap-2"><WelfareFace className="size-12" /><b>복지 소식 알리미</b></div>
+              <article className="flex flex-col gap-3 rounded-2xl rounded-tl-sm border border-line bg-white px-4 py-4">
+                <h2>{w.title}</h2>
+                <p className="font-bold text-bark">{w.who}</p>
+                <p>{w.body}</p>
+                <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
+                <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a>
+                <Listen text={`${w.title}. ${w.who}. ${w.body}`} label="소리로 듣기" />
+                <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}</p>
+              </article>
+            </li>
+          </Fragment>
+        ))}
+      </ol>
+    </div>
+  );
+}

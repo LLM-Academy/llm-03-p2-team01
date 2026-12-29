@@ -1,11 +1,12 @@
-// [홈] 첫 화면, 사기 조심, 복지 소식
+// [홈] 첫 화면, 사기 조심
 import assert from "node:assert/strict";
 import path from "node:path";
 import { open, btn, shot, shots, ok } from "./kit.mjs";
 
 export async function home({ a }) {
   await a.goto("/");
-  await a.getByText("오늘의 복지 소식").waitFor();
+  await a.getByRole("region", { name: "사기 조심" }).waitFor();
+  assert.equal(await a.getByText("복지 소식").count(), 0); // 편지함의 알리미가 전한다
   await a.evaluate(() => document.fonts.ready);
   assert.deepEqual(await a.evaluate(() => [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.weight).sort()), ["400", "700", "800"], "나눔스퀘어 세 굵기");
   await shot(a, "home");
@@ -18,12 +19,11 @@ export async function home({ a }) {
   const wide = tabs.splice(0, 2); // 위의 두 칸은 두 칸 너비
   assert.ok(wide[0].y + wide[0].height < wide[1].y && wide[1].y + wide[1].height < tabs[0].y && wide.every((t) => t.x === tabs[0].x && Math.abs(t.width - (tabs[1].x + tabs[1].width - tabs[0].x)) < 2), "위의 두 칸은 한 줄에 하나씩 넓어야 한다");
   assert.ok(tabs[0].y === tabs[1].y && tabs[0].x < tabs[1].x && Math.abs(tabs[0].width - tabs[1].width) < 3, "마지막 줄은 두 칸이어야 한다");
-  const welfare = await a.getByRole("link", { name: /오늘의 복지 소식/ }).boundingBox();
   const strip = await a.getByRole("region", { name: "사기 조심" }).boundingBox();
   const menu = await a.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
   const spare = menu.y - tabs[1].y - tabs[1].height;
   assert.ok(spare >= 0 && spare <= 24 && strip.y >= menu.y, `네 칸이 첫 화면을 채워야 한다 (남는 높이 ${spare}px)`);
-  assert.ok(tabs[1].y + tabs[1].height < strip.y && strip.y < welfare.y, "탭, 사기 조심, 복지 소식 순서여야 한다");
+  assert.ok(tabs[1].y + tabs[1].height < strip.y, "탭, 사기 조심 순서여야 한다");
   // 낮은 화면에서도 네 칸이 첫 화면에 모두 보인다
   for (const height of [740, 660]) {
     await a.setViewportSize({ width: 390, height });
@@ -65,8 +65,5 @@ export async function news() {
   await shot(t, "scam");
   await t.close();
   assert.equal(await d.getByRole("link", { name: /안부 알림|자녀 연락처/ }).count(), 0);
-  await d.goto("/welfare");
-  await d.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
-  await shot(d, "welfare");
-  ok("복지 소식, 사기 조심");
+  ok("사기 조심");
 }

@@ -1,14 +1,11 @@
 "use client";
-import { WelfareRow } from "@/components/daily";
 import HomeTabs from "@/components/home-tabs";
 import ScamTicker from "@/components/scam-ticker";
 import { useMe } from "@/components/shell";
 import { api, Loading, Problem, useAction, useApi } from "@/components/ui";
-import type { Welfare } from "@/lib/daily";
 
 type Home = {
   care: { on: boolean; name: string; alert: { status: string } | null } | null;
-  welfare: Welfare;
 };
 
 export default function Today() {
@@ -30,7 +27,6 @@ export default function Today() {
         <h1 className="sr-only">홈</h1>
         <HomeTabs admin={me.admin} />
         <ScamTicker />
-        <WelfareRow item={data.welfare} />
       </div>
     </>
   );

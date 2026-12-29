@@ -2,6 +2,33 @@
 import assert from "node:assert/strict";
 import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
 
+// 편지함 맨 위의 복지 소식 알리미. 읽기만 하고, 편지 봉투 없이 내용이 바로 보인다
+export async function welfare() {
+  const w = await open(1);
+  await w.goto("/letters");
+  const row = w.locator("main").getByRole("listitem").first();
+  await row.getByText("복지 소식 알리미").waitFor();
+  await row.getByText("개의 새 소식").waitFor();
+  await shot(w, "mailbox-welfare");
+  await row.getByRole("link").click();
+  await w.waitForURL(/letters\/welfare$/);
+  await w.getByRole("heading", { name: "복지 소식 알리미" }).waitFor();
+  await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
+  const news = await w.getByRole("article").count();
+  const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
+  assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");
+  assert.equal(await w.getByRole("textbox").count() + await w.getByRole("button", { name: /편지|쓰기|말로|차단|신고|나가기/ }).count(), 0);
+  await shot(w, "welfare");
+  await w.locator("header").getByRole("link", { name: "뒤로" }).click();
+  await w.waitForURL(/letters$/);
+  await row.getByText("복지 소식 알리미").waitFor();
+  await row.getByText("개의 새 소식").waitFor({ state: "detached" });
+  await w.goto("/welfare"); // 예전 주소도 대화방으로 간다
+  await w.waitForURL(/letters\/welfare$/);
+  await w.context().close();
+  ok("복지 소식 알리미");
+}
+
 export async function letters({ a, b, box }) {
   await btn(b, "편지 쓰기").click();
   await btn(b, "눌러서 말로 쓰기").waitFor();

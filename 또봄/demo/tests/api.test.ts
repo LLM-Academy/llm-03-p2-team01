@@ -37,11 +37,10 @@ const befriend = () => {
   return { id, accept: () => call(2, `PATCH connections/${id}`, { action: "accept" }) };
 };
 
-test("손님은 메인 화면과 복지 소식만 보고, 사람과 만나는 기능은 가입해야 한다", () => {
+test("손님은 메인 화면만 보고, 사람과 만나는 기능은 가입해야 한다", () => {
   const home = call(999, "GET home");
   assert.equal(home.care, null); // 안부 알림 같은 개인 정보는 없다
-  assert.ok(call(999, "GET welfare").items);
-  for (const r of ["GET meet", "GET friends", "GET mailbox", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
+  for (const r of ["GET welfare", "POST welfare/read", "GET meet", "GET friends", "GET mailbox", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
 });
 
 test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
@@ -105,6 +104,7 @@ test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", 
   const box = (uid: number) => call(uid, "GET mailbox").boxes.find((c: { id: number }) => c.id === id);
   const { letters } = call(2, `GET mailbox/${id}`);
   assert.equal(letters.length, 2);
+  call(2, "POST welfare/read"); // 편지만 센다
   assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
   call(2, `POST letters/${letters[0].id}/open`);
   assert.deepEqual([box(2).unread, box(2).last], [0, "안녕하세요"]);
@@ -412,6 +412,7 @@ test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
 });
 
 test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
+  call(1, "POST welfare/read"); // 편지만 센다
   assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 0, letters: 1, requests: 1 });
   assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
   assert.equal("requests" in call(1, "GET inbox"), false);
@@ -453,6 +454,19 @@ test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소�
   const ids = (d: string) => welfareNow(Date.parse(d)).map((w) => w.id);
   assert.ok(ids("2027-04-30T12:00:00+09:00").includes("flu"));
   assert.ok(!ids("2027-05-01T00:00:00+09:00").includes("flu"));
+});
+
+test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대화방을 열면 본인만 읽은 것이 된다", () => {
+  const letters = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  const sent = welfareNow(Date.now());
+  const [one1, two] = [letters(1), letters(2)];
+  assert.deepEqual([call(1, "GET mailbox").welfare.unread, call(1, "GET mailbox").welfare.last], [sent.length, sent.at(-1)!.title]);
+  assert.ok(call(1, "GET welfare").items.every((w: { unread: boolean; url: string }) => w.unread && w.url.startsWith("https://")));
+  call(1, "POST welfare/read");
+  call(1, "POST welfare/read"); // 두 번 열어도 괜찮다
+  assert.deepEqual([call(1, "GET mailbox").welfare.unread, letters(1), letters(2)], [0, one1 - sent.length, two]);
+  status(404, () => call(1, "POST welfare", { text: "안녕하세요" })); // 답장은 보낼 수 없다
+  assert.deepEqual(welfareNow(Date.parse("2026-12-24T08:59:59+09:00")), []); // 보낼 때가 되기 전에는 없다
 });
 
 test("사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
