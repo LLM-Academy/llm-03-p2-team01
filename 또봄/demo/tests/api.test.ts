@@ -11,10 +11,11 @@ import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor, mixHelp } from "../lib/buddy.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
-import { pickDay, welfareNow } from "../lib/daily.ts";
+import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
+import { pick, welfareFor } from "../lib/welfare.ts";
 
 let db: DB;
 let n = 0;
@@ -158,9 +159,9 @@ test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 �
   call(2, `POST letters/${l.id}/open`);
   assert.deepEqual([top(2).sealed, top(2).text], [false, "비밀 이야기"]);
   assert.equal(fresh(), before - 1);
-  // 읽은 시각은 알리지 않고, 읽으면 지울 수만 없게 된다.
-  assert.equal(top(1).erasable, false);
-  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
+  assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
   assert.equal(top(1).sealed, false);
 });
 
@@ -198,18 +199,19 @@ test("상대의 답장이 왔거나 지난 대화의 편지는 지울 수 없다
   assert.deepEqual(erasable(1), []);
 });
 
-test("보낸 편지는 상대가 읽기 전에만 지울 수 있고, 읽은 뒤와 답장이 온 뒤에는 지울 수 없다", () => {
+test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 오면 아무것도 없음으로 바뀐다", () => {
   const { id, accept } = befriend();
   accept();
   const box = (uid: number) => call(uid, `GET mailbox/${id}`).letters;
+  assert.ok(!box(1).concat(box(2)).some((l: { coming: boolean }) => l.coming)); // 친구 요청의 첫 인사는 해당하지 않는다
   const l = call(1, `POST mailbox/${id}/letters`, { text: "편지", key: "s1" }).id;
-  const erasable = () => box(1).find((x: { id: number }) => x.id === l).erasable;
-  assert.equal(erasable(), true);
+  const state = () => { const m = box(1).find((x: { id: number }) => x.id === l); return [m.erasable, m.coming]; };
+  assert.deepEqual(state(), [true, false]);
   call(2, `POST letters/${l}/open`);
-  assert.equal(erasable(), false);
+  assert.deepEqual(state(), [false, true]);
   status(409, () => call(1, `DELETE letters/${l}`));
   call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
-  assert.equal(erasable(), false);
+  assert.deepEqual(state(), [false, false]);
 });
 
 test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
@@ -442,6 +444,19 @@ test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
   assert.equal(call(1, "GET home").festival, true);
 });
 
+test("오늘의 이야깃거리는 열네 날 동안 겹치지 않고, 답한 글은 그 주제의 갈래에 모인다", () => {
+  const day = 86_400_000, days = Array.from({ length: 14 }, (_, i) => pickDay(TOPICS, i * day).id);
+  assert.equal(new Set(days).size, 14);
+  assert.equal(pickDay(TOPICS, 14 * day).id, days[0]);
+  assert.ok(TOPICS.some((t) => t.id === call(1, "GET memory").topic.id));
+  for (const t of TOPICS) {
+    const { id } = call(1, "POST posts", { promptId: t.id, text: `${t.topic} 이야기` });
+    const p = call(2, "GET memory").posts.find((x: { id: number }) => x.id === id);
+    assert.deepEqual([p.room, p.prompt], [t.room, t.topic]);
+    assert.equal(call(2, `GET posts/${id}`).question, t.text);
+  }
+});
+
 test("그때 그 부산에 답한 이야기는 취미 이야기방의 옛날 쪽에 모인다", () => {
   const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
   assert.equal(call(2, "GET memory").posts.find((p: { id: number }) => p.id === id).room, "old");
@@ -467,6 +482,23 @@ test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대�
   assert.deepEqual([call(1, "GET mailbox").welfare.unread, letters(1), letters(2)], [0, one1 - sent.length, two]);
   status(404, () => call(1, "POST welfare", { text: "안녕하세요" })); // 답장은 보낼 수 없다
   assert.deepEqual(welfareNow(Date.parse("2026-12-24T08:59:59+09:00")), []); // 보낼 때가 되기 전에는 없다
+});
+
+test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하나씩 보낸다", () => {
+  const row = (id: string, org: string, more = {}) => ({ 서비스ID: id, 서비스명: `혜택 ${id}`, 서비스목적요약: "○ 어르신을 도와 드려요.", 소관기관명: org, 소관기관유형: org === "보건복지부" ? "중앙행정기관" : "시군구", 상세조회URL: "https://plus.gov.kr/x", 사용자구분: "개인", 서비스분야: "보건·의료", 지원대상: "○ 만 65세 이상", 전화문의: "보건소||복지과/051-000-0000", 신청기한: "상시신청", 수정일시: "20261201000000", ...more });
+  const rows = [row("n", "보건복지부"), row("b", "부산광역시"), row("h", "부산광역시 해운대구"), row("j", "부산광역시 중구"), row("seoul", "서울특별시 중구"), row("young", "보건복지부"), row("sixty", "보건복지부"), row("vet", "보건복지부", { 서비스명: "참전유공자 수당" }), row("metro", "부산교통공사", { 서비스목적요약: "만 65세 이상 노인, 국가유공자 등에게 요금 면제", 수정일시: "20251101000000" }), row("bad", "보건복지부", { 상세조회URL: "https://gov.kr.evil.com/" }), row("long", "보건복지부", { 지원대상: "가".repeat(61), 전화문의: "관할 세무서", 수정일시: "20251201000000" })];
+  const now = Date.parse("2027-01-10T10:00:00+09:00");
+  const items = pick(rows, rows.map((r) => ({ 서비스ID: r.서비스ID, JA0110: ({ young: 18, sixty: 60 } as Record<string, number>)[r.서비스ID] ?? 65, JA0111: 120 })), now);
+  assert.deepEqual(items.map((b) => [b.id, b.place]), [["gov24-h", "해운대구"], ["gov24-j", "중구"], ["gov24-b", "부산"], ["gov24-metro", "부산"], ["gov24-n", "전국"], ["gov24-long", "전국"]]);
+  assert.deepEqual([items[0].body, items[0].who, items[0].telName, items[0].tel, items[0].source], ["어르신을 도와 드려요. 신청 기한: 상시신청", "만 65세 이상", "복지과", "051-000-0000", "정부24, 부산광역시 해운대구 (2026년 12월 1일 수정)"]);
+  assert.deepEqual([items[5].tel, items[5].who], [undefined, "만 65세 이상. 자세한 조건은 아래에서 확인하세요."]);
+  const got = (id: number, gu: string | null, day: number) => welfareFor(db, { id, gu }, [], now + day * DAY, items).map((w) => w.id);
+  assert.deepEqual(got(1, "해운대구", 0), ["gov24-h"]);
+  assert.deepEqual(got(1, "해운대구", 0), ["gov24-h"]); // 같은 날 다시 봐도 하나다
+  assert.deepEqual(got(1, "해운대구", 1), ["gov24-h", "gov24-b"]); // 오래된 것부터 보인다
+  assert.deepEqual([got(2, null, 0), got(3, "경남 김해시", 0)], [["gov24-b"], ["gov24-n"]]);
+  const base = welfareNow(now).map((w) => ({ ...w, checked: "" }));
+  assert.deepEqual(welfareFor(db, { id: 4, gu: null }, base, now, []), base); // 받은 것이 없으면 적어 둔 소식만 보인다
 });
 
 test("사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
@@ -856,6 +888,8 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
     assert.deepEqual([snapshot(u).speech, snapshot(u).tidyLetter, snapshot(u).talk], [false, false, false]);
     mode("", "production", "1");
     call(id, "POST posts", { room: "free", text: "배포한 데모" });
+    // 누구나 들어올 수 있으므로, 봄이와 이야기하는 손님에게는 데모에서도 동의를 받는다
+    status(403, () => talkInput(db, undefined, { lines: [{ me: true, text: "안녕" }] }, "데모손님"));
     mode("", "production");
     status(403, () => tidyInput(db, u, { text: "안녕" }));
     status(403, () => call(id, "POST posts", { room: "free", text: "일반 배포" }));

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { BuddyFace } from "@/components/buddy";
 import { useDictation } from "@/components/speech";
 import { useMe } from "@/components/shell";
 import { api, Confirm, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
@@ -208,8 +209,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     <>
       {step === LAST ? null : (
         <div className="head flex-row! items-center justify-center gap-3!">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/app-icon-192.png" alt="" width={56} height={56} className="rounded-full border-4 border-white" />
+          <BuddyFace className="size-16 shrink-0" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="또봄" width={484} height={447} className="h-[3rem] w-auto" />
         </div>

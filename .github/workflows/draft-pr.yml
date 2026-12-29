@@ -1,0 +1,20 @@
+# 새 PR을 Open으로 올리거나 닫은 PR을 다시 열면 Draft로 바꾼다. 작업이 끝난 뒤 'Ready for review'를 누르면 다시 바꾸지 않는다.
+name: 새 PR은 Draft로
+on:
+  pull_request:
+    types: [opened, reopened]
+# contents: write가 없으면 GitHub가 Draft로 바꾸는 것을 거절한다(2026-12-29 확인). 코드를 내려받거나 PR의 글을 실행하지 않는다.
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  draft:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: gh pr ready "$NUMBER" --undo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}

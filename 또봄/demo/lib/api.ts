@@ -2,12 +2,13 @@ import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
-import { CHECKED, MEMORIES, pickDay, welfareNow } from "./daily.ts";
+import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { metrics } from "./metrics.ts";
 import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
+import { welfareFor } from "./welfare.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -140,7 +141,7 @@ function waiting(db: DB, me: User, id: number): boolean {
   const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
   return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
 }
-// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
+// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 읽으면 답장이 올 때까지 "편지가 오는 중"으로 보여준다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
 const newest = (db: DB, id: number) => one<{ n: number | null }>(db, "SELECT MAX(id) n FROM messages WHERE connection_id=?", id)!.n;
 // 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 그때의 마지막 편지 번호를 적어 두며, 상대의 편지함은 그대로다.
 const leftAt = (db: DB, me: User, id: number) => one<{ n: number | null }>(db, "SELECT MAX(e.target) n FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, id)!.n ?? 0;
@@ -271,12 +272,6 @@ const lookOf = (db: DB, id: number) => { const u = getUser(db, id); return { loo
 function festival(db: DB) {
   return openFestival<Festival>(db) ?? fail(404, "열린 잔치가 없어요.");
 }
-// 그때 그 부산의 이야깃거리와 거기에 답한 이야기.
-const talk = (db: DB, me: User, kind: string) => ({
-  prompts: all<{ id: number; topic: string; text: string; today: number }>(db, "SELECT id, topic, text, today FROM prompts WHERE kind=? ORDER BY today DESC, id DESC", kind),
-  posts: all<Post>(db, "SELECT p.* FROM posts p JOIN prompts q ON q.id=p.prompt_id WHERE q.kind=? ORDER BY p.created_at DESC", kind).filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
-});
-
 export const festivalOn = (db: DB, now = Date.now()) => !!openFestival(db, now);
 const claps = (db: DB, id: number) => one<{ n: number }>(db, "SELECT COUNT(*) n FROM claps WHERE entry_id=?", id)!.n;
 const openEntry = (db: DB, me: User, id: number): Entry => {
@@ -387,7 +382,7 @@ export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
 const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
-// 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다. 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
+// 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다(봄이와 이야기하는 손님은 빼고). 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
@@ -398,8 +393,8 @@ const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST posts/:id/cheer",
 const guests = ((globalThis as unknown as { demoGuests?: { day: string; all: number; each: Map<string, number> } }).demoGuests ??= { day: "", all: 0, each: new Map() });
 function guestTalk(b: Body, guest?: string): Line[] {
   if (!guest) fail(401, "잠시 뒤에 다시 시도해 주세요.");
-  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다. 발표용 데모에서는 건너뛴다.
-  if (b.agree !== true && !skipId()) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다. 누구나 들어올 수 있으므로 발표용 데모에서도 건너뛰지 않는다.
+  if (b.agree !== true) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
   const day = kstDay(Date.now());
   if (guests.day !== day) Object.assign(guests, { day, all: 0, each: new Map() });
@@ -418,7 +413,7 @@ const member = (me: User) => (me.role === "member" ? undefined : fail(403, "회�
 // 복지 소식 알리미가 보낸 소식과 아직 보지 않았는지
 const welfare = (db: DB, me: User) => {
   const seen = new Set(all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=?", me.id).map((r) => r.news));
-  return welfareNow(Date.now()).map((w) => ({ ...w, unread: !seen.has(w.id) }));
+  return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id) }));
 };
 
 export const GUEST_ROUTES = ["GET home"];
@@ -438,7 +433,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -491,18 +486,17 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   // 취미 이야기방: 회원이 올린 아무 이야기와 취미, 옛날 사진, 그때 그 부산에 답한 이야기를 한데 모은다.
   "GET memory": ({ db, me }) => ({
-    prompts: talk(db, me, "memory").prompts,
     posts: all<Post>(db, "SELECT * FROM posts WHERE room IS NOT NULL OR prompt_id IN (SELECT id FROM prompts WHERE kind='memory') ORDER BY created_at DESC").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
-    today: pickDay(MEMORIES, Date.now()).id, stories: MEMORIES,
+    topic: pickDay(TOPICS, Date.now()), // 오늘의 이야깃거리
   }),
   "POST posts": ({ db, me, b }) => {
     member(me);
     const req_key = reqKey(b);
     const dup = one<Post>(db, "SELECT * FROM posts WHERE user_id=? AND req_key=?", me.id, req_key);
     if (dup) return { id: dup.id };
-    const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=? AND kind='memory'", Number(b.promptId) || 0) ?? fail(422, "이야깃거리를 다시 골라 주세요.")).id;
+    const prompt_id = b.promptId === undefined || b.promptId === null ? null : (one<{ id: number }>(db, "SELECT id FROM prompts WHERE id=? AND kind IN ('memory', 'daily')", Number(b.promptId) || 0) ?? fail(422, "이야깃거리를 다시 골라 주세요.")).id;
     const room = b.room === undefined || b.room === null ? null : typeof b.room === "string" && Object.hasOwn(ROOMS, b.room) ? b.room : fail(422, "어떤 이야기인지 다시 골라 주세요.");
-    // 고민방을 없앴으므로 취미 이야기방이나 그때 그 부산에만 올린다.
+    // 고민방을 없앴으므로 이야기방에만 올린다. 이야깃거리에 답한 글은 그 주제의 갈래로 들어가므로 갈래를 따로 받지 않는다.
     if (!room === !prompt_id) fail(422, "올릴 곳을 다시 골라 주세요.");
     let photo_id: number | null = null;
     if (b.photoId !== undefined && b.photoId !== null) {
@@ -511,7 +505,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       if (!room || m.purpose !== "snap" || m.used) return fail(422, "이 사진은 쓸 수 없어요. 다시 골라 주세요.");
       photo_id = m.id;
     }
-    const id = insert(db, "posts", { user_id: me.id, prompt_id, room, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
+    const id = insert(db, "posts", { user_id: me.id, prompt_id, room: room ?? DAILY.find((t) => t.id === prompt_id)?.room ?? null, photo_id, ...content(db, me, b), req_key, created_at: Date.now() });
     if (photo_id) run(db, "UPDATE media SET used=1 WHERE id=?", photo_id);
     log(db, me.id, "post", id);
     return { id };
@@ -660,7 +654,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
-        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
+        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
       }),
     };
   },
@@ -753,7 +747,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
 
   // 편지함 맨 위의 복지 소식 알리미. 읽기만 하는 대화방이라 보내는 주소가 없다.
-  "GET welfare": ({ db, me }) => ({ checked: CHECKED, items: welfare(db, me) }),
+  "GET welfare": ({ db, me }) => ({ items: welfare(db, me) }),
   "POST welfare/read": ({ db, me }) => {
     for (const w of welfare(db, me)) if (w.unread) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
     return { ok: true };

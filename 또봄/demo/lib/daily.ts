@@ -10,6 +10,26 @@ export const MEMORIES: Memory[] = [
   { id: 103, topic: "송도해수욕장", text: "송도 바닷가에 얽힌 추억이 있으세요?", story: "1913년에 문을 연 송도해수욕장은 우리나라 첫 공설 해수욕장이에요. 1960년대 여름에는 피서객으로 붐볐어요." },
 ];
 
+// 이야기방 맨 위에 하루 하나씩 나오는 이야깃거리. 병, 돈, 정치, 종교, 가족 사정은 묻지 않는다.
+// room: 이 주제에 답한 글이 들어갈 갈래. 옛 부산 이야기는 사이사이에 섞는다.
+export type Topic = { id: number; topic: string; text: string; room: "hobby" | "free" | "old"; story?: string };
+export const DAILY: Topic[] = [
+  { id: 201, topic: "점심", text: "오늘 점심은 무엇을 드셨어요?", room: "free" },
+  { id: 202, topic: "꽃과 화분", text: "키우시는 꽃이나 화분을 자랑해 주세요.", room: "hobby" },
+  { id: 203, topic: "노래", text: "요즘 자주 흥얼거리는 노래를 알려 주세요.", room: "hobby" },
+  { id: 204, topic: "산책길", text: "자주 걷는 길을 소개해 주세요.", room: "free" },
+  { id: 205, topic: "요리", text: "가장 자신 있는 요리를 알려 주세요.", room: "hobby" },
+  { id: 206, topic: "창밖 풍경", text: "오늘 창밖 풍경은 어떤가요?", room: "free" },
+  { id: 207, topic: "시장", text: "시장에 가면 꼭 사는 것을 알려 주세요.", room: "free" },
+  { id: 208, topic: "어릴 적 놀이", text: "어릴 적에 즐겨 하던 놀이를 들려주세요.", room: "free" },
+  { id: 209, topic: "방송", text: "요즘 재미있게 보는 방송을 알려 주세요.", room: "free" },
+  { id: 210, topic: "손재주", text: "손으로 만들기 좋아하는 것을 자랑해 주세요.", room: "hobby" },
+  { id: 211, topic: "기분 좋은 일", text: "요즘 기분 좋았던 일을 들려주세요.", room: "free" },
+];
+const OLD: Topic[] = MEMORIES.map((m) => ({ ...m, room: "old" }));
+// 열네 날 동안 겹치지 않고 돌아간다.
+export const TOPICS: Topic[] = [...DAILY.slice(0, 2), OLD[0], ...DAILY.slice(2, 6), OLD[1], ...DAILY.slice(6, 10), OLD[2], ...DAILY.slice(10)];
+
 export type Welfare = { id: string; title: string; body: string; who: string; tel: string; telName: string; source: string; url: string; until?: string };
 // sent: 편지함의 복지 소식 알리미가 보내는 날. 그날 오전 9시(한국 시각)부터 보인다. 새 소식은 맨 아래에 한 줄 더한다. 보내는 날이 같으면 출처가 오래된 것부터 적는다.
 const WELFARE: (Welfare & { sent: string })[] = [

@@ -91,8 +91,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
       {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다. */}
       {up ? (
-        // 게임방은 게임 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
-        <header className={`${path === "/games" ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
+        // 게임방과 봄이 화면은 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
+        <header className={`${["/games", "/buddy"].includes(path) ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
           {leaving ? (
             <div role="alert" className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
               <p className="font-bold">쓰시던 내용이 지워져요. 그만 쓰실까요?</p>
@@ -123,8 +123,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
-              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-24 flex-col items-center justify-center gap-1 py-1.5 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
-                <svg width="42" height="42" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
+              <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-18 flex-col items-center justify-center gap-0.5 py-1 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
+                <svg width="34" height="34" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
                 {count ? <span className="absolute top-1 right-1 min-w-8 rounded-full bg-coral px-1.5 text-center text-[max(19px,min(1.425rem,6.5vw))] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
               </Link>

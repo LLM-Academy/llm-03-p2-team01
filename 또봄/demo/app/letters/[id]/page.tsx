@@ -8,7 +8,7 @@ import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, stopSou
 import { REPORT_REASONS } from "@/lib/options";
 
 const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone: "Asia/Seoul" });
-type Letter = { id: number; mine: boolean; erasable: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
+type Letter = { id: number; mine: boolean; erasable: boolean; coming: boolean; sealed: boolean; text: string | null; voice: Voice; at: number };
 type Box = { user: Person; wait: boolean; letters: Letter[] };
 const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
@@ -292,6 +292,7 @@ export default function Letters() {
                     {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1.15rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
                   </article>
                 )}
+                {l.coming ? <p role="status" className="flex min-h-14 items-center justify-end px-2 text-[1.05rem] font-bold text-soft">편지가 오는 중···</p> : null}
                 {l.mine && l.erasable ? <Erase id={l.id} nick={user.nick} onDone={reload} /> : null}
               </li>
             </Fragment>
