@@ -43,7 +43,7 @@ const fake = http.createServer((req, res) => {
     }
     if (rule.includes("받아 적는 도우미") && rule.includes("이야기책")) {
       ai.books.push(asked);
-      return send(200, { title: "영도 살던 때", text: "어릴 때 영도에 살았어요." }, 300);
+      return send(200, { text: "저는 바다를 보면 마음이 놓여요. 어릴 때 영도에 살았어요.", covered: ["소중히 여기는 것"] }, 300);
     }
     // 말동무
     ai.talks.push(asked);

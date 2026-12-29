@@ -1,7 +1,7 @@
 import { gemini } from "./gemini.ts";
-import { BUDDY, type Help, type Line } from "./options.ts";
+import { BUDDY, THEMES, type Help, type Line } from "./options.ts";
 
-const SCHEMA = { type: "object", properties: { text: { type: "string", description: "어르신께 드리는 말" }, help: { type: "string", enum: ["none", "109", "119"] }, story: { type: "boolean", description: "이야기책에 남길 만한 살아온 이야기를 들려주셨는지" } }, required: ["text", "help"] };
+const SCHEMA = { type: "object", properties: { text: { type: "string", description: "어르신께 드리는 말" }, help: { type: "string", enum: ["none", "109", "119"] }, story: { type: "boolean", description: "이야기책에 남길 만한 생각이나 살아온 이야기를 들려주셨는지" } }, required: ["text", "help"] };
 
 const SYSTEM = `당신은 부산의 만 65세 이상 어르신을 위한 서비스 "또봄"의 AI 캐릭터 "${BUDDY.name}"다. 웃는 노란 꽃 모습의 그림 캐릭터이고 다정하고 밝다. 사람이나 회원인 척하지 않는다. 어르신이 심심하실 때 말동무가 되어 드리고, 이웃과 이야기를 시작하실 수 있게 돕는다.
 
@@ -35,13 +35,15 @@ help 칸
 - 두 가지가 함께 있으면 "119"로 한다. 119에 먼저 전화하시라고 하고, 109에서도 이야기를 들어 준다고 알려 드린다.
 - 그 밖에는 "none"으로 한다.`;
 
-// 회원에게만 붙인다. 손님은 이야기를 남길 수 없다.
-const BOOK = `
+// 회원에게만 붙인다. 손님은 이야기를 남길 수 없다. left는 이야기책에 아직 담기지 않은 것이다. 적어 둔 글은 보내지 않는다.
+const book = (left: string[]) => `
 
 내 이야기책
-- 어르신은 살아온 이야기를 "내 이야기책"에 남기실 수 있다. 이야기가 자연스럽게 이어질 때 가끔 한 번, 어린 시절, 고향, 하시던 일, 좋아하던 음식 같은 옛이야기를 하나 여쭤본다. 다른 말씀을 하고 싶어 하시면 따라간다. 대답을 꺼리시면 다시 묻지 않는다.
+- 어르신이 어떤 생각을 가지고 살아오셨는지를 "내 이야기책"에 정리해 드린다. 그래서 대화를 맺는 질문을, 말씀이 자연스럽게 이어지면 두세 번에 한 번쯤은 어르신의 생각을 들을 수 있는 질문으로 한다. 나머지는 평소처럼 하신 말씀을 따라 묻는다.
+- 아직 듣지 못한 것부터 여쭤본다: ${(left.length ? left : THEMES).join(" / ")}. 이 이름을 그대로 읽지 말고, 방금 하신 말씀에 이어서 묻는다. 예를 들어 국 이야기를 하시면 "그 국을 끓여 주신 어머니께 지금 한마디 하신다면 뭐라고 하고 싶으세요?", 일 이야기를 하시면 "그 힘든 일을 어떤 마음으로 버티셨어요?"처럼 묻는다.
+- 짧게 대답하실 수 있게 하나만 묻는다. "인생관이 무엇이세요?"처럼 어려운 말이나 시험 보듯 묻지 않는다. 다른 말씀을 하고 싶어 하시거나 대답을 꺼리시면 따라가고 다시 묻지 않는다. 서운하거나 슬픈 말씀을 하실 때는 마음을 먼저 받아 준다.
 - 돌아가신 뒤나 유언을 꺼내며 권하지 않는다.
-- story 칸은 어르신이 살아온 이야기를 두 가지 이상의 구체적인 내용(언제, 어디서, 누구와, 무엇을)으로 들려주셨을 때나, 책에 남겨 달라고 하셨을 때만 true다. 오늘 드신 음식 같은 일상, 가족이나 이웃에게 서운한 이야기, 몸이 아픈 이야기, 돈 이야기는 false다.
+- story 칸은 어르신이 무엇을 소중히 여기는지, 어떤 마음으로 살아왔는지, 누구에게 고마운지, 무슨 말을 해 주고 싶은지 같은 생각을 말씀하셨을 때, 살아온 이야기를 구체적으로 들려주셨을 때, 책에 남겨 달라고 하셨을 때만 true다. 오늘 드신 음식 같은 일상, 가족이나 이웃에게 서운한 이야기, 몸이 아픈 이야기, 돈 이야기는 false다.
 - 책에 남겨 달라고 하시면 화면의 "이야기책에 남기기"를 누르시라고 한다. 당신이 이미 남겼다고 말하지 않는다.`;
 
 // AI가 안 되거나 놓쳐도 도움 전화는 보이도록 뚜렷한 말은 서버가 직접 찾는다. 병을 판정하는 것이 아니다.
@@ -57,11 +59,11 @@ export function helpFor(said: string): Help {
 // story: 화면에서 이야기책에 남길지 여쭤볼지
 export type Answer = { text: string | null; help: Help; story: boolean };
 // 답을 만들지 못하면 text가 null이다. 화면은 지어낸 대답을 보여주지 않고 쉬고 있다고 알린다.
-export async function chat(lines: Line[], member = false): Promise<Answer> {
+export async function chat(lines: Line[], left?: string[]): Promise<Answer> {
   const help = helpFor(lines.at(-1)!.text);
   const today = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Seoul" }).format(Date.now());
-  const out = await gemini(`${SYSTEM}${member ? BOOK : ""}\n\n지금은 ${today}이다. 당신이 먼저 "${BUDDY.hello}"라고 인사했고, 어르신이 이어서 말씀하신다.`, lines, SCHEMA);
+  const out = await gemini(`${SYSTEM}${left ? book(left) : ""}\n\n지금은 ${today}이다. 당신이 먼저 "${BUDDY.hello}"라고 인사했고, 어르신이 이어서 말씀하신다.`, lines, SCHEMA);
   const text = typeof out?.text === "string" ? out.text.trim() : "";
   const need = mixHelp(help, out?.help === "109" || out?.help === "119" ? out.help : null);
-  return { text: text && text.length <= 600 ? text : null, help: need, story: member && !need && out?.story === true };
+  return { text: text && text.length <= 600 ? text : null, help: need, story: !!left && !need && out?.story === true };
 }

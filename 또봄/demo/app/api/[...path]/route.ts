@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
-import { ApiError, bookInput, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
+import { ApiError, bookInput, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
 import { draft } from "@/lib/book";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
@@ -48,7 +48,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     if (key === "POST ai/buddy") {
       const me = await currentUser();
-      const answer = await chat(talkInput(db, me, body, me ? undefined : await guestId()), !!me);
+      const answer = await chat(talkInput(db, me, body, me ? undefined : await guestId()), me && bookLeft(db, me));
       if (me && answer.text) talked(db, me);
       return Response.json(answer);
     }
