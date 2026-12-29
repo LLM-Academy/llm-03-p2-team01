@@ -16,7 +16,7 @@ export default function MailboxPage() {
   const { welfare } = data;
   return (
     <div className="page">
-      <h1 className="text-[1.9rem]!">편지함</h1>
+      <h1 className="sr-only">편지함</h1>
       <ul className="-mx-5 border-y border-line bg-white">
         <li className="border-b border-line bg-butter last:border-0">
           <Link href="/letters/welfare" className={ROW}>
