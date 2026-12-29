@@ -20,9 +20,9 @@ export async function games({ a: p }) {
   };
   await g.getByText("연습 1 / 3").waitFor();
   assert.equal(await g.locator("#hud").isVisible(), false);
-  await tap(1, [[4, 3], [4, 4]]);
-  await tap(2, [[3, 3], [3, 4]]);
-  await tap(3, [[3, 4]]);
+  await tap(1, [[3, 1], [3, 2]]);
+  await tap(2, [[2, 1], [2, 2]]);
+  await tap(3, [[2, 2]]);
   await g.getByRole("button", { name: "1단계 시작하기" }).click();
   await g.locator("#hud").waitFor();
   await g.getByText(/^\d+초$/).waitFor();
