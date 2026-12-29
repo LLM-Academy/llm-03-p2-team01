@@ -1,11 +1,12 @@
 import { cookies } from "next/headers";
-import { type NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { ApiError, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
+import { refreshWelfare } from "@/lib/welfare";
 import { COOKIE, currentUser, DEMO, guard, guestId, keep, OPEN } from "@/lib/http";
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -24,6 +25,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
     const key = `${req.method} ${at}`;
+    if (key === "GET session") after(() => refreshWelfare()); // 대답을 보낸 뒤에 받는다
     if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");

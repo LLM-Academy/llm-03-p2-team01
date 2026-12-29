@@ -3,14 +3,14 @@ import { Fragment, useEffect, useRef } from "react";
 import { useMe } from "@/components/shell";
 import { api, letterDay, Listen, Loading, useApi } from "@/components/ui";
 import WelfareFace from "@/components/welfare-face";
-import type { Welfare } from "@/lib/daily";
+import type { News } from "@/lib/welfare";
 
-type News = Welfare & { at: number; unread: boolean };
+type Item = News & { at: number; unread: boolean };
 
 // 복지 소식 알리미의 대화방. 소식은 봉투 없이 바로 보이고, 답장이나 말하기는 없다.
 export default function WelfareRoom() {
   const { refresh } = useMe();
-  const { data, error, reload } = useApi<{ checked: string; items: News[] }>("welfare", 5000);
+  const { data, error, reload } = useApi<{ items: Item[] }>("welfare", 5000);
   const shown = useRef(false);
   const news = data?.items.filter((w) => w.unread).map((w) => w.id).join() ?? "";
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function WelfareRoom() {
   return (
     <div className="page grow text-[1.2rem]">
       <h1 className="text-[1.7rem]!">복지 소식 알리미</h1>
-      <p className="text-soft">소식만 전해 드리는 곳이라 답장은 할 수 없어요. {data.checked}에 확인한 내용이니, 가시기 전에 전화로 물어보세요.</p>
+      <p className="text-soft">소식만 전해 드리는 곳이라 답장은 할 수 없어요. 조건이 바뀔 수 있으니 가시기 전에 전화로 물어보세요.</p>
       {data.items.length ? null : <p className="text-soft">아직 온 소식이 없어요.</p>}
       <ol className="flex flex-col gap-6">
         {data.items.map((w, i) => (
@@ -40,9 +40,9 @@ export default function WelfareRoom() {
                 <p className="font-bold text-bark">{w.who}</p>
                 <p>{w.body}</p>
                 <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
-                <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a>
+                {w.tel ? <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a> : null}
                 <Listen text={`${w.title}. ${w.who}. ${w.body}`} label="소리로 듣기" />
-                <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}</p>
+                <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}<br />{w.checked}에 확인</p>
               </article>
             </li>
           </Fragment>

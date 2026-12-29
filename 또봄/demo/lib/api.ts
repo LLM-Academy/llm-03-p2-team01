@@ -8,6 +8,7 @@ import { metrics } from "./metrics.ts";
 import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
+import { welfareFor } from "./welfare.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -418,7 +419,7 @@ const member = (me: User) => (me.role === "member" ? undefined : fail(403, "회�
 // 복지 소식 알리미가 보낸 소식과 아직 보지 않았는지
 const welfare = (db: DB, me: User) => {
   const seen = new Set(all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=?", me.id).map((r) => r.news));
-  return welfareNow(Date.now()).map((w) => ({ ...w, unread: !seen.has(w.id) }));
+  return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id) }));
 };
 
 export const GUEST_ROUTES = ["GET home"];
@@ -438,7 +439,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -753,7 +754,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
 
   // 편지함 맨 위의 복지 소식 알리미. 읽기만 하는 대화방이라 보내는 주소가 없다.
-  "GET welfare": ({ db, me }) => ({ checked: CHECKED, items: welfare(db, me) }),
+  "GET welfare": ({ db, me }) => ({ items: welfare(db, me) }),
   "POST welfare/read": ({ db, me }) => {
     for (const w of welfare(db, me)) if (w.unread) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
     return { ok: true };
