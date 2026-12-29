@@ -2,11 +2,13 @@
 <html lang="ko"><head><meta charset="utf-8"><title>솜뭉치 톡톡</title>
 <meta name="claude:search" content="솜뭉치 톡톡은 2분 동안 같은 동물 셋을 맞춰 터뜨리는 파스텔 퍼즐 게임입니다. 옆 칸과 자리를 바꿔 콤보를 잇고, 특수 솜뭉치와 피버로 한꺼번에 터뜨리며 단계를 올라갑니다. A cute 2-minute match-3 puzzle game with fluffy animals, combos, power-ups and stages.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
+/* 서비스와 같은 나눔스퀘어(고딕). 글꼴 파일은 빌드할 때 복사되는 발표자료의 것을 쓴다 */
+@font-face{font-family:"NanumSquare Web";font-weight:700;font-display:swap;src:url(/presentation/fonts/NanumSquareB.woff2) format("woff2")}
+@font-face{font-family:"NanumSquare Web";font-weight:800;font-display:swap;src:url(/presentation/fonts/NanumSquareEB.woff2) format("woff2")}
 :root{color-scheme:light;--ink:#5b3a5e;--pk:#ff7fa3;--dp:#c43d6b}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
-body{margin:0;background:#bfe4fb;color:var(--ink);font:19px/1.45 Jua,"Malgun Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;word-break:keep-all}
+body{margin:0;background:#bfe4fb;color:var(--ink);font:700 19px/1.45 "NanumSquare Web","Malgun Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;word-break:keep-all}
 canvas{outline:none;position:fixed;left:0;top:0;touch-action:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:16px;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--dp);outline-offset:2px}
@@ -14,31 +16,36 @@ button:focus-visible{outline:3px solid var(--dp);outline-offset:2px}
 #row{display:flex;justify-content:flex-end;height:44px}
 #snd{pointer-events:auto;background:#fff;padding:0 13px;font-size:19px}
 .br{height:52px;border-radius:18px;background:#fff;padding:5px;position:relative;box-shadow:0 4px 0 #e7a9c0}.br i{display:block;height:100%;border-radius:13px;background:var(--pk);width:100%}
-.br b{position:absolute;inset:0;text-align:center;font:400 30px/52px Jua,sans-serif;font-variant-numeric:tabular-nums}#tm.low i{background:#f0434f}
+.br b{position:absolute;inset:0;text-align:center;font:800 30px/52px "NanumSquare Web","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}#tm.low i{background:#f0434f}
 .pan{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:16px}
 .card{width:min(410px,100%);background:#fffaf5;border-radius:30px;padding:22px 20px;text-align:center;box-shadow:0 8px 0 #e7a9c0}
-h1{font:400 clamp(44px,13vw,60px)/1 Jua,sans-serif;margin:0 0 8px;color:var(--dp)}h2{font:400 27px/1.2 Jua,sans-serif;margin:0 0 4px}p{margin:0 0 12px}
+h1{font:800 clamp(44px,13vw,60px)/1 "NanumSquare Web","Malgun Gothic",sans-serif;margin:0 0 8px;color:var(--dp)}h2{font:800 27px/1.2 "NanumSquare Web","Malgun Gothic",sans-serif;margin:0 0 4px}p{margin:0 0 12px}
 .go{background:var(--dp);color:#fff;font-size:23px;width:100%;min-height:58px;box-shadow:0 5px 0 #8e2449}.go:active{transform:translateY(3px);box-shadow:0 2px 0 #8e2449}
 #big{font-size:50px;line-height:1.05;color:var(--dp);font-variant-numeric:tabular-nums}
 #info{white-space:pre-line}#re{margin-bottom:16px}
 .sub{background:#ffeaf0;font-size:21px;width:100%;min-height:52px;margin-top:16px}
 #gd{position:fixed;left:50%;transform:translateX(-50%);height:86px;background:#fffaf5;border-radius:20px;padding:4px 14px;display:grid;grid-template-rows:24px 1fr;box-shadow:0 3px 0 #e7a9c0}
 #gd div{display:flex;align-items:center;justify-content:space-between;color:var(--dp)}#skip{position:absolute;right:4px;top:-60px;background:#fffaf5;color:var(--ink);min-height:48px;padding:0 16px;font-size:19px}#gm{margin:0;font-size:21px;line-height:1.2;align-self:center}
-#bonus{padding:10px}#bc{width:min(460px,100%);padding:14px}#bg{font-size:26px}
+#bonus{padding:10px}#bc,#fc{width:min(460px,100%);padding:14px}#bg{font-size:26px}
 #mg{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:0 auto 14px;width:min(100%,(100vh - 276px)*.83);perspective:900px}
-#mg p{margin:0;align-self:center;font-size:21px;line-height:1.3}#mg b{display:block;font:400 34px/1.2 Jua,sans-serif;color:var(--dp)}
+#mg p{margin:0;align-self:center;font-size:21px;line-height:1.3}#mg b{display:block;font:800 34px/1.2 "NanumSquare Web","Malgun Gothic",sans-serif;color:var(--dp)}
 @media(max-height:560px){#mg{grid-template-columns:repeat(4,1fr);width:100%}#mg p{display:none}}
 #mg button{aspect-ratio:5/6;padding:0;background:none;position:relative;transform-style:preserve-3d;transition:transform .45s}#mg button.up{transform:rotateY(180deg)}
 #mg canvas{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:14px;border:3px solid #c43d6b;backface-visibility:hidden;-webkit-backface-visibility:hidden;touch-action:manipulation}
 #mg .f{transform:rotateY(180deg);background:#fff;border-color:#d79ab8}#mg .ok .f{background:#fff3b8;border-color:var(--dp)}
 @media(prefers-reduced-motion:reduce){#mg button{transition:none}}
-#bm::first-line{font-size:clamp(26px,8.2vw,34px)}#bm{min-height:3.1em;align-content:center;white-space:pre-line;font-size:clamp(21px,6.2vw,25px);line-height:1.3;margin-bottom:10px}#bs h1{margin:14px 0;font-size:clamp(44px,15vw,72px);white-space:nowrap}
+#bm::first-line,#fm::first-line{font-size:clamp(26px,8.2vw,34px)}#bm,#fm{min-height:3.1em;align-content:center;white-space:pre-line;font-size:clamp(21px,6.2vw,25px);line-height:1.3;margin-bottom:10px}#bs h1{margin:14px 0;font-size:clamp(44px,15vw,72px);white-space:nowrap}
+#fc .go{font-size:26px}#fc .sub{margin:0;min-height:58px}#fc{--s:min(100vw - 48px,428px,max(160px,100vh - 278px))}
+#fg{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;align-content:center;margin:0 auto 14px;width:var(--s);height:var(--s)}
+#fg button{padding:0;background:#ffeaf0;border:3px solid #d79ab8;aspect-ratio:1;overflow:hidden}#fg button:disabled{color:inherit;cursor:default}#fg.ask button:enabled{background:#fff;border-color:var(--dp)}
+#fg canvas{position:static;display:block;width:100%;height:100%;touch-action:manipulation}#fg .hit{background:#fff3b8;border-color:var(--dp)}#fg .miss{border:3px dashed #8a6a8c}
+#fg.who{width:100%}#fg.who button{aspect-ratio:auto;padding-bottom:6px;font-size:23px}#fg.who canvas{height:auto;width:min(100%,var(--s)*.5);margin:auto}
 </style></head><body><canvas id="c" tabindex="0" aria-label="동물 퍼즐판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 자리를 바꿉니다."></canvas>
 <div id="hud" hidden><div id="row"><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div></div>
 <div class="pan" id="title"><div class="card"><h1>솜뭉치 톡톡</h1><p>같은 동물 셋을 맞춰<br>터트리는 놀이예요.</p><button class="go" id="go">시작하기</button></div></div>
 <div id="gd" hidden><div><b id="gn"></b><button id="skip">건너뛰기</button></div><p id="gm" aria-live="polite"></p></div>
 <div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>이제 2분 동안<br>마음껏 터뜨려 보세요.<br><span id="tg"></span></p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
-<div class="pan" id="bonus" hidden><div class="card" id="bs" role="status"><h1>보너스 게임!</h1></div><div class="card" id="bc" role="group" aria-label="카드 뒤집기"><p id="bm" aria-live="polite"></p><div id="mg"></div><button class="go" id="bg"></button></div></div>
+<div class="pan" id="bonus" hidden><div class="card" id="bs" role="status"><h1>보너스 게임!</h1></div><div class="card" id="bc" role="group" aria-label="카드 뒤집기"><p id="bm" aria-live="polite"></p><div id="mg"></div><button class="go" id="bg"></button></div><div class="card" id="fc" role="group" aria-label="번쩍 찾기"><p id="fm" aria-live="polite"></p><div id="fg"></div><button class="go" id="fn"></button><button class="sub" id="fs">건너뛰기</button></div></div>
 <div class="pan" id="end" hidden><div class="card"><h2 id="et"></h2><div id="big"></div><p id="info"></p><button class="go" id="re"></button><p id="tip">특수 솜뭉치 둘을 맞바꾸면<br>합체해서 크게 터져요.</p></div></div>
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),N=5,MID=(N-1)/2,TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmt=n=>Math.floor(n).toLocaleString('ko-KR'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -157,7 +164,7 @@ function draw(){x.setTransform(1,0,0,1,0,0);x.drawImage(bg,0,0);x.setTransform(D
   x.drawImage(sprite(t.k,t.sp,m,px),a-CS*.51*z*sx,b-CS*.51*z*sy,CS*1.02*z*sx,CS*1.02*z*sy)}
  if(tut)point();
  for(const f of fx){const u=f.t/f.T;if(f.ty==='p'){const a=(f.x+.5)*CS,b=(f.y+.5)*CS,z=f.z*CS*(.4+u*.8)+1;if(f.w===1){x.fillStyle='#fff';x.beginPath();for(let i=0;i<8;i++){const q=i*TAU/8+f.t*6,e=i%2?z*.45:z*1.5;x.lineTo(a+Math.cos(q)*e,b+Math.sin(q)*e)}x.fill()}else el(x,a,b,z,z,f.col)}else if(f.ty==='o'||f.ty==='R'){const B=f.ty==='R';x.globalAlpha=u;x.lineWidth=CS*(B?.42:.2)*u;x.strokeStyle=B?'#ffb02e':f.col;x.beginPath();x.arc((f.c+.5)*CS,(f.r+.5)*CS,CS*(B?4.6:.85)*(1-u*u),0,TAU);x.stroke();x.globalAlpha=1}else if(f.ty==='h'||f.ty==='v'){x.fillStyle=`rgba(255,255,255,${u*.8})`;const v=CS*.95*u;if(f.ty==='h')x.fillRect(0,(f.r+.5)*CS-v/2,w,v);else x.fillRect((f.c+.5)*CS-v/2,0,v,w)}else if(f.ty==='b'){x.lineWidth=CS*.3*u;x.strokeStyle=`rgba(255,255,255,${u})`;x.beginPath();x.arc((f.c+.5)*CS,(f.r+.5)*CS,CS*2.7*(1-u*.8),0,TAU);x.stroke()}else{x.lineWidth=5*u;x.strokeStyle='#fff';x.beginPath();x.moveTo((f.c+.5)*CS,(f.r+.5)*CS);x.lineTo((f.a+.5)*CS,(f.b+.5)*CS);x.stroke()}}if(flash>0&&!calm){x.fillStyle=`rgba(255,250,215,${flash*.32})`;x.fillRect(-10,-1,w+20,w+11)}x.restore();
- x.textAlign='center';x.lineJoin='round';for(const p of pops){const f=(p.big?Math.min(CS*.86,CS*(N-1.4)/p.s.length):Math.max(19,CS*.42))*(calm?1:1+Math.max(0,Math.min(p.t,.95)-(p.big?.85:.68))*(p.big?2:3));x.font=`${f}px Jua,sans-serif`;x.globalAlpha=clamp(p.t*3,0,1);x.lineWidth=f*.24;x.strokeStyle='#fff';const a=(p.c+.5)*CS,b=(p.r+.4-(p.big?0:(.8-p.t)*.8))*CS;x.strokeText(p.s,a,b);x.fillStyle=p.big?'#c43d6b':'#8e2f6b';x.fillText(p.s,a,b)}x.globalAlpha=1;x.restore()}
+ x.textAlign='center';x.lineJoin='round';for(const p of pops){const f=(p.big?Math.min(CS*.86,CS*(N-1.4)/p.s.length):Math.max(19,CS*.42))*(calm?1:1+Math.max(0,Math.min(p.t,.95)-(p.big?.85:.68))*(p.big?2:3));x.font=`800 ${f}px "NanumSquare Web","Malgun Gothic",sans-serif`;x.globalAlpha=clamp(p.t*3,0,1);x.lineWidth=f*.24;x.strokeStyle='#fff';const a=(p.c+.5)*CS,b=(p.r+.4-(p.big?0:(.8-p.t)*.8))*CS;x.strokeText(p.s,a,b);x.fillStyle=p.big?'#c43d6b':'#8e2f6b';x.fillText(p.s,a,b)}x.globalAlpha=1;x.restore()}
 function hud(){const t=$('tm');t.classList.toggle('low',left<10);t.firstChild.style.width=left/full*100+'%';t.lastChild.textContent=Math.ceil(left)+'초'}
 // ---------- 소리 ----------
 let ac,nb=0,bi=0;function beep(f,d,ty='sine',v=.08,to=0,w=0){if(!ac||!P.snd)return;const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
@@ -167,8 +174,8 @@ const TUNE=[0,4,7,4,9,7,4,2,0,4,7,12,9,7,4,7];function music(){if(!ac||!run||doc
 // ---------- 보너스: 카드 뒤집기 ----------
 // 단계를 깨면 결과 화면 없이 '보너스 게임!'을 2초 보여주고 바로 시작한다. 카드 여덟 장을 보고 외운 뒤 뒤집어 같은 동물 두 장을 찾는다
 // 시간 제한과 실패가 없고 건너뛸 수 있다. 다 찾으면 다음 단계로 간다
-// 지금은 3단계 뒤에만 있다. 6, 9단계의 보너스를 만들면 여기에 넣는다
-const BONUS={3:memory},NAME=['토끼','곰','병아리','개구리','펭귄','고양이'];
+// 3단계 뒤는 카드 뒤집기, 6단계 뒤는 번쩍 찾기다. 9단계의 보너스를 만들면 여기에 넣는다
+const BONUS={3:memory,6:flashy},NAME=['토끼','곰','병아리','개구리','펭귄','고양이'];
 let mem=null;
 function card(k,i){const e=document.createElement('button');for(const front of[0,1]){const c=mk(180,216),g=c.getContext('2d');c.className=front?'f':'';
   if(front)g.drawImage(sprite(k,'','n',180),0,18);else{g.fillStyle='#ff7fa3';g.fillRect(0,0,180,216);for(let a=0;a<4;a++)for(let b=0;b<5;b++)el(g,a*60,b*60,7,7,'#ffffff80');for(let j=0;j<8;j++)el(g,90+Math.cos(j*TAU/8)*34,108+Math.sin(j*TAU/8)*34,24,24,'#fff');el(g,90,108,40,40,'#fff')}e.append(c)}
@@ -176,8 +183,8 @@ function card(k,i){const e=document.createElement('button');for(const front of[0
 function turn(c,up){c.up=up;c.e.className=(up?'up':'')+(c.ok?' ok':'');c.e.setAttribute('aria-label',`${mem.cards.indexOf(c)+1}번째 카드${up?', '+NAME[c.k]:''}`)}
 function memory(){const mix=l=>l.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]),ks=mix([0,1,2,3,4,5]).slice(0,4),m=mem={phase:'splash',first:null,busy:false,cards:[]};
  m.cards=mix([...ks,...ks]).map(card);m.cards.forEach(c=>turn(c,true));const pn=document.createElement('p');pn.innerHTML='찾은 짝<b id="pn">0 / 4</b>';$('mg').replaceChildren(...m.cards.map(c=>c.e));$('mg').insertBefore(pn,m.cards[4].e);
- $('bs').hidden=false;$('bc').hidden=true;$('bonus').hidden=false;$('bonus').scrollTop=0;[523,659,784,1046,1318].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.12));
- setTimeout(()=>{$('bs').hidden=true;$('bc').hidden=false;phase('look','같은 동물을 찾아주세요.','다 봤어요')},2000)}
+ intro('bc',()=>phase('look','같은 동물을 찾아주세요.','다 봤어요'))}
+function intro(id,f){$('bs').hidden=false;$('bc').hidden=$('fc').hidden=true;$('bonus').hidden=false;$('bonus').scrollTop=0;[523,659,784,1046,1318].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.12));setTimeout(()=>{$('bs').hidden=true;$(id).hidden=false;f()},2000)}
 // 손떨림으로 두 번 눌러도 다음 버튼이 눌리지 않게 잠깐 막는다
 function phase(p,m,b){mem.phase=p;$('bm').textContent=m;const g=$('bg');g.textContent=b;g.className=p==='play'?'sub':'go';g.style.marginTop=0;g.disabled=true;setTimeout(()=>{g.disabled=false},700)}
 function flip(i){const m=mem,c=m?.cards[i];if(!c||m.phase!=='play'||m.busy||c.up)return;turn(c,true);beep(520,.06,'sine',.06);const a=m.first;if(!a){m.first=c;$('bm').textContent=`${NAME[c.k]}! 같은 카드를\n찾아보세요.`;return}
@@ -185,6 +192,25 @@ function flip(i){const m=mem,c=m?.cards[i];if(!c||m.phase!=='play'||m.busy||c.up
   if(m.cards.every(c=>c.ok)){[523,659,784,1046].forEach((f,j)=>beep(f,.25,'triangle',.1,0,.25+j*.1));phase('done','다 찾았어요!\n참 잘하셨어요.',P.lv+'단계 시작하기')}else $('bm').textContent='맞았어요!\n다음 짝을 찾아보세요.';return}
  m.busy=true;$('bm').textContent='서로 달라요.\n자리를 기억해 두세요.';setTimeout(()=>{if(mem!==m)return;turn(a,false);turn(c,false);m.busy=false;$('bm').textContent='같은 동물을 찾아주세요.\n카드 두 장을 눌러 보세요.'},1800)}
 $('bg').onclick=()=>{if(mem.phase==='look'){mem.cards.forEach(c=>turn(c,false));phase('play','같은 동물을 찾아주세요.\n카드 두 장을 눌러 보세요.','건너뛰기')}else{mem=null;$('bonus').hidden=true;start()}};
+// ---------- 보너스: 번쩍 찾기 ----------
+// 가운데 동물과 가장자리의 병아리를 잠깐 보여준 뒤 누가 있었는지, 병아리가 어디 있었는지 차례로 묻는다. 세 번 한다
+// 둘 다 맞히면 보여주는 시간이 짧아지고 틀리면 길어진다. 답하는 시간은 제한하지 않고, 틀려도 정답을 보여주고 넘어간다
+const FN=3,CHICK=2;let fl=null;
+function flashy(){fl={n:0,win:0,ms:1500,step:'splash'};intro('fc',ready)}
+function cells(show,on){const g=$('fg');g.className=on?'ask':'';g.replaceChildren(...Array.from({length:9},(_,i)=>{const b=document.createElement('button'),k=show?(i===4?fl.k:i===fl.at?CHICK:-1):-1;b.disabled=!on||i===4;b.setAttribute('aria-label',['왼쪽 위','위','오른쪽 위','왼쪽','가운데','오른쪽','왼쪽 아래','아래','오른쪽 아래'][i]+(k>=0?', '+NAME[k]:''));if(k>=0)b.append(pic(k));if(on)b.onclick=()=>spot(i);return b}))}
+const pic=k=>{const c=mk(180,180);c.getContext('2d').drawImage(sprite(k,'','n',180),0,0);return c};
+// 버튼은 한 자리에 하나만 둔다. 다음 버튼이 없는 동안에는 그 자리에 건너뛰기가 나온다. 손떨림으로 두 번 눌러도 넘어가지 않게 잠깐 막는다
+function tell(step,m,b){fl.step=step;$('fm').textContent=m;const g=$('fn');g.textContent=b||'';g.hidden=!b;$('fs').hidden=!!b;for(const e of[g,$('fs')]){e.disabled=true;setTimeout(()=>{e.disabled=false},700)}}
+function ready(){cells();tell('ready','잠깐 나타났다 사라져요.\n가운데 동물과 병아리를 보세요.','보여 주세요')}
+function blink(){const m=fl,ks=[0,1,3,4,5].sort(()=>Math.random()-.5);let at;do at=Math.random()*9|0;while(at===4||at===m.at);Object.assign(m,{n:m.n+1,k:ks[0],at,three:ks.slice(0,3).sort(()=>Math.random()-.5)});
+ cells();tell('wait',`문제 ${m.n} / ${FN}\n가운데를 보세요.`);setTimeout(()=>{if(fl!==m)return;cells(true);m.step='show';beep(700,.12,'triangle',.1);setTimeout(()=>{if(fl===m)who()},m.ms)},1200)}
+function who(){const g=$('fg');tell('who','누가 있었나요?\n가운데에 있던 동물을 누르세요.');g.className='who ask';g.replaceChildren(...fl.three.map(k=>{const b=document.createElement('button');b.append(pic(k),NAME[k]);b.onclick=()=>{if(fl.step!=='who')return;fl.a=k;beep(520,.06,'sine',.06);cells(false,true);tell('where','병아리는 어디 있었나요?\n있던 자리를 누르세요.');fl.t=performance.now()};return b}))}
+function spot(i){const m=fl;if(m.step!=='where'||performance.now()-m.t<400)return;const a=m.a===m.k,b=i===m.at,both=a&&b,end=m.n===FN;cells(true);const c=$('fg').children;c[m.at].classList.add('hit');c[4].classList.add('hit');if(!b)c[i].classList.add('miss');
+ if(both){m.win++;[659,880].forEach((f,j)=>beep(f,.2,'triangle',.1,0,j*.1))}else beep(330,.2,'sine',.06);m.ms=clamp(m.ms*(both?.75:1.35),400,2500);
+ tell('result',both?'맞았어요!\n둘 다 잘 보셨어요.':(a||b?'하나 맞았어요!':'괜찮아요!')+'\n노란 칸이 정답이에요.',end?'마치기':'다음 문제')}
+function closing(){cells();$('fg').children[4].replaceChildren(pic(CHICK));tell('done',(fl.win?`${FN}문제 중 ${fl.win}문제 맞혔어요!`:'끝까지 하셨어요!')+'\n참 잘하셨어요.',P.lv+'단계 시작하기');[523,659,784,1046].forEach((f,j)=>beep(f,.25,'triangle',.1,0,j*.1))}
+const leave=()=>{fl=null;$('bonus').hidden=true;start()};
+$('fn').onclick=()=>fl.step==='done'?leave():fl.step==='result'&&fl.n===FN?closing():blink();$('fs').onclick=leave;
 // ---------- 진행 ----------
 // 게임 중에는 시간만 보이므로 목표는 시작할 때 크게 알려 준다. 그동안 시간은 흐르지 않는다
 function start(){begin();wait=2.5;pops.push({c:MID,r:MID,t:2.5,s:`목표 ${goal()}마리!`,big:1})}
@@ -199,5 +225,5 @@ cv.onpointerup=e=>{if(!down||down.id!==e.pointerId)return;const {t}=down;down=nu
 function pick(t){if(tut&&!lit(t))return;if(sel&&sel!==t&&swap(sel,t))return;if(tap(t))return;sel=sel===t?null:t;beep(520,.05,'sine',.05)}
 addEventListener('keydown',e=>{if(!run)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.code];if(!d&&e.code!=='Space')return;if(document.activeElement===$('snd')&&!d)return;e.preventDefault();cur=cur||[MID,MID];const t=G[cur[0]][cur[1]];if(!d){if(ok(t))pick(t);return}const n=[clamp(cur[0]+d[0],0,N-1),clamp(cur[1]+d[1],0,N-1)];if(sel&&sel===t)swap(t,G[n[0]][n[1]]);sel=null;cur=n});
 let last=0;function frame(n){const dt=Math.min(.04,(n-last)/1000||0);last=n;step(dt);music();draw();if(!$('hud').hidden)hud();requestAnimationFrame(frame)}addEventListener('resize',size);size();requestAnimationFrame(frame);document.addEventListener('visibilitychange',()=>{last=performance.now()});
-window.game={get goal(){return goal()},mega,start,practice,get tut(){return tut},step,swap,tap,moves,ok,draw,hud,finish,get G(){return G},get run(){return run},get over(){return over},get P(){return P},get mem(){return mem},get st(){return{left,score,combo,maxC,fever,gauge,cnt}},geo:()=>({BX,BY,CS})};
+window.game={get goal(){return goal()},mega,start,practice,get tut(){return tut},step,swap,tap,moves,ok,draw,hud,finish,get G(){return G},get run(){return run},get over(){return over},get P(){return P},get mem(){return mem},get fl(){return fl},get st(){return{left,score,combo,maxC,fever,gauge,cnt}},geo:()=>({BX,BY,CS})};
 }</script></body></html>

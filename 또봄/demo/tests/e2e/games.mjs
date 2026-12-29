@@ -71,6 +71,37 @@ export async function games({ a: p }) {
   await bonus();
   await g.getByRole("button", { name: "건너뛰기" }).click();
   await g.locator("#hud").waitFor();
+  // 6단계를 깨면 번쩍 찾기로 넘어간다. 둘 다 맞히면 보여주는 시간이 짧아지고 틀리면 길어진다. 세 번 하거나 건너뛰면 7단계로 간다
+  const flash = async () => {
+    await frame.evaluate(() => { window.game.P.lv = 6; window.game.start(); });
+    await clear();
+    await g.getByRole("heading", { name: "보너스 게임!" }).waitFor();
+    await g.getByRole("button", { name: "보여 주세요" }).waitFor();
+  };
+  const fl = () => frame.evaluate(() => { const { k, at, ms, three, win } = window.game.fl; return { k, at, ms, three, win }; });
+  await flash();
+  await g.getByRole("button", { name: "보여 주세요" }).click();
+  for (let n = 1; n <= 3; n++) {
+    await g.getByText("누가 있었나요?").waitFor();
+    const q = await fl();
+    await g.locator("#fg button").nth(q.three.indexOf(q.k)).click();
+    await g.getByText("병아리는 어디 있었나요?").waitFor();
+    await p.waitForTimeout(450);
+    const right = n > 1;
+    await g.locator("#fg button").nth(right ? q.at : [0, 1].find((i) => i !== q.at)).click();
+    await g.getByText(right ? "맞았어요!" : "하나 맞았어요!", { exact: false }).waitFor();
+    const { ms } = await fl();
+    assert.ok(right ? ms < q.ms : ms > q.ms);
+    await g.getByRole("button", { name: n < 3 ? "다음 문제" : "마치기" }).click();
+  }
+  await g.getByText("3문제 중 2문제 맞혔어요!").waitFor();
+  await g.getByRole("button", { name: "7단계 시작하기" }).click();
+  await g.locator("#hud").waitFor();
+  await flash();
+  await g.getByRole("button", { name: "보여 주세요" }).click();
+  await g.locator("#fc").getByRole("button", { name: "건너뛰기" }).click();
+  await g.locator("#hud").waitFor();
+  assert.equal(await frame.evaluate(() => window.game.P.lv), 7);
   // 처음 하는 사람은 연습을 건너뛸 수 있고, 다시 들어오면 바로 시작한다
   await frame.evaluate(() => localStorage.removeItem("somtok-1"));
   await p.reload();
@@ -83,5 +114,5 @@ export async function games({ a: p }) {
   await g.getByText(/^\d+초$/).waitFor();
   await p.locator("header").getByText("뒤로").click();
   await p.waitForURL((u) => u.pathname === "/");
-  ok("게임방 열기, 연습, 단계 넘어가기, 카드 뒤집기 보너스, 건너뛰기, 시작, 뒤로");
+  ok("게임방 열기, 연습, 단계 넘어가기, 카드 뒤집기와 번쩍 찾기 보너스, 건너뛰기, 시작, 뒤로");
 }
