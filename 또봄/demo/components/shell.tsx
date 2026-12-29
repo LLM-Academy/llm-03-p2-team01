@@ -85,15 +85,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
-  // 나의 인생 이야기는 정리한 글만 보이게 '뒤로'를 두지 않고 하단 메뉴로 나간다. 안쪽 단계를 열었을 때만 둔다.
-  const up = joining || (path === "/book" && !step) ? undefined : upFrom(path, trail.at(-2));
+  // 나의 인생 이야기와 편지함의 대화창은 '뒤로'를 두지 않고 하단 메뉴로 나간다. 안쪽 단계를 열었을 때만 둔다.
+  const bare = path === "/book" || path.startsWith("/letters/");
+  const up = joining || (bare && !step) ? undefined : upFrom(path, trail.at(-2));
   const arrow = <><svg width="14" height="24" viewBox="0 0 16 28" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 4 3 14l10 10" /></svg>뒤로</>;
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
       {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다.
           이야기방 목록도 맨 윗줄 없이 시작하고, 글을 쓰는 동안에만 '뒤로'가 나온다. */}
       {up && !(path === "/memory" && !step && !drafts) ? (
-        // 게임방과 봄이 화면은 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
+        // 놀이방과 봄이 화면은 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
         <header className={`${["/games", "/buddy"].includes(path) ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
           {leaving ? (
             <div role="alert" className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
@@ -105,7 +106,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           ) : step || drafts ? <button className="btn line" onClick={() => { if (drafts) setLeaving(true); else step?.close(); }}>{arrow}</button> : <Link className="btn line" href={up}>{arrow}</Link>}
         </header>
-      ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin", "/memory", "/book"].includes(path)) ? null : (
+      ) : joining || (me && (bare || ["/friends", "/letters", "/settings", "/demo", "/admin", "/memory"].includes(path))) ? null : (
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}

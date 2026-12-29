@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS care_alerts (
 CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES users(id), news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, news));
 -- 알리미가 회원에게 보낸 정부24 혜택. 하루에 하나만 보낸다.
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
--- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
+-- 놀이방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
 -- 나의 인생 이야기. 회원마다 한 편이며 본인이 확인하고 남긴 글만 있다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지다.
 CREATE TABLE IF NOT EXISTS book (
@@ -211,9 +211,9 @@ const addHobbies = (db: DB) => {
 const LONG = "어제는 딸네 식구들이 모여 김장을 했어요. 배추 스무 포기를 절이고 무도 썰었지요. 손주는 배춧속을 집어 먹느라 입가가 빨개졌어요. 수육을 삶아 갓 담근 김치에 싸 먹으니 피로가 싹 풀리더군요. 온 식구가 둘러앉으니 참 좋았어요. 여러분 댁은 김장하셨어요?";
 const addLong = (db: DB) => run(db, "INSERT OR IGNORE INTO posts (user_id, room, text, req_key, created_at) SELECT id, 'free', ?, 'seed-long', ? FROM users WHERE id=5 AND cohort='demo' AND status='active'", LONG, Date.now());
 
-// 예시 이야기마다 가상 이웃의 댓글과 좋아요를 하나 이상 둔다. 회원이 올린 글에는 넣지 않는다.
+// 예시 이야기마다 가상 이웃의 댓글과 꽃을 하나 이상 둔다. 회원이 올린 글에는 넣지 않는다.
 // 시연에서 고르는 박금자와 정호의 이름으로는 남기지 않고, 읽은 것으로 넣어 새 소식으로 뜨지 않게 한다. 여러 번 불러도 한 번만 들어간다.
-// [글쓴이, 글의 첫머리, 댓글(누가, 글), 좋아요를 누른 이웃]
+// [글쓴이, 글의 첫머리, 댓글(누가, 글), 꽃을 보낸 이웃]
 const TALKED: [number, string, [number, string][], number[]][] = [
   [5, "아버지 손 잡고", [[6, "저도 그 종소리가 아직 귀에 선합니다."]], [3, 6, 8]],
   [2, "전차 타고 온천장", [[4, "온천장 가던 전차, 저도 탔습니다. 창밖 구경이 참 좋았지요."]], [4, 5]],

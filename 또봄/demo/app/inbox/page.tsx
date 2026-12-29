@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
+import { Flower } from "@/components/cheers";
 import { Loading, Name, useApi, type Person } from "@/components/ui";
 
 type Inbox = {
   steps: { today: number | null; yesterday: number | null } | null;
   replies: { id: number; postId: number; author: Person; text: string | null; at: number; unread: boolean }[];
+  flowers: { id: number; text: string | null; from: string[] }[];
 };
 const New = () => <span className="self-start rounded-full bg-coral px-3 py-0.5 text-[.95rem] font-bold text-white">새 소식</span>;
 export default function InboxPage() {
   const { data, error, reload } = useApi<Inbox>("inbox", 5000);
   if (!data) return <Loading error={error} reload={reload} />;
-  const empty = !data.replies.length;
+  const empty = !data.replies.length && !data.flowers.length;
   return (
     <>
     {data.steps ? (
@@ -25,6 +27,20 @@ export default function InboxPage() {
       <h1>내 소식</h1>
       {empty ? <p className="text-soft">아직 온 소식이 없어요. 이웃의 이야기에 먼저 답해 보시겠어요?</p> : null}
       {data.replies.length ? <section><h2>받은 답장</h2>{data.replies.map((r) => <div key={r.id} className="item">{r.unread ? <New /> : null}<Name who={r.author} at={r.at} /><p>{r.text ?? "목소리로 답했어요."}</p><Link className="btn line" href={`/posts/${r.postId}`}>답장 보러 가기</Link></div>)}</section> : null}
+      {data.flowers.length ? (
+        <section>
+          <h2>받은 꽃</h2>
+          {data.flowers.map((p) => (
+            <div key={p.id} className="item flex-row! items-center">
+              <Flower open className="size-[2.6rem]" />
+              <div className="min-w-0">
+                <p className="font-bold">{p.from[0]} 님{p.from.length > 1 ? ` 외 ${p.from.length - 1}분이 꽃 ${p.from.length}송이를` : "이 꽃 한 송이를"} 보냈어요.</p>
+                <p className="line-clamp-1 text-soft">{p.text ?? "목소리로 올린 이야기"}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
     </div>
     </>
   );

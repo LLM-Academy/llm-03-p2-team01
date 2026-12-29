@@ -100,7 +100,7 @@ export async function join() {
   await reply("해운대댁이라고 해 주세요");
   await n.getByText("마지막 확인").waitFor();
   await btn(n, "또봄 들어가기").click();
-  await n.getByRole("link", { name: "게임방" }).waitFor();
+  await n.getByRole("link", { name: "놀이방" }).waitFor();
   const { me } = await (await n.request.get("/api/session")).json();
   assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
   // 새 분류는 설정에서도 보이고 저장된다

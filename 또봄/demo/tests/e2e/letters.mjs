@@ -31,7 +31,8 @@ export async function welfare() {
   }, [...SHORT_TITLES, ...(await w.getByRole("article").getByRole("heading").allTextContents())]);
   assert.deepEqual(tall, []);
   await shot(w, "welfare");
-  await w.locator("header").getByRole("link", { name: "뒤로" }).click();
+  assert.equal(await w.getByText("뒤로").count(), 0); // 하단 메뉴로 나간다
+  await w.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함/ }).click();
   await w.waitForURL(/letters$/);
   await row.getByText("복지 소식 알리미").waitFor();
   await row.getByText("개의 새 소식").waitFor({ state: "detached" });
@@ -209,11 +210,12 @@ export async function letters({ a, b, box }) {
   await r.goBack(); // 휴대폰 뒤로 가기는 창만 닫는다
   await sheetUp.waitFor({ state: "detached" });
   await old.waitFor();
-  // 맨 위 줄: 뒤로, 이름, 메뉴가 한 줄에 있고 겹치지 않는다
+  // 대화창에는 '뒤로'가 없고, 맨 위 줄에 이름과 메뉴가 겹치지 않고 한 줄에 있다
+  assert.equal(await r.getByText("뒤로", { exact: true }).count(), 0);
   for (const width of [390, 360]) {
     await r.setViewportSize({ width, height: 844 });
-    const top = await Promise.all([r.locator("header").getByText("뒤로"), r.getByRole("heading", { name: "정호 님과의 편지함" }), menu].map((x) => x.boundingBox()));
-    for (let k = 1; k < 3; k++) assert.ok(top[k].x >= top[k - 1].x + top[k - 1].width && Math.abs(top[k].y + top[k].height / 2 - top[0].y - top[0].height / 2) < 4, `폭 ${width}에서 맨 위 줄이 한 줄이어야 한다`);
+    const top = await Promise.all([r.getByRole("heading", { name: "정호 님과의 편지함" }), menu].map((x) => x.boundingBox()));
+    assert.ok(top[0].y < 72 && top[1].x >= top[0].x + top[0].width && Math.abs(top[1].y + top[1].height / 2 - top[0].y - top[0].height / 2) < 4, `폭 ${width}에서 맨 위 줄이 한 줄이어야 한다`);
     const [hello, stamp] = await Promise.all([old.getByText("박금자 님께,"), old.locator("svg").first()].map((x) => x.boundingBox()));
     assert.ok(hello.y < stamp.y + stamp.height && stamp.y < hello.y + hello.height, `폭 ${width}에서 받는 사람과 우표가 한 줄이어야 한다`);
   }
@@ -294,6 +296,7 @@ export async function letters({ a, b, box }) {
   await r.goto("/letters");
   await row.click();
   await r.locator(".cover").waitFor();
+  await btn(r, "뒤로").waitFor(); // 봉투가 보일 때부터 읽는 동안에는 '뒤로'가 있다
   const closed = await r.locator(".cover").boundingBox();
   await r.locator(".opening").waitFor();
   assert.deepEqual(await r.locator(".cover").boundingBox(), closed); // 큰 봉투가 있던 자리에서 그대로 열린다

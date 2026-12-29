@@ -88,7 +88,7 @@ export async function daily() {
   // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
   assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
   await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
-  // 카드에서 바로 누르는 것은 이웃 추가, 좋아요, 댓글이다
+  // 카드에서 바로 누르는 것은 이웃 추가, 꽃, 댓글이다
   // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
   await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().click();
   await d.waitForURL(/people\/2$/);
@@ -105,33 +105,22 @@ export async function daily() {
   await d.locator("header").getByText("뒤로").click();
   await d.waitForURL(/memory$/);
   await d.locator("main article").first().waitFor();
-  // 종류는 버튼처럼 보이지 않고, 이웃 추가는 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
+  // 이웃 추가는 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
   assert.equal(await d.getByText("이웃 보기").count(), 0);
   assert.ok((await btn(d, "글쓰기").boundingBox()).width > 300);
-  const names = () => d.locator("main article").allTextContents();
-  const newest = await names();
-  assert.equal(await d.getByRole("button", { name: /순$/ }).count(), 0);
-  // 종류를 고르면 그 이야기만 남고, 전체를 누르면 모두 돌아온다
-  const kinds = d.getByRole("group", { name: "종류" });
-  assert.ok((await kinds.boundingBox()).height < 60);
-  await btn(kinds, "취미").click();
-  const hobby = await names();
-  assert.ok(hobby.length > 0 && hobby.length < newest.length);
-  await btn(kinds, "전체").click();
-  assert.deepEqual(await names(), newest);
-  // 취미나 일상을 고르고, 사진 없이 한마디만 올릴 수 있다
+  // 종류를 나누지 않는다: 위에서 고르는 버튼도, 글에 붙는 이름도 없다
+  assert.equal(await d.getByRole("group").count(), 0);
+  assert.equal(await d.locator("main").getByText(/^(전체|취미|일상)$/).count(), 0);
+  // 사진 없이 한마디만 올릴 수 있다
   await btn(d, "글쓰기").click();
   await btn(d, "사진 없이 쓰기").click();
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("오늘 하늘이 참 곱네요.");
   await btn(d, "다음: 확인하기", true).click();
-  await btn(d, "일상", true).click();
-  await d.getByRole("button", { name: "일상", pressed: true }).waitFor();
   await btn(d, "이야기 올리기", true).click();
   await d.getByRole("status").getByText("이야기를 올렸어요.").waitFor();
-  await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByText("일상", { exact: true }).waitFor();
-  assert.equal(await d.getByRole("group").count(), 1); // 위에서 고르는 것은 종류 하나다
-  // 오늘의 이야깃거리는 목록 맨 위에 있고, 누르면 사진과 종류를 고르지 않고 바로 쓴다
+  await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).waitFor();
+  // 오늘의 이야깃거리는 목록 맨 위에 있고, 누르면 사진을 고르지 않고 바로 쓴다
   const { topic } = await (await d.request.get("/api/memory")).json();
   const today = d.getByRole("region", { name: "오늘의 이야깃거리" });
   await today.getByRole("heading", { name: topic.text }).waitFor();
@@ -173,19 +162,20 @@ export async function daily() {
   await btn(d, "이야기 올리기", true).click();
   await d.getByRole("article").filter({ hasText: "그 시절이 그립네요." }).getByText(`이야깃거리 · ${topic.topic}`).waitFor();
   await shot(d, "memory-told");
-  // 목록에서 좋아요를 누르고 거둔다. 내 글에는 누르는 버튼이 없다. 공유 버튼은 없다
+  // 목록에서 꽃을 보내고 거둔다. 내 글에는 누르는 버튼이 없다. 공유 버튼은 없다
   const cheered = d.getByRole("article").filter({ hasText: "베란다 화분" });
-  await cheered.getByRole("button", { name: "좋아요 2", exact: true, pressed: false }).click(); // 예시 이웃 둘이 먼저 눌러 두었다
-  await cheered.getByRole("button", { name: "좋아요 3", exact: true, pressed: true }).click();
-  await cheered.getByRole("button", { name: "좋아요 2", exact: true, pressed: false }).waitFor();
+  await cheered.getByRole("button", { name: "꽃 2송이", exact: true, pressed: false }).click(); // 예시 이웃 둘이 먼저 눌러 두었다
+  await cheered.getByRole("button", { name: "꽃 3송이", exact: true, pressed: true }).waitFor();
+  await shot(d, "memory-flower");
+  await btn(cheered, "꽃 3송이", true).click();
+  await cheered.getByRole("button", { name: "꽃 2송이", exact: true, pressed: false }).waitFor();
   assert.equal(await btn(cheered, "공유").count(), 0);
   await shot(d, "memory-cheer");
   assert.equal(new URL(d.url()).pathname, "/memory");
-  assert.equal(await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByRole("button", { name: /좋아요/ }).count(), 0);
+  assert.equal(await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByRole("button", { name: /^꽃 / }).count(), 0);
   // 사진과 함께 올리면 다른 회원에게 보인다
   const png = await d.evaluate(() => { const c = document.createElement("canvas"); c.width = 1200; c.height = 800; const g = c.getContext("2d"); g.fillStyle = "#b99f7a"; g.fillRect(0, 0, 1200, 800); g.fillStyle = "#6b5a43"; g.fillRect(150, 300, 900, 380); return c.toDataURL("image/png").split(",")[1]; });
   await btn(d, "글쓰기").click();
-  assert.equal(await d.getByRole("group", { name: "종류" }).count(), 0);
   await d.getByText("3단계 중 1단계").waitFor();
   assert.match(await d.locator("[aria-current=step]").textContent(), /사진/);
   assert.equal(await d.getByText("이야기를 올렸어요.").count(), 0);
@@ -218,12 +208,8 @@ export async function daily() {
   await d.getByAltText("고른 사진").waitFor();
   await btn(d, "다음: 이야기 쓰기", true).click();
   await btn(d, "다음: 확인하기", true).click();
-  // 종류를 고르지 않으면 올라가지 않고, 골라 달라고 알린다
-  assert.equal(await d.getByRole("button", { pressed: true }).count(), 0);
-  await btn(d, "이야기 올리기", true).click();
-  await d.getByText("취미와 일상 중 하나를 먼저 골라 주세요.").waitFor();
-  await btn(d, "취미", true).click();
-  assert.equal(await d.getByText("하나를 먼저 골라 주세요.").count(), 0);
+  // 마지막 단계에서는 고를 것 없이 확인하고 올린다
+  assert.equal(await d.locator("main [aria-pressed]").count(), 0);
   await d.getByText("결혼하고 처음 살던 집이에요.").waitFor();
   assert.ok(await seenNow("이야기 올리기"));
   assert.match(await d.locator("[aria-current=step]").textContent(), /확인/);
@@ -232,7 +218,6 @@ export async function daily() {
   await shot(d, "memory-check");
   await btn(d, "이야기 올리기", true).dblclick();
   const mine = d.getByRole("article").filter({ hasText: "결혼하고 처음 살던 집이에요." });
-  await mine.getByText("취미", { exact: true }).waitFor();
   await mine.getByAltText("순자 님이 올린 사진").waitFor();
   assert.equal(await mine.count(), 1);
   await shot(d, "memory-done");
@@ -338,7 +323,6 @@ export async function dictation() {
   assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요 낮잠은 안 자요"); // 처음 말씀에 이어 붙인다
   await shot(v, "speech-done");
   await btn(v, "다음: 확인하기", true).click();
-  await btn(v, "일상", true).click();
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "낮잠은 안 자요" }).waitFor();
   assert.equal(ai.asked.length, 0);
@@ -401,7 +385,6 @@ export async function dictation() {
   assert.equal(await box.inputValue(), "먼저 전화해요");
   await box.fill("먼저 전화해요. 그러면 풀려요.");
   await btn(v, "다음: 확인하기", true).click();
-  await btn(v, "일상", true).click();
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "그러면 풀려요." }).waitFor();
   await v.evaluate(() => window.say.splice(0, 9));
