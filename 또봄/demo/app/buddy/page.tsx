@@ -40,6 +40,7 @@ export default function BuddyTalk() {
   const now = useRef<Line[]>([]);
   const alive = useRef(true);
   const foot = useRef<HTMLDivElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
   // 주소로 바로 열거나 새로 고치면 화면을 누르기 전까지 브라우저가 소리를 막는다. 그때는 처음 누르실 때 인사한다.
   const [muted, setMuted] = useState(false);
   const tapped = useRef((e: MouseEvent) => {
@@ -100,7 +101,7 @@ export default function BuddyTalk() {
     else { setResting(true); readAloud(REST); }
   }, { typing: false, pause: PAUSE });
   // 새 말이나 칸이 하단 메뉴에 가리지 않게 따라 내려간다.
-  useEffect(() => { if (lines.length || error || asking || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, speech.on]);
+  useEffect(() => { if (asking) notice.current?.scrollIntoView({ block: "start" }); else if (lines.length || error || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, speech.on]);
   const listen = (again = false) => {
     setRedo(again);
     setTalking(false);
@@ -150,7 +151,8 @@ export default function BuddyTalk() {
       </div>
       {help ? <HelpCard help={help} /> : null}
       {asking ? (
-        <div className="card">
+        // 제목부터 읽으시도록 '뒤로' 버튼 바로 아래에 맞춘다
+        <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)] gap-3! p-4! leading-snug">
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
           <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 남기지 않아요.</p>
