@@ -77,7 +77,7 @@ export default function FriendsPage() {
           <ul className="-mx-5 mt-3 bg-white py-2">
             {data.friends.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 px-5">
-                <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
+                <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
                   <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
                   <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
                 </Link>

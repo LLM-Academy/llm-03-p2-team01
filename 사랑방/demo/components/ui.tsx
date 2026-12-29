@@ -297,12 +297,14 @@ export function Confirm({ label, ask, yes, onYes, leaves = false }: { label: str
   );
 }
 
-export function Safety({ who, kind, target, onBlocked }: { who: Person; kind?: string; target?: number; onBlocked: () => void }) {
+// wide: 편지함에서 두 버튼을 '편지 쓰기'만 한 크기로 나란히 놓는다. 글자를 크게 키우면 위아래로 놓인다.
+export const WIDE = "grid grid-cols-[repeat(auto-fit,minmax(min(5.4rem,100%),1fr))] gap-3 [&>div]:col-span-full [&>button]:min-h-16 [&>button]:border-2 [&>button]:border-wheat [&>button]:bg-white [&>button]:px-2 [&>button]:text-[max(19px,min(1.35rem,7.4vw))] [&>button]:leading-tight [&>button]:text-umber [&>button]:no-underline";
+export function Safety({ who, kind, target, label = "신고·차단", wide = false, onBlocked }: { who: Person; kind?: string; target?: number; label?: string; wide?: boolean; onBlocked: () => void }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState("");
   const { busy, error, act } = useAction();
   const dismiss = useBackClose(open, () => setOpen(false));
-  if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>신고·차단</button>;
+  if (!open) return <button className="btn plain" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <div className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       {kind && !done ? (
@@ -314,8 +316,10 @@ export function Safety({ who, kind, target, onBlocked }: { who: Person; kind?: s
         </>
       ) : null}
       {done ? <p role="status" className="font-bold">{done}</p> : null}
-      {who.admin || !who.id ? null : <Confirm label={`${who.nick} 님 차단하기`} ask={`${who.nick} 님과 서로 글과 연락이 보이지 않게 돼요. 차단할까요?`} yes="차단할게요" onYes={async () => { await api("POST", "blocks", { userId: who.id }); onBlocked(); }} leaves />}
-      <button className="btn plain" onClick={dismiss}>닫기</button>
+      <div className={wide ? WIDE : "contents"}>
+        {who.admin || !who.id ? null : <Confirm label={`${who.nick} 님 차단하기`} ask={`${who.nick} 님과 서로 글과 연락이 보이지 않게 돼요. 차단할까요?`} yes="차단할게요" onYes={async () => { await api("POST", "blocks", { userId: who.id }); onBlocked(); }} leaves />}
+        <button className="btn plain" onClick={dismiss}>닫기</button>
+      </div>
       <Problem text={error} />
     </div>
   );
