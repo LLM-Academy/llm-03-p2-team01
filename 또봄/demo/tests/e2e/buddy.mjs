@@ -15,6 +15,16 @@ export async function buddy() {
   await g.goto("/");
   await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await g.getByText("봄이는 사람이 아니라 AI예요.").waitFor();
+  // 들어가면 누르지 않아도 소리로 먼저 인사한다. 말하기 버튼은 내리지 않아도 보인다
+  await g.waitForFunction(() => window.read.at(-1) === "반가워요, 봄이예요! 오늘은 어떻게 지내셨어요?");
+  for (const height of [844, 660]) {
+    await g.setViewportSize({ width: 390, height });
+    const [say, bar] = await Promise.all([btn(g, "눌러서 말하기"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(say.y >= 0 && say.y + say.height <= bar.y, `${height}px 화면에서 말하기 버튼이 가린다`);
+    const hi = await g.getByText("오늘은 어떻게 지내셨어요?").boundingBox();
+    assert.ok(hi.y + hi.height <= say.y, `${height}px 화면에서 첫인사가 가린다`);
+  }
+  await g.setViewportSize({ width: 390, height: 844 });
   // 듣기와 말하기 말고는 누를 것도 쓸 것도 없다
   assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["듣기", "눌러서 말하기"]);
   await shot(g, "buddy");
@@ -31,6 +41,7 @@ export async function buddy() {
   await g.getByText("조금 더 들려주시겠어요?").waitFor();
   await talk("두부를 샀지요.");
   await g.getByText("두부를 샀지요. 그러셨군요.").waitFor();
+  assert.equal(await g.getByText("오늘 시장에 다녀왔어요").count(), 0); // 가장 최근에 주고받은 말만 보인다
   assert.deepEqual(ai.talks.at(-1).contents.map((m) => m.role), ["user", "model", "user"]);
   assert.equal(await g.evaluate(() => window.read.at(-1)), "두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?"); // 대답을 소리로 읽는다
   await shot(g, "buddy-talk");

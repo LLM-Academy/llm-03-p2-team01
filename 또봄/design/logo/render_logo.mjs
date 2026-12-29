@@ -20,8 +20,8 @@ for (let i = 0; i < cut.data.length; i += 4) if (cut.data[i + 1] > cut.data[i]) 
 const face = await sharp(cut.data, { raw: cut.info }).png().toBuffer();
 
 const save = (img, name) => img.png({ palette: true, quality: 90 }).toFile(path.join(demo, "public", name));
-// 대화 화면과 홈의 봄이
-await sharp(bomi).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi.webp"));
+// 대화 화면의 배경: 꽃밭에 서 있는 봄이
+await sharp(path.join(root, "character", "bomi_background.png")).webp({ quality: 82 }).toFile(path.join(demo, "public", "character", "bomi-scene.webp"));
 // 가입 화면과 홈 버튼의 봄이 얼굴: 줄기 없이 투명 배경
 await sharp(face).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi-face.webp"));
 // 브라우저 탭: 투명 배경

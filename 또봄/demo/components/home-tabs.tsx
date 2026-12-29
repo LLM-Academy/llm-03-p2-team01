@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BUDDY } from "@/lib/options";
 import { BuddyFace } from "./buddy";
 import Portrait from "./portrait";
+import { wakeVoice } from "./ui";
 
 const FACES = [{ id: 2, nick: "정호", admin: false }, { id: 5, nick: "순자", admin: false }];
 
@@ -22,7 +23,8 @@ export default function HomeTabs({ admin }: { admin: boolean }) {
     <nav aria-label="오늘의 이야기" className={`grid auto-rows-fr grid-cols-2 gap-3 ${admin ? "min-h-48" : "min-h-[calc(100svh-10.6rem-env(safe-area-inset-bottom))]"}`}>
       {admin ? null : (
         <>
-          <Link href="/buddy" className={`${WIDE} bg-sun text-ink active:bg-gold`}>
+          {/* 들어가자마자 봄이가 소리로 인사할 수 있게, 누른 순간에 소리를 열어 둔다 */}
+          <Link href="/buddy" onClick={wakeVoice} className={`${WIDE} bg-sun text-ink active:bg-gold`}>
             <BuddyFace className="w-[min(140px,16svh,38%)] shrink-0" />
             <Name label={`${BUDDY.name}와 이야기하기`} note="심심할 때 AI 말동무" />
           </Link>
