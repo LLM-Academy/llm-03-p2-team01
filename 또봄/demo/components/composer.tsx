@@ -210,7 +210,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
       <div className={`card ${tight ? "gap-3! p-3!" : ""}`}>
         {writing || text ? (
           <label className="flex flex-col gap-2 font-bold"><span className={tight ? "sr-only" : undefined}>{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}</span>
-            <textarea className={`field font-normal ${tight ? "h-[6.5rem] resize-none px-3! py-2!" : ""}`} rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending || sure} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
+            <textarea className={`field font-normal ${tight ? "h-[clamp(5.2rem,calc(100svh-31.3rem),6.5rem)] resize-none px-3! py-2!" : ""}`} rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending || sure} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
           </label>
         ) : null}
         {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
