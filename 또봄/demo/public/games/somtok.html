@@ -107,19 +107,34 @@ function step(dt){time+=dt;if(!run&&!over)return;
  flash=Math.max(0,flash-dt*3.5);if((bT-=dt)<0)burst=said=0;const lv=burst>=70?3:burst>=42?2:burst>=22?1:0;if(lv>said){said=lv;say(['','팡팡!','팡팡팡!','대폭발!'][lv])}shown+=(score-shown)*Math.min(1,dt*9);for(const f of fx){f.t-=dt;if(f.ty==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=14*dt}}fx=fx.filter(f=>f.t>0);for(const p of pops)p.t-=dt;pops=pops.filter(p=>p.t>0);shake=Math.max(0,shake-dt)}
 // ---------- 연습: 시간과 점수 없이 셋 맞추기, 넷 맞추기, 특수 솜뭉치 누르기를 차례로 해본다 ----------
 // pair: 자리를 바꿀 두 칸(첫 칸을 먼저 누른다), row: 함께 밝게 보일 칸, set: 기본 판에서 바꿔 둘 칸 [열, 행, 동물]
-const LES=[{pair:[[4,3],[4,4]],row:[[2,4],[3,4]],set:[[3,4,0]],a:'반짝이는 토끼를 눌러 보세요.',b:'이제 바로 아래 칸을 누르면 자리가 바뀌어요.',ok:'잘하셨어요! 같은 동물 셋이 모여 터졌어요.'},
- {pair:[[3,3],[3,4]],row:[[1,4],[2,4],[4,4]],set:[[2,4,4],[4,4,4]],a:'이번에는 넷을 맞춰요. 반짝이는 펭귄을 눌러 보세요.',b:'바로 아래 칸을 눌러 보세요.',ok:'좋아요! 넷을 맞추니 특수 솜뭉치가 생겼어요.'},
- {a:'화살표가 붙은 특수 솜뭉치를 톡 눌러 보세요.',ok:'잘하셨어요! 한 줄이 한꺼번에 터졌어요.'}];
+const LES=[{pair:[[4,3],[4,4]],row:[[2,4],[3,4]],set:[[3,4,0]],a:'토끼를 누른 채 아래로 쓱 밀어 보세요.',b:'좋아요! 이제 아래 병아리를 눌러 보세요.',c:'좋아요! 이제 위의 토끼를 눌러 보세요.',ok:'잘하셨어요! 토끼 셋이 나란히 모여 터졌어요.'},
+ {pair:[[3,3],[3,4]],row:[[1,4],[2,4],[4,4]],set:[[2,4,4],[4,4,4]],a:'이번에는 넷이에요. 펭귄을 누른 채 아래로 쓱 밀어 보세요.',b:'좋아요! 이제 아래 곰을 눌러 보세요.',c:'좋아요! 이제 위의 펭귄을 눌러 보세요.',ok:'넷을 맞추면 화살표가 붙은 특수 솜뭉치가 생겨요!'},
+ {a:'특수 솜뭉치를 톡 눌러 보세요. 화살표 방향으로 한 줄이 터져요.',ok:'잘하셨어요! 한 줄이 한꺼번에 터졌어요.'}];
 let tut=null;
 const pair=()=>tut.n>2?G.flat().filter(t=>t?.sp).slice(0,1):LES[tut.n-1].pair.map(([c,r])=>G[c][r]),lit=t=>!!t&&!tut.done&&pair().includes(t);
 function good(){tut.done=true;tut.w=2.2;guide()}
-function guide(){const l=LES[tut.n-1],m=tut.done?l.ok:sel&&l.b?l.b:l.a;$('gn').textContent=`연습 ${tut.n} / 3`;if($('gm').textContent!==m)$('gm').textContent=m}
-function lesson(n){tut={n,done:false,w:0,ready:false};sel=null;combo=0;if(n<3){KS=[0,1,2,3,4];G=Array.from({length:N},(_,c)=>Array.from({length:N},(_,r)=>tile((c+2*r)%5,c,r,r-N-1-c*.35)));for(const [c,r,k]of LES[n-1].set)G[c][r].k=k}guide()}
+function guide(){const l=LES[tut.n-1],m=tut.done?l.ok:sel&&l.b?(sel===pair()[0]?l.b:l.c):l.a;$('gn').textContent=`연습 ${tut.n} / 3`;if($('gm').textContent!==m)$('gm').textContent=m}
+function lesson(n){tut={n,done:false,w:0,ready:false,t:0,sel:null};sel=null;combo=0;if(n<3){KS=[0,1,2,3,4];G=Array.from({length:N},(_,c)=>Array.from({length:N},(_,r)=>tile((c+2*r)%5,c,r,r-N-1-c*.35)));for(const [c,r,k]of LES[n-1].set)G[c][r].k=k}guide()}
 function practice(){begin();$('hud').hidden=true;$('gd').hidden=false;lesson(1)}
-function drill(dt,still){tut.ready=still&&!tut.done;guide();if(!still||!tut.done||(tut.w-=dt)>0)return;if(tut.n<3)return lesson(tut.n+1);tut=null;run=false;P.tut=true;save();$('gd').hidden=true;$('tend').hidden=false;$('real').focus({preventScroll:true})}
-function point(){if(!tut.ready)return;const p=pair(),on=[...p,...(LES[tut.n-1].row||[]).map(([c,r])=>G[c][r])];for(const q of G)for(const t of q)if(!on.includes(t)){x.fillStyle='#fffaf5a8';x.fillRect(t.c*CS,t.r*CS,CS,CS)}
- const t=p.find(t=>t!==sel);if(!t)return;const u=calm?0:Math.abs(Math.sin(time*3));x.lineWidth=5;x.strokeStyle='#c43d6b';x.beginPath();x.roundRect(t.c*CS+2,t.r*CS+2,CS-4,CS-4,CS*.24);x.stroke();
- x.save();x.translate((t.c+.62)*CS,(t.r+.8+u*.14)*CS);x.scale(CS/50,CS/50);x.rotate(-.25);x.beginPath();x.roundRect(-6,0,12,34,6);x.roundRect(-6,20,32,26,10);x.lineJoin='round';x.lineWidth=5;x.strokeStyle='#5b3a5e';x.stroke();x.fillStyle='#fff';x.fill();x.lineWidth=2;for(const a of[6,13,20]){x.beginPath();x.moveTo(a,22);x.lineTo(a,31);x.stroke()}x.restore()}
+function drill(dt,still){tut.ready=still&&!tut.done;tut.t=tut.ready&&tut.sel===sel?tut.t+dt:0;tut.sel=sel;guide();if(!still||!tut.done||(tut.w-=dt)>0)return;if(tut.n<3)return lesson(tut.n+1);tut=null;run=false;P.tut=true;save();$('gd').hidden=true;$('tend').hidden=false;$('real').focus({preventScroll:true})}
+// 손이 첫 칸을 누른 채 옆 칸으로 쓱 미는 모습을 되풀이해 보여준다. 동물도 손을 따라 자리를 바꾼다.
+// 밀지 않고 한 칸을 눌러 골랐으면 남은 칸을 누르는 모습을 보여준다. 움직임 줄이기를 켠 기기에서는 손과 화살표가 가만히 있다.
+function hand(c,r,press){const k=CS/50*(1-press*.14);x.save();x.translate((c+.6)*CS,(r+.66)*CS);x.scale(k,k);x.rotate(-.25);x.beginPath();x.roundRect(-6,0,12,34,6);x.roundRect(-6,20,32,26,10);x.lineJoin='round';x.lineWidth=5;x.strokeStyle='#5b3a5e';x.stroke();x.fillStyle='#fff';x.fill();x.lineWidth=2;for(const a of[6,13,20]){x.beginPath();x.moveTo(a,22);x.lineTo(a,31);x.stroke()}x.restore()}
+function point(){if(!tut.ready)return;const p=pair(),n3=tut.n>2,row=LES[tut.n-1].row,on=[...p,...n3?G.map(q=>q[p[0]?.r]):row.map(([c,r])=>G[c][r])];
+ for(const q of G)for(const t of q)if(!on.includes(t)){x.fillStyle='#fffaf5a8';x.fillRect(t.c*CS,t.r*CS,CS,CS)}
+ const goals=p.filter(t=>t!==sel);if(!goals.length)return;const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v)},T=tut.t,ring=(t,w)=>{x.lineWidth=w;x.strokeStyle='#c43d6b';x.beginPath();x.roundRect(t.c*CS+2,t.r*CS+2,CS-4,CS-4,CS*.24);x.stroke()};
+ const arrow=(a,b,e)=>{const X=a.c*CS,Y=(a.r+.5)*CS,dx=(b.c-a.c)*CS*e,dy=(b.r-a.r)*CS*e,l=Math.hypot(dx,dy);if(l<CS*.15)return;x.save();x.translate(X,Y);x.rotate(Math.atan2(dy,dx));x.lineCap=x.lineJoin='round';for(const [w,q]of[[CS*.26,'#fff'],[CS*.14,'#c43d6b']]){x.lineWidth=w;x.strokeStyle=q;x.beginPath();x.moveTo(0,0);x.lineTo(l,0);x.moveTo(l-CS*.2,-CS*.2);x.lineTo(l,0);x.lineTo(l-CS*.2,CS*.2);x.stroke()}x.restore()};
+ const tapped=(t,v)=>{if(v<=0||v>=1)return;x.globalAlpha=1-v;x.lineWidth=5;x.strokeStyle='#ff7fa3';x.beginPath();x.arc((t.c+.5)*CS,(t.r+.5)*CS,CS*(.3+v*.55),0,TAU);x.stroke();x.globalAlpha=1;ring(t,7)};
+ const [a,b]=goals;goals.forEach(t=>ring(t,4));
+ if(calm){if(b)arrow(a,b,1);return hand(a.c,a.r,0)}
+ if(b){ // 밀기: 다가가기 .8초 → 누르기 .4초 → 밀기 .9초 → 떼고 잠시 보여주기 → 처음으로
+  const u=T%3.8,come=ease(u/.8),e=ease((u-1.2)/.9),back=ease((u-3.1)/.4),press=ease((u-.8)/.25)*(1-ease((u-2.2)/.25)),m=e*(1-back),px=Math.round(CS*1.02*D);
+  if(m>0){for(const t of goals){x.fillStyle='#e9dcf7';x.beginPath();x.roundRect(t.c*CS+2,t.r*CS+2,CS-4,CS-4,CS*.24);x.fill();ring(t,4)}for(const [t,o]of[[b,a],[a,b]])x.drawImage(sprite(t.k,t.sp,'happy',px),(t.c+(o.c-t.c)*m-.01)*CS,(t.r+(o.r-t.r)*m-.01)*CS,CS*1.02,CS*1.02)}
+  tapped(a,(u-.8)/.5);
+  x.globalAlpha=Math.min(1,u/.3)*(1-ease((u-2.5)/.3));hand(a.c+.9*(1-come)+(b.c-a.c)*e,a.r+1.1*(1-come)+(b.r-a.r)*e,press);x.globalAlpha=1;return}
+ // 누르기
+ const u=T%2.6,come=ease(u/.9),from=sel||{c:a.c+.9,r:a.r+1.1},v=(u-.9)/.5;tapped(a,v);
+ x.globalAlpha=Math.min(1,u/.3)*(1-ease((u-2.2)/.3));hand(from.c+(a.c-from.c)*come,from.r+(a.r-from.r)*come,v>0&&v<1?Math.sin(v*Math.PI):0);x.globalAlpha=1}
 // ---------- 그리기 ----------
 const rr=(a,b,w,h,r,c)=>{x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};
 function draw(){x.setTransform(1,0,0,1,0,0);x.drawImage(bg,0,0);x.setTransform(D,0,0,D,0,0);const F=fever>0;
