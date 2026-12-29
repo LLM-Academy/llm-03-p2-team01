@@ -6,7 +6,7 @@ import { GUS } from "./options.ts";
 
 // 편지함의 복지 소식 알리미. 정부24의 공공서비스(혜택) 정보를 하루에 한 번 받아, 회원마다 하루 하나씩 보낸다.
 // 명세: https://www.data.go.kr/data/15113968/openapi.do  키가 없거나 받지 못하면 전에 받은 것과 lib/daily.ts의 소식만 보인다.
-export type News = Omit<Welfare, "tel" | "telName"> & { tel?: string; telName?: string; checked: string };
+export type News = Omit<Welfare, "tel" | "telName" | "who" | "body"> & { tel?: string; telName?: string; checked: string };
 // place: 부산의 구·군 이름, 부산 전체면 "부산", 전국이면 "전국". 그곳에 사는 회원에게만 보낸다.
 export type Benefit = News & { place: string };
 type Row = Record<string, unknown>;
@@ -30,17 +30,11 @@ export function pick(list: Row[], conditions: Row[], now: number): Benefit[] {
     const gu = GUS.find((g) => org === `부산광역시 ${g}`);
     const place = gu ?? (/^부산(광역시$|교통공사$|관광공사$|시설공단$)/.test(org) ? "부산" : text(r["소관기관유형"]) === "중앙행정기관" ? "전국" : "");
     if (!place) return [];
-    // 조건이 길면 잘라서 뜻이 달라지지 않게 나이만 쓰고, 나머지는 링크에서 보게 한다.
-    const target = text(r["지원대상"]).replace(/\s*○\s*/g, ", ");
-    const due = text(r["신청기한"]);
     // "복지정책과/051-600-4311||..." 가운데 전화번호가 있는 첫 번째
     const [telName, tel] = text(r["전화문의"]).split("||").map((x) => x.split("/").map((y) => y.trim())).find((x) => /^[\d-]{3,13}$/.test(x[1] ?? "")) ?? [];
     const edited = text(r["수정일시"]).slice(0, 8);
-    const more = due === "신청불필요" ? ". 따로 신청하지 않으셔도 돼요." : due && due.length <= 30 && !/^(없음|별도안내)$/.test(due) ? `. 신청 기한: ${due}` : "";
     return [{ edited, item: {
       id: `gov24-${id}`, title, place, url, tel, telName,
-      body: more ? body.replace(/\.$/, "") + more : body,
-      who: target && target.length <= 60 ? target : `만 ${AGE}세 이상. 자세한 조건은 아래에서 확인하세요.`,
       source: `정부24, ${org}${/^\d{8}$/.test(edited) ? ` (${edited.slice(0, 4)}년 ${Number(edited.slice(4, 6))}월 ${Number(edited.slice(6))}일 수정)` : ""}`,
       checked: `${day[0]}년 ${day[1]}월 ${day[2]}일`,
     } }];
