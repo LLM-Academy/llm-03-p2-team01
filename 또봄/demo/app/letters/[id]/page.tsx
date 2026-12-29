@@ -14,7 +14,7 @@ type Box = { user: Person; wait: boolean; letters: Letter[] };
 const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
 const UNFOLD = 900; // 이어서 편지지가 다 펼쳐진 뒤에 읽기 시작한다
-// 대화방을 연 탭. 위의 '뒤로'를 누르면 그 탭으로 돌아간다. 다른 화면에서 왔으면 바로 앞 화면으로 간다.
+// 대화방을 연 탭. 새 편지 봉투가 보일 때 위의 '뒤로'를 누르면 그 탭으로 돌아간다. 다른 화면에서 왔으면 편지함으로 간다.
 const FROM: Record<string, string | undefined> = { friends: "/friends", letters: "/letters" };
 // 보낸 편지가 도착하는 때. 예: 오늘 오후 6시, 내일 아침 6시
 const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}`;
@@ -48,11 +48,10 @@ const Top = ({ to, at, mine = false }: { to: string; at: number; mine?: boolean 
   </div>
 );
 // 맨 위 '뒤로' 줄에 겹쳐 놓는다. 보이지 않는 첫 칸이 '뒤로' 자리를 비운다. 글자를 크게 키워 한 줄에 들어가지 않으면 다음 줄로 내려간다.
-const Bar = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+const Bar = ({ title }: { title: string }) => (
   <div className="pointer-events-none sticky top-0 z-20 -mt-[calc(max(56px,2.8rem)+1rem)] flex flex-wrap items-center gap-x-1.5 border-b-2 border-line bg-[linear-gradient(transparent_calc(max(56px,2.8rem)+1rem),var(--color-cream)_0)] py-2 pr-2 pl-5">
     <span aria-hidden="true" className="btn line invisible"><span className="w-[14px]" />뒤로</span>
     <h1 className="line-clamp-2 min-w-0 flex-[1_1_3.2rem] text-center text-[max(19px,min(1.05rem,5.2vw))]!">{title}</h1>
-    {children}
   </div>
 );
 // 대화창에 도착하는 닫힌 봉투
@@ -159,7 +158,7 @@ export default function Letters() {
   const { id } = useParams<{ id: string }>();
   const { me, refresh, setStep } = useMe();
   const router = useRouter();
-  const from = FROM[useSearchParams().get("from") ?? ""];
+  const from = FROM[useSearchParams().get("from") ?? ""] ?? "/letters";
   const { data, error, reload } = useApi<Box>(`mailbox/${id}`, 5000);
   const [fresh, setFresh] = useState(true); // 들어와서 새 편지를 아직 다 열지 않았다
   const [opening, setOpening] = useState(false); // 봉투가 그 자리에서 열리는 중
@@ -176,17 +175,19 @@ export default function Letters() {
   const closeLetter = useBackClose(!!reading, () => { stopSound(); setFinished(false); setReading(0); });
   const closeWriting = useBackClose(writing, () => setWriting(false));
   const close = writing ? closeWriting : reading ? closeLetter : null;
+  const sealed = data?.letters.filter((l) => l.sealed) ?? [];
+  const arriving = opening || (fresh && (!!sealed.length || busy)); // 새 편지의 큰 봉투가 보인다
+  // 대화창에는 '뒤로'를 두지 않고 하단 메뉴로 나간다. 봉투가 보일 때부터 편지를 읽는 동안과 편지를 쓰는 동안에만 둔다.
   useEffect(() => {
-    if (!close && !from) return;
-    setStep({ close: close ?? (() => router.push(from!)) });
+    if (!close && !arriving) return;
+    setStep({ close: close ?? (() => router.push(from)) });
     return () => setStep(null);
-  }, [close, from, router, setStep]);
+  }, [close, arriving, from, router, setStep]);
   useEffect(() => {
     if (!finished) return;
     const t = setTimeout(closeLetter, STAY);
     return () => clearTimeout(t);
   }, [finished, closeLetter]);
-  const sealed = data?.letters.filter((l) => l.sealed) ?? [];
   if (data && fresh && !reading && !busy && !sealed.length) setFresh(false);
   const open = (l: Letter) => act(async () => {
     await api("POST", `letters/${l.id}/open`, {});
@@ -290,7 +291,7 @@ export default function Letters() {
     </div>
   );
 
-  if (opening || (fresh && (sealed.length || busy))) return (
+  if (arriving) return (
     <div className="page grow">
       <h1>{user.nick} 님의 편지가 왔어요</h1>
       <button className={`flex grow flex-col items-center justify-center gap-5 rounded-3xl border-2 border-sun bg-white px-5 py-10 text-[1.3rem] font-extrabold ${opening ? "opening card-fade" : ""}`} disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Cover seat={seat} />{problem ? "편지를 눌러보세요!" : "편지를 열고 있어요…"}</button>
@@ -301,7 +302,11 @@ export default function Letters() {
 
   return (
     <>
-    <Bar title={`${user.nick} 님과의 편지함`}><RoomMenu user={user} id={id} got={data.letters.filter((l) => !l.mine && !l.sealed)} /></Bar>
+    {/* '뒤로' 없이 이름과 메뉴만 둔다. 글자를 크게 키워 한 줄에 들어가지 않으면 다음 줄로 내려간다. */}
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-1.5 border-b-2 border-line bg-cream py-2 pr-2 pl-5">
+      <h1 className="line-clamp-2 min-w-0 flex-[1_1_3.2rem] text-[max(19px,min(1.05rem,5.2vw))]!">{user.nick} 님과의 편지함</h1>
+      <RoomMenu user={user} id={id} got={data.letters.filter((l) => !l.mine && !l.sealed)} />
+    </div>
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
     <div className={`page grow gap-5! pt-4! text-[1.2rem] ${DESK}`}>
       <p className="text-[1rem] leading-snug text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 위의 ‘메뉴’에서 신고해 주세요.</p>
