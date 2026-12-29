@@ -15,7 +15,7 @@ const ASKS = [
   { title: "어디에 사세요?", hint: "“해운대구에 살아요”", say: "어디에 사세요? 무슨 구인지만 말씀해 주세요." },
   { title: "어떤 친구를 만나고 싶으세요?", hint: "“저녁에 이야기 나눌 사람이면 좋겠어요”", say: "어떤 친구를 만나고 싶으세요?" },
 ];
-const [AGE, NICK, LIKES, PLACE, FRIEND] = [0, 1, 2, 3, 4]; // 질문 차례
+const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
 const LAST = ASKS.length;
 const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
@@ -35,7 +35,6 @@ const ICONS = {
   mic: "M14 4a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V8a4 4 0 0 1 4-4zM6 13.5a8 8 0 0 0 16 0M14 21.5V25",
   pen: "M5 23l1.2-5.2L18.6 5.4a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L10.2 21.8z",
   sound: "M5 11v6h4l6 5V6l-6 5zM19 10a6 6 0 0 1 0 8",
-  again: "M6 14a8 8 0 1 0 2.6-5.9M8 3.5v5h5",
   next: "M6 14h16M15 7l7 7-7 7",
 };
 const BOX = "flex w-full min-w-0 items-center gap-5 rounded-3xl px-[min(1.4rem,8%)] py-3 text-left";
@@ -46,10 +45,10 @@ const Round = ({ icon, className = "text-umber" }: { icon: keyof typeof ICONS; c
 const NAME = "min-w-0 flex-1 text-[max(19px,min(1.35rem,7vw))] leading-tight font-extrabold";
 const NOTE = "mt-1 block text-[max(19px,min(.95rem,5vw))] font-normal";
 // 노란 칸은 먼저 권하는 일, 진한 칸은 다른 길이다. onClick이 없으면 적은 것을 보내고 다음으로 간다.
-function Tile({ icon, label, note, dark = false, on, onClick }: { icon: keyof typeof ICONS; label: string; note: string; dark?: boolean; on?: boolean; onClick?: () => void }) {
+function Tile({ icon, label, note, dark = false, tall = false, on, onClick }: { icon: keyof typeof ICONS; label: string; note: string; dark?: boolean; tall?: boolean; on?: boolean; onClick?: () => void }) {
   const id = useId();
   return (
-    <button type={onClick ? "button" : "submit"} aria-label={label} aria-describedby={id} aria-pressed={on} onClick={onClick} className={`${BOX} ${TALL} shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${dark ? "bg-bark text-white active:bg-umber" : "bg-sun text-ink active:bg-gold"}`}>
+    <button type={onClick ? "button" : "submit"} aria-label={label} aria-describedby={id} aria-pressed={on} onClick={onClick} className={`${BOX} ${tall ? TALL : ""} shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${dark ? "bg-bark text-white active:bg-umber" : "bg-sun text-ink active:bg-gold"}`}>
       <Round icon={icon} />
       <span className={NAME}>{label}<span id={id} className={NOTE}>{note}</span></span>
     </button>
@@ -57,18 +56,18 @@ function Tile({ icon, label, note, dark = false, on, onClick }: { icon: keyof ty
 }
 // 누르는 칸이 아니라 지금 무엇을 하는지, 무엇을 적었는지 보여주는 칸
 const Panel = ({ icon, label, live = false, children }: { icon: keyof typeof ICONS; label: string; live?: boolean; children?: ReactNode }) => (
-  <div className={`${BOX} ${TALL} bg-butter`}>
+  <div className={`${BOX} bg-butter`}>
     <Round icon={icon} className={live ? "pulse text-coral" : "text-umber"} />
     <div className="min-w-0 flex-1"><p role="status" className={`text-[max(19px,min(1.1rem,6vw))] leading-tight font-extrabold ${live ? "text-coral" : "text-umber"}`}>{label}</p>{children}</div>
   </div>
 );
 
-type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string[]; gu: string; speech: boolean };
-const EMPTY: Form = { over65: null, nick: "", interests: [], relation: [], gu: "", speech: false };
+type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string[]; gu: string };
+const EMPTY: Form = { over65: null, nick: "", interests: [], relation: [], gu: "" };
 const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation.join(", ")];
 
-// 한 번 시작하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
-// 마이크를 쓸 수 없으면 직접 적거나 고른다.
+// 나이에 답하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
+// 말로 할지 글로 할지 묻지 않는다. 같은 화면의 칸을 누르면 소리와 마이크를 멈추고 직접 적거나 고른다.
 // 가입 화면은 처음에 뜨지 않는다. 손님이 사람과 만나는 화면을 누르면 그 주소를 next로 들고 온다.
 export default function Onboarding({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const asked = use(searchParams).next;
@@ -78,7 +77,6 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const [step, setStep] = useState(0);
   const [f, setF] = useState(EMPTY);
   const [stop, setStop] = useState("");
-  const [typing, setTyping] = useState(false);
   const [saying, setSaying] = useState(false);
   const [sorting, setSorting] = useState(false);
   const { busy, act } = useAction();
@@ -87,6 +85,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const now = useRef(0); // 지금 질문
   const heard = useRef(-1); // 듣고 있는 질문. 그만 들으면 -1이라 늦게 온 말을 버린다
   const missed = useRef(0);
+  const deaf = useRef(false); // 마이크를 쓸 수 없는 때. 질문은 읽되 듣지는 않는다
   const fixing = useRef(false); // 마지막 화면에서 별명만 바꾸러 온 때
   useEffect(() => { if (step) title.current?.focus(); scrollTo(0, 0); }, [step]);
   useEffect(() => () => stopSound(), []);
@@ -95,16 +94,15 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const ear = useRef({ start: () => {}, stop: () => {} });
   const say = (text: string, then?: () => void) => { setSaying(true); readAloud(text, () => { setSaying(false); then?.(); }); };
   const quiet = () => { stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
-  const listen = () => { stopSound(); setSaying(false); setTyping(false); heard.current = now.current; ear.current.start(); };
+  const listen = () => { stopSound(); setSaying(false); if (deaf.current) return; heard.current = now.current; ear.current.start(); };
   const ask = (lead = "") => say(`${lead} ${ASKS[now.current].say}`.trim(), listen);
   // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 '이전'처럼 한 단계씩 돌아가게 한다.
-  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setTyping(false); setStep(n); };
-  const forward = (lead = "", byHand = false) => {
+  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setStep(n); };
+  const forward = (lead = "") => {
     const n = fixing.current ? LAST : now.current + 1;
     if (n === LAST) fixing.current = false;
     jump(n);
     setStop("");
-    if (byHand) return setTyping(n < LAST);
     if (n === LAST) return say(`${lead} 다 적었어요. 맞는지 보시고, 사랑방 들어가기를 눌러 주세요.`.trim());
     if (!answers(box.current)[n]) ask(lead);
   };
@@ -112,7 +110,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const retry = (text: string) => {
     setStop(text);
     if (++missed.current < TRIES) say(text, listen);
-    else { missed.current = 0; say(`${text} 버튼을 누르고 말씀하시거나, 직접 작성하셔도 돼요.`); }
+    else { missed.current = 0; say(`${text} 말하기를 누르고 말씀하시거나, 직접 적으셔도 돼요.`); }
   };
 
   // 나이 질문의 답. 누르면 바로 별명으로 간다. 여러 번 눌려도 한 번만 넘어간다.
@@ -120,10 +118,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     if (now.current !== AGE) return;
     set({ over65: yes });
     if (!yes) return setStop(TOO_YOUNG);
-    if (box.current.speech) return forward();
-    // 아직 시작 전이면 말로 할지 직접 적을지 별명 화면에서 고른다. 적어 둔 별명이 있으면 바로 보여준다.
-    jump(NICK);
-    setTyping(!!box.current.nick);
+    forward("안녕하세요, 사랑방이에요.");
   };
 
   const hear = async (said: string) => {
@@ -149,13 +144,14 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const speech = useDictation(hear, (text) => {
     if (heard.current < 0 || !text) return;
     // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 멈춘다.
-    if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); } else setStop(text);
+    if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); return; }
+    // 마이크가 없거나 막혀 있으면 다음 질문부터는 듣지 않는다. 이 화면에는 '직접 작성할게요' 버튼이 없어 말을 바꾼다.
+    if (text.includes("직접 작성할게요")) deaf.current = true;
+    setStop(text.replace("‘직접 작성할게요’를 눌러 주세요", "아래에 직접 적어 주세요"));
   }, { pause: step === LIKES ? LONG_PAUSE : PAUSE });
   useEffect(() => { ear.current = speech; });
-  const speak = () => { missed.current = 0; setStop(""); listen(); };
-  const begin = () => { set({ speech: true }); setTyping(false); missed.current = 0; ask(now.current === NICK ? "안녕하세요, 사랑방이에요." : ""); };
-  const type = () => { quiet(); setTyping(true); setStop(""); };
-  const rename = () => { quiet(); fixing.current = true; jump(NICK); setStop(""); if (box.current.speech) ask(); else setTyping(true); };
+  const speak = () => { deaf.current = false; missed.current = 0; setStop(""); listen(); };
+  const rename = () => { quiet(); fixing.current = true; jump(NICK); setStop(""); ask(); };
 
   const halt = useRef(quiet);
   useEffect(() => { halt.current = quiet; });
@@ -165,7 +161,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       halt.current();
       if (n === LAST) fixing.current = false;
       now.current = n; missed.current = 0;
-      setSorting(false); setStop(""); setTyping(!box.current.speech && n < LAST && !!answers(box.current)[n]); setStep(n);
+      setSorting(false); setStop(""); setStep(n);
     };
     addEventListener("popstate", pop);
     return () => removeEventListener("popstate", pop);
@@ -174,8 +170,10 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const answer = answers(f);
   const next = () => {
     if (step < LAST) {
+      if (speech.on && speech.live) return speech.stop(); // 말씀하시던 중이면 거기까지 적고 넘어간다
       if (!answer[step]) return setStop(LOST[step]);
-      return forward("", typing || !f.speech);
+      quiet();
+      return forward();
     }
     act(async () => {
       try {
@@ -185,7 +183,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       } catch (e) {
         const text = message(e);
         // 별명이 겹치면 별명만 다시 여쭙고 돌아온다.
-        if (text.includes("별명")) { quiet(); fixing.current = true; jump(NICK); if (f.speech) say(text, listen); else setTyping(true); }
+        if (text.includes("별명")) { quiet(); fixing.current = true; jump(NICK); say(text, listen); }
         setStop(text);
       }
     });
@@ -215,7 +213,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
           <p className="text-[1.4rem] font-extrabold">사랑방</p>
         </div>
       )}
-      <form className={`page grow bg-white! ${step === LAST ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!speech.on && !sorting && (step === LAST || !saying)) next(); }}>
+      <form className={`page grow bg-white! ${step === LAST ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!sorting) next(); }}>
         <p className="text-center font-bold text-soft">{step < LAST ? `질문 ${step + 1} / ${LAST}` : "마지막 확인"}</p>
         <h1 ref={title} tabIndex={-1} className="text-center text-balance outline-none!" style={{ boxShadow: "none" }}>{step < LAST ? q.title : "이렇게 적었어요"}</h1>
         {step < LAST ? (
@@ -224,43 +222,22 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
             <div className="flex flex-col gap-3">
               {step === AGE ? (
                 <>
-                  <Tile icon="yes" label="네" note="만 65세 이상이에요" on={f.over65 === true} onClick={() => old(true)} />
-                  <Tile icon="no" label="아니요" note="만 65세가 안 됐어요" dark on={f.over65 === false} onClick={() => old(false)} />
-                </>
-              ) : !f.speech && !typing ? (
-                <>
-                  <Tile icon="mic" label="시작하기" note="말로 대답해요" onClick={begin} />
-                  <Tile icon="pen" label="직접 작성할게요" note="글로 적어요" dark onClick={type} />
-                </>
-              ) : saying || speech.on ? (
-                <>
-                  <Panel icon={saying ? "sound" : "mic"} label={saying ? "여쭤보고 있어요" : "듣고 있어요"} live={!saying}>
-                    <p className="mt-1 leading-snug">{(speech.on && speech.live) || <span className="text-soft">{q.hint}</span>}</p>
-                  </Panel>
-                  {saying ? <Tile icon="mic" label="바로 말하기" note="그만 듣고 대답해요" onClick={speak} /> : <Tile icon="yes" label="다 말했어요" note="다음으로 넘어가요" onClick={speech.stop} />}
-                  <button type="button" className="btn plain" onClick={type}>직접 작성할게요</button>
-                </>
-              ) : sorting ? (
-                <Panel icon="pen" label="말씀을 나눠 적고 있어요" />
-              ) : typing ? (
-                <>
-                  <div className="rounded-3xl bg-butter p-5">{byHand[step]}</div>
-                  <Tile icon="next" label="다음" note="다음 질문으로 가요" />
-                  <Tile icon="mic" label="말로 할게요" note="말로 대답해요" dark onClick={f.speech ? speak : () => setTyping(false)} />
-                </>
-              ) : answer[step] ? (
-                <>
-                  <Panel icon="pen" label="이렇게 적었어요">
-                    {step === LIKES || step === FRIEND ? <ul className="mt-2 flex flex-wrap gap-2">{(step === LIKES ? f.interests : f.relation).map((t) => <li key={t} className="rounded-full bg-bark px-4 py-1.5 font-bold text-white">{t}</li>)}</ul> : <p className="mt-1 text-[1.3rem] leading-tight font-extrabold break-all text-umber">{answer[step]}</p>}
-                  </Panel>
-                  <Tile icon="yes" label="맞아요" note="다음으로 넘어가요" />
-                  <Tile icon="again" label="다시 말하기" note="처음부터 다시 말해요" dark onClick={speak} />
-                  <button type="button" className="btn plain" onClick={type}>직접 고칠게요</button>
+                  <Tile icon="yes" label="네" note="만 65세 이상이에요" tall on={f.over65 === true} onClick={() => old(true)} />
+                  <Tile icon="no" label="아니요" note="만 65세가 안 됐어요" dark tall on={f.over65 === false} onClick={() => old(false)} />
+                  <p className="text-center">‘네’를 누르면 마이크가 켜져요. 말로 하셔도, 글로 적으셔도 돼요.</p>
                 </>
               ) : (
                 <>
-                  <Tile icon="mic" label="눌러서 말하기" note={q.hint} onClick={speak} />
-                  <Tile icon="pen" label="직접 작성할게요" note="글로 적어요" dark onClick={type} />
+                  {/* 칸을 누르면 소리와 마이크를 멈춘다 */}
+                  <fieldset disabled={sorting} className="flex min-w-0 flex-col gap-3 rounded-3xl bg-butter p-5" onFocus={quiet} onClick={quiet}>
+                    <p className="text-center font-bold text-umber">{step === NICK ? "직접 적으셔도 돼요" : "직접 고르셔도 돼요"}</p>
+                    {byHand[step]}
+                  </fieldset>
+                  {sorting ? <Panel icon="pen" label="말씀을 나눠 적고 있어요" />
+                    : saying ? <Tile icon="sound" label="바로 말하기" note="질문을 읽고 있어요" dark onClick={speak} />
+                    : speech.on ? <Panel icon="mic" label="듣고 있어요" live><p className="mt-1 leading-snug">{speech.live || <span className="text-soft">{q.hint}</span>}</p></Panel>
+                    : <Tile icon="mic" label="말하기" note={q.hint} dark onClick={speak} />}
+                  <Tile icon="next" label="다음" note="다음 질문으로 가요" />
                 </>
               )}
             </div>
