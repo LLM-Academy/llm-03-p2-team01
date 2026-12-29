@@ -1,0 +1,880 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { nickOf } from "../lib/answer.ts";
+import { regionOf } from "../lib/region.ts";
+import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
+import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { helpFor, mixHelp } from "../lib/buddy.ts";
+import { backSpots } from "../lib/idcard.ts";
+import { choose } from "../lib/choose.ts";
+import { pickDay, welfareNow } from "../lib/daily.ts";
+import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
+import { metrics } from "../lib/metrics.ts";
+import { usable } from "../lib/tidy.ts";
+
+let db: DB;
+let n = 0;
+beforeEach(() => {
+  process.env.REQUIRE_ID = "1";
+  db = openDb(":memory:");
+});
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const call = (uid: number, route: string, b: Record<string, unknown> = {}): any => {
+  const [method, path] = route.split(" ");
+  return handle(db, getUser(db, uid), method, path.split("/"), { key: `k${n++}`, ...b });
+};
+const status = (code: number, fn: () => unknown) => assert.throws(fn, (e) => e instanceof ApiError && e.status === code);
+const media = (uid: number, purpose = "talk") => insert(db, "media", { user_id: uid, file: "none", mime: "audio/webm", ms: 1000, purpose, created_at: Date.now() });
+const verify = (id: number) => run(db, "UPDATE users SET id_state='verified', consent_at=1 WHERE id=?", id);
+const unreadReplies = () => call(1, "GET inbox").replies.filter((r: { unread: boolean }) => r.unread).length;
+const befriend = () => {
+  call(1, "POST connections", { userId: 2, greeting: "반갑습니다", known: "new" });
+  const id = call(2, "GET friends").requests[0].id;
+  return { id, accept: () => call(2, `PATCH connections/${id}`, { action: "accept" }) };
+};
+
+test("손님은 메인 화면과 복지 소식만 보고, 사람과 만나는 기능은 가입해야 한다", () => {
+  const home = call(999, "GET home");
+  assert.equal(home.care, null); // 안부 알림 같은 개인 정보는 없다
+  assert.ok(call(999, "GET welfare").items);
+  for (const r of ["GET meet", "GET friends", "GET mailbox", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
+});
+
+test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
+  const a = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
+  const b = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
+  assert.equal(a.id, b.id);
+});
+
+test("빈 글, 남의 음성, 이미 쓴 음성은 게시할 수 없다", () => {
+  status(422, () => call(1, "POST posts", { room: "free", text: " " }));
+  const m = media(2);
+  status(403, () => call(1, "POST posts", { room: "free", mediaId: m }));
+  call(2, "POST posts", { room: "free", mediaId: m });
+  status(422, () => call(2, "POST posts", { room: "free", mediaId: m }));
+});
+
+test("남의 글은 지울 수 없고, 지운 글의 음성은 들을 수 없다", () => {
+  const m = media(1);
+  const { id } = call(1, "POST posts", { room: "free", mediaId: m });
+  assert.equal(readableMedia(db, getUser(db, 2)!, m).id, m);
+  status(403, () => call(2, `DELETE posts/${id}`));
+  call(1, `DELETE posts/${id}`);
+  status(404, () => readableMedia(db, getUser(db, 2)!, m));
+  status(404, () => call(2, `GET posts/${id}`));
+});
+
+test("답장은 글쓴이의 새 소식이 되고 열면 읽음이 된다", () => {
+  const { id } = call(1, "POST posts", { room: "free", text: "동생 교복을 샀어요" });
+  const before = unreadReplies();
+  call(2, `POST posts/${id}/replies`, { text: "동생이 좋아했겠네요" });
+  assert.equal(unreadReplies(), before + 1);
+  call(1, `GET posts/${id}`);
+  assert.equal(unreadReplies(), before);
+});
+
+test("추천은 점수순이며 하루 세 명까지, 친구와 차단한 사람은 빠진다", () => {
+  const picks = call(1, "GET friends").picks;
+  assert.equal(picks[0].nick, "정호"); // 관심사 20 + 구 20 + 만나고 싶은 친구 10
+  assert.deepEqual(picks[0].same, ["시장 나들이", "부산진구", "말벗"]);
+  assert.equal(picks.length, 3);
+  assert.ok(picks.length <= 3);
+  assert.ok(!call(2, "GET friends").picks.some((p: { id: number }) => p.id === 3));
+  call(1, "POST blocks", { userId: 2 });
+  assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
+  assert.ok(!call(2, "GET friends").picks.some((p: { id: number }) => p.id === 1));
+});
+
+test("추천에 동의하지 않은 회원은 소개하지 않는다", () => {
+  run(db, "UPDATE users SET recommend=0 WHERE id=2");
+  assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
+});
+
+test("수락 전에는 편지를 보낼 수 없고 수락 후에 가능하다", () => {
+  const { id, accept } = befriend();
+  status(403, () => call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" }));
+  status(403, () => call(1, `PATCH connections/${id}`, { action: "accept" }));
+  status(409, () => call(2, "POST connections", { userId: 1, greeting: "저도요" }));
+  accept();
+  call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" });
+  // 편지함 목록과 숫자는 받은 사람에게만 뜨고, 편지를 열어야 사라진다
+  const box = (uid: number) => call(uid, "GET mailbox").boxes.find((c: { id: number }) => c.id === id);
+  const { letters } = call(2, `GET mailbox/${id}`);
+  assert.equal(letters.length, 2);
+  assert.deepEqual([box(2).unread, session(db, getUser(db, 2)).unread.letters, box(1).unread, box(4)], [1, 1, 0, undefined]);
+  call(2, `POST letters/${letters[0].id}/open`);
+  assert.deepEqual([box(2).unread, box(2).last], [0, "안녕하세요"]);
+  assert.deepEqual([box(2).reply, box(1).reply], [true, false]); // 읽고 답장하지 않은 사람에게만 답장하기를 보여준다
+  status(404, () => call(4, `GET mailbox/${id}`));
+});
+
+test("편지는 글로만, 500자까지 보내고 같은 요청은 한 통만 간다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const send = (b: Record<string, unknown>) => call(1, `POST mailbox/${id}/letters`, b);
+  status(422, () => send({ text: " " }));
+  status(422, () => send({ text: "가".repeat(501) }));
+  status(422, () => send({ text: "안녕하세요", mediaId: media(1) }));
+  assert.equal(send({ text: "안녕하세요", key: "one" }).id, send({ text: "안녕하세요", key: "one" }).id);
+  assert.equal(call(1, `GET mailbox/${id}`).letters.length, 2);
+});
+
+test("답장은 한 번만 보내고, 친구의 편지가 오거나 다음 날이 되면 또 보낼 수 있다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const send = (uid: number, key: string) => call(uid, `POST mailbox/${id}/letters`, { text: "편지", key });
+  const wait = (uid: number) => call(uid, `GET mailbox/${id}`).wait;
+  assert.deepEqual([wait(1), wait(2)], [false, false]); // 첫 인사는 세지 않는다
+  const first = send(1, "a");
+  status(409, () => send(1, "b"));
+  assert.deepEqual([send(1, "a").id, wait(1), wait(2)], [first.id, true, false]);
+  call(1, `DELETE letters/${first.id}`);
+  assert.equal(wait(1), false); // 지우면 다시 쓸 수 있고, 다시 보내면 또 기다린다
+  send(1, "c");
+  status(409, () => send(1, "c2"));
+  send(2, "d");
+  send(1, "e");
+  status(409, () => send(1, "f"));
+  run(db, "UPDATE messages SET created_at=created_at-? WHERE connection_id=?", 86_400_000, id);
+  send(1, "g");
+});
+
+test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 읽은 것이 된다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "비밀 이야기" });
+  const top = (uid: number) => call(uid, `GET mailbox/${id}`).letters[0];
+  const fresh = () => session(db, getUser(db, 2)).unread.letters;
+  const before = fresh();
+  assert.deepEqual([top(2).sealed, top(2).text], [true, null]);
+  assert.ok(!JSON.stringify(call(2, "GET mailbox")).includes("비밀 이야기"));
+  assert.equal(fresh(), before); // 편지함만 봐서는 읽은 것이 아니다
+  status(404, () => call(1, `POST letters/${l.id}/open`));
+  status(404, () => call(4, `POST letters/${l.id}/open`));
+  call(2, `POST letters/${l.id}/open`);
+  assert.deepEqual([top(2).sealed, top(2).text], [false, "비밀 이야기"]);
+  assert.equal(fresh(), before - 1);
+  // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
+  assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  assert.equal(top(1).sealed, false);
+});
+
+test("편지는 쓴 사람만 지울 수 있고, 지우면 양쪽 편지함에서 사라진다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "잘못 보낸 편지" });
+  status(403, () => call(2, `DELETE letters/${l.id}`));
+  call(1, `DELETE letters/${l.id}`);
+  for (const uid of [1, 2]) assert.equal(call(uid, `GET mailbox/${id}`).letters.length, 1);
+  status(404, () => call(2, `POST letters/${l.id}/open`));
+});
+
+test("상대의 답장이 왔거나 지난 대화의 편지는 지울 수 없다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const send = (uid: number, text: string) => call(uid, `POST mailbox/${id}/letters`, { text, key: text }).id as number;
+  const erasable = (uid: number) => call(uid, `GET mailbox/${id}`).letters.filter((l: { erasable: boolean }) => l.erasable).map((l: { id: number }) => l.id);
+  const one = send(1, "첫 편지");
+  assert.deepEqual([erasable(1), erasable(2)], [[one], []]);
+  const reply = send(2, "답장");
+  assert.deepEqual([erasable(1), erasable(2)], [[], [reply]]);
+  status(409, () => call(1, `DELETE letters/${one}`));
+  call(2, `DELETE letters/${reply}`); // 상대가 답장을 지워도 다시 풀리지 않는다
+  assert.deepEqual(erasable(1), []);
+  status(409, () => call(1, `DELETE letters/${one}`));
+  // 답장이 없어도 다음 날 새 편지를 보냈으면 앞의 편지는 지난 대화다
+  const two = send(1, "둘째 편지");
+  run(db, "UPDATE messages SET created_at=created_at-? WHERE connection_id=?", 86_400_000, id);
+  assert.deepEqual(erasable(1), [two]);
+  const three = send(1, "셋째 편지");
+  assert.deepEqual(erasable(1), [three]);
+  status(409, () => call(1, `DELETE letters/${two}`));
+  call(1, `DELETE letters/${three}`);
+  assert.deepEqual(erasable(1), []);
+});
+
+test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 오면 아무것도 없음으로 바뀐다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const box = (uid: number) => call(uid, `GET mailbox/${id}`).letters;
+  assert.ok(!box(1).concat(box(2)).some((l: { coming: boolean }) => l.coming)); // 친구 요청의 첫 인사는 해당하지 않는다
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "편지", key: "s1" }).id;
+  const state = () => { const m = box(1).find((x: { id: number }) => x.id === l); return [m.erasable, m.coming]; };
+  assert.deepEqual(state(), [true, false]);
+  call(2, `POST letters/${l}/open`);
+  assert.deepEqual(state(), [false, true]);
+  status(409, () => call(1, `DELETE letters/${l}`));
+  call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
+  assert.deepEqual(state(), [false, false]);
+});
+
+test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const has = (uid: number) => call(uid, "GET mailbox").boxes.some((b: { id: number }) => b.id === id);
+  const letters = (uid: number) => call(uid, `GET mailbox/${id}`).letters.length;
+  const unread = (uid: number) => session(db, getUser(db, uid)).unread.letters;
+  const before = unread(2);
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "열지 않은 편지" });
+  assert.equal(unread(2), before + 1);
+  status(404, () => call(3, `POST mailbox/${id}/leave`));
+  call(2, `POST mailbox/${id}/leave`);
+  assert.deepEqual([has(1), has(2), letters(1), letters(2), unread(2)], [true, false, 2, 0, before]);
+  status(404, () => call(2, `POST letters/${l.id}/open`));
+  for (const uid of [1, 2]) assert.ok(call(uid, "GET friends").friends.some((f: { id: number }) => f.id === id));
+  // 새 편지가 오가면 새 편지만 담긴 대화방이 다시 나온다
+  call(2, `POST mailbox/${id}/letters`, { text: "다시 써요" });
+  assert.deepEqual([has(2), letters(1), letters(2)], [true, 3, 1]);
+  // 친구를 끊으면 양쪽 모두에게서 사라진다
+  call(2, `PATCH connections/${id}`, { action: "remove" });
+  assert.deepEqual([has(1), has(2)], [false, false]);
+  status(403, () => call(1, `GET mailbox/${id}`));
+});
+
+test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 않는다", () => {
+  const { id } = befriend();
+  const before = call(1, "GET friends").sent;
+  call(2, `PATCH connections/${id}`, { action: "reject" });
+  assert.deepEqual(call(1, "GET friends").sent, before);
+  status(409, () => call(1, "POST connections", { userId: 2, greeting: "다시" }));
+  run(db, "UPDATE connections SET updated_at=? WHERE id=?", Date.now() - 31 * DAY, id);
+  call(1, "POST connections", { userId: 2, greeting: "다시" });
+});
+
+test("인사는 하루 세 번까지", () => {
+  const extra = join(db, { nick: "새이웃", interests: ["노래"], recommend: true, over65: true });
+  verify(extra);
+  for (const userId of [2, 4, 5]) call(1, "POST connections", { userId, greeting: "안녕하세요" });
+  status(409, () => call(1, "POST connections", { userId: extra, greeting: "안녕하세요" }));
+});
+
+test("차단하면 글, 편지, 음성이 양쪽 모두에게 막힌다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const m = media(1);
+  const post = call(1, "POST posts", { room: "free", mediaId: m });
+  const l = call(1, `POST mailbox/${id}/letters`, { text: "안녕하세요" });
+  call(2, "POST blocks", { userId: 1 });
+  status(403, () => call(1, `POST mailbox/${id}/letters`, { text: "여보세요" }));
+  status(404, () => call(2, `POST letters/${l.id}/open`));
+  status(404, () => call(2, `GET posts/${post.id}`));
+  status(403, () => readableMedia(db, getUser(db, 2)!, m));
+  assert.ok(!call(1, "GET memory").posts.some((p: { author: { id: number } }) => p.author.id === 2));
+});
+
+test("승인 전 작품은 남에게 보이지 않고, 운영자만 승인하며, 박수는 한 번이다", () => {
+  const has = (uid: number) => call(uid, "GET festival").entries.some((e: { id: number }) => e.id === 3);
+  assert.equal(has(1), false);
+  status(404, () => call(1, "POST entries/3/clap", { on: true }));
+  status(403, () => call(1, "PATCH admin/entries/3", { action: "approve" }));
+  call(9, "PATCH admin/entries/3", { action: "approve" });
+  assert.equal(has(1), true);
+  call(1, "POST entries/3/clap", { on: true });
+  assert.equal(call(1, "POST entries/3/clap", { on: true }).claps, 1);
+  assert.equal(call(1, "POST entries/3/clap", { on: false }).claps, 0);
+  call(1, "POST blocks", { userId: 3 });
+  status(404, () => call(1, "POST entries/3/clap", { on: true }));
+});
+
+test("신고는 운영자가 처리하고 숨긴 글은 보이지 않는다", () => {
+  call(1, "POST reports", { kind: "post", target: 13, reason: "말이 불쾌해요" });
+  status(403, () => call(1, "GET admin"));
+  const r = call(9, "GET admin").reports[0];
+  call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
+  status(404, () => call(3, "GET posts/13"));
+});
+
+test("운영자는 신고되지 않은 예전 대화의 음성을 들을 수 없다", () => {
+  const { id, accept } = befriend();
+  accept();
+  const m = media(1);
+  // 편지로 바뀌기 전에 남긴 음성 대화
+  const msg = { id: insert(db, "messages", { connection_id: id, user_id: 1, to_id: 2, media_id: m, created_at: Date.now() }) };
+  status(403, () => readableMedia(db, getUser(db, 9)!, m));
+  call(2, "POST reports", { kind: "message", target: msg.id, reason: "말이 불쾌해요" });
+  assert.equal(readableMedia(db, getUser(db, 9)!, m).id, m);
+});
+
+test("탈퇴하면 글과 음성이 지워지고 이웃에게 보이지 않는다", () => {
+  const m = media(2);
+  const p = call(2, "POST posts", { room: "free", mediaId: m });
+  call(2, "DELETE me");
+  status(404, () => call(1, `GET posts/${p.id}`));
+  status(404, () => readableMedia(db, getUser(db, 1)!, m));
+  status(401, () => call(2, "GET friends"));
+});
+
+test("가입은 만 65세 이상, 별명, 관심사가 필요하고 동의는 묻지 않는다", () => {
+  status(422, () => join(db, { nick: "새이웃", interests: ["노래"] }));
+  status(422, () => join(db, { nick: "새이웃", interests: [], over65: true }));
+  status(409, () => join(db, { nick: "박금자", interests: ["노래"], over65: true }));
+});
+
+test("반복 교류율은 기획안 검산 예시와 같은 2/5다", () => {
+  const m = metrics(db);
+  assert.deepEqual(m.repeat, { num: 2, den: 5, unknown: 0 });
+  assert.deepEqual(m.firstReply, { num: 0, den: 0 }); // 남은 예시 글은 모두 이틀이 안 되어 아직 셀 글이 없다
+  run(db, "UPDATE connections SET known='unknown' WHERE id=1");
+  assert.deepEqual(metrics(db).repeat, { num: 0, den: 5, unknown: 2 });
+});
+
+const TODAY = "2035-01-10";
+const careOn = () => call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true, told: true });
+const alerts = () => db.prepare("SELECT status, message FROM care_alerts WHERE user_id=1").all() as { status: string; message: string | null }[];
+
+test("안부 알림: 10보 이하이면 본인에게 먼저 묻고 2시간 답이 없을 때만 자녀에게 알린다", () => {
+  careOn();
+  saveSteps(db, 1, TODAY, 10);
+  checkCare(db, 1, kstTime(TODAY, 19));
+  assert.equal(alerts().length, 0);
+  checkCare(db, 1, kstTime(TODAY, 20));
+  assert.equal(alerts()[0].status, "asked");
+  checkCare(db, 1, kstTime(TODAY, 21));
+  assert.equal(alerts()[0].status, "asked");
+  checkCare(db, 1, kstTime(TODAY, 22));
+  assert.equal(alerts()[0].status, "sent");
+  assert.match(alerts()[0].message!, /박금자님.*10보/);
+});
+
+test("안부 알림: 괜찮다고 답하면 자녀에게 알리지 않는다", () => {
+  careOn();
+  saveSteps(db, 1, TODAY, 0);
+  checkCare(db, 1, kstTime(TODAY, 20));
+  call(1, "POST care/ok");
+  checkCare(db, 1, kstTime(TODAY, 23));
+  assert.equal(alerts()[0].status, "ok");
+});
+
+test("안부 알림: 11보 이상, 기록 없음, 꺼 둔 경우에는 묻지 않는다", () => {
+  saveSteps(db, 1, TODAY, 0);
+  checkCare(db, 1, kstTime(TODAY, 20));
+  careOn();
+  saveSteps(db, 1, TODAY, 11);
+  checkCare(db, 1, kstTime(TODAY, 20));
+  checkCare(db, 1, kstTime("2035-01-11", 20));
+  assert.equal(alerts().length, 0);
+});
+
+test("안부 알림: 자정을 넘겨도 보내고, 끄면 자녀 번호와 알림을 지운다", () => {
+  careOn();
+  saveSteps(db, 1, TODAY, 2);
+  checkCare(db, 1, kstTime(TODAY, 23));
+  checkCare(db, 1, kstTime(TODAY, 25));
+  assert.equal(alerts()[0].status, "sent");
+  call(1, "POST care", { on: false });
+  assert.equal(call(1, "GET care").phone, "");
+  assert.equal(alerts().length, 0);
+});
+
+test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
+  status(422, () => call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true }));
+  status(422, () => call(1, "POST care", { name: "큰딸", phone: "123", agree: true, told: true }));
+});
+
+test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금자는 친구 요청으로 시작한다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "정호", "또봄 운영자"]);
+  assert.equal(unreadReplies(), 0); // 예시 고민 글에 달렸던 답장은 고민방과 함께 지웠다
+  const [r] = call(1, "GET friends").requests;
+  call(1, `PATCH connections/${r.id}`, { action: "accept" });
+  assert.equal(call(1, `GET mailbox/${r.id}`).letters.length, 1);
+});
+
+test("내 소식에 본인의 걸음 수가 보이고, 안부 알림을 꺼도 남으며, 기록이 없으면 0과 구분한다", () => {
+  assert.deepEqual(call(1, "GET inbox").steps, { today: 2140, yesterday: 1820 });
+  careOn();
+  call(1, "POST care", { on: false });
+  assert.equal(call(1, "GET inbox").steps.today, 2140);
+  assert.deepEqual(call(2, "GET inbox").steps, { today: null, yesterday: null });
+  assert.equal(call(9, "GET inbox").steps, null);
+});
+
+test("고민방은 없어서 글은 취미 이야기방이나 그때 그 부산에만 올린다", () => {
+  status(422, () => call(1, "POST posts", { text: "잠이 잘 안 와요" }));
+  status(422, () => call(1, "POST posts", { promptId: 1, text: "예전 오늘의 고민" }));
+  status(422, () => call(1, "POST posts", { promptId: 999, text: "없는 주제" }));
+  status(422, () => call(1, "POST posts", { room: "free", promptId: 101, text: "두 곳에 올리기" }));
+  for (const route of ["GET posts", "GET today", "POST me/comment", "POST admin/prompts"]) status(404, () => call(route.includes("admin") ? 9 : 1, route));
+  // 예시 고민 글(1~11번)은 지웠다
+  for (const id of [1, 6, 9, 11]) status(404, () => call(1, `GET posts/${id}`));
+});
+
+test("말로 쓰기 동의는 따로 저장하고 거둘 수 있다", () => {
+  const speech = () => session(db, getUser(db, 1)).me!.speech;
+  assert.equal(speech(), false);
+  call(1, "POST me/speech", { on: true });
+  assert.equal(speech(), true);
+  call(1, "POST me/speech", { on: false });
+  assert.equal(speech(), false);
+});
+
+test("친구 요청 수는 새 소식과 따로 세고, 요청은 친구 탭에만 나온다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).unread, { news: 0, letters: 1, requests: 1 });
+  assert.equal(call(1, "GET friends").requests[0].user.nick, "말순");
+  assert.equal("requests" in call(1, "GET inbox"), false);
+});
+
+test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계에 따라 상태가 바뀐다", () => {
+  run(db, "UPDATE users SET recommend=0 WHERE id=4"); // 이웃 소개를 꺼도 글을 보고 보내는 요청은 받는다
+  const postBy = (author: number) => call(1, "GET memory").posts.find((p: { author: { id: number } }) => p.author.id === author).id;
+  const [dongsu, malsun] = [postBy(4), postBy(3)];
+  const state = (uid: number) => call(uid, `GET posts/${dongsu}`).tie.state;
+  assert.equal(state(1), "none");
+  assert.equal(state(4), "off");
+  assert.equal(state(9), "off");
+  assert.equal(call(1, `GET posts/${malsun}`).tie.state, "received");
+  call(1, "POST connections", { userId: 4, greeting: "저도 낮이 길어요" });
+  assert.equal(state(1), "sent");
+  const { id } = call(4, "GET friends").requests[0];
+  call(4, `PATCH connections/${id}`, { action: "reject" });
+  assert.equal(state(1), "sent"); // 거절한 사실은 드러나지 않는다
+  run(db, "UPDATE connections SET status='accepted' WHERE id=?", id);
+  assert.deepEqual(call(1, `GET posts/${dongsu}`).tie, { state: "friend", box: id });
+});
+
+test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
+  const now = Date.now();
+  assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, true]); // 잔치가 끝나면 다음 잔치가 열린다
+  assert.equal(call(1, "GET home").festival, true);
+});
+
+test("그때 그 부산에 답한 이야기는 취미 이야기방의 옛날 쪽에 모인다", () => {
+  const { id } = call(1, "POST posts", { promptId: 101, text: "저도 봤어요" });
+  assert.equal(call(2, "GET memory").posts.find((p: { id: number }) => p.id === id).room, "old");
+});
+
+test("하루 하나씩 한국 날짜로 바뀌고, 기간이 끝난 복지 소식은 빠진다", () => {
+  const midnight = Date.parse("2027-01-10T00:00:00+09:00");
+  assert.notEqual(pickDay([1, 2, 3], midnight - 1), pickDay([1, 2, 3], midnight));
+  assert.equal(pickDay([1, 2, 3], midnight), pickDay([1, 2, 3], midnight + DAY - 1));
+  const ids = (d: string) => welfareNow(Date.parse(d)).map((w) => w.id);
+  assert.ok(ids("2027-04-30T12:00:00+09:00").includes("flu"));
+  assert.ok(!ids("2027-05-01T00:00:00+09:00").includes("flu"));
+});
+
+test("사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {
+  const same = () => call(1, "GET friends").picks.find((p: { id: number }) => p.id === 2).same;
+  assert.ok(same().includes("부산진구"));
+  run(db, "UPDATE users SET show_gu=0 WHERE id=2");
+  assert.ok(!same().includes("부산진구"));
+});
+
+test("숨긴 이웃은 다시 소개하지 않는다", () => {
+  call(1, "GET friends");
+  call(1, "POST picks/2", { action: "hide" });
+  assert.ok(!call(1, "GET friends").picks.some((p: { id: number }) => p.id === 2));
+});
+
+test("새 이웃 만나기는 친구 탭과 같은 세 명이고 공개한 것만 담는다", () => {
+  const { picks } = call(1, "GET meet");
+  assert.deepEqual(picks.map((p: { id: number }) => p.id), call(1, "GET friends").picks.map((p: { id: number }) => p.id));
+  assert.deepEqual([picks[0].nick, picks[0].interests, picks[0].gu, picks[0].photo], ["정호", ["시장 나들이", "사진", "산책"], "부산진구", null]);
+  run(db, "UPDATE users SET show_gu=0 WHERE id=2");
+  const p = call(1, "GET meet").picks.find((x: { id: number }) => x.id === 2);
+  assert.equal(p.gu, null);
+  run(db, "UPDATE users SET recommend=0 WHERE id=1");
+  assert.deepEqual(call(1, "GET meet"), { on: false, picks: [] });
+  status(403, () => call(9, "GET meet"));
+});
+
+test("사진은 이웃 소개를 켠 사람끼리만 보이고 차단하면 막힌다", () => {
+  const u = (id: number) => getUser(db, id)!;
+  const { id } = setPhoto(db, u(2), "none");
+  assert.equal(call(1, "GET meet").picks.find((p: { id: number }) => p.id === 2).photo, id);
+  assert.equal(readableMedia(db, u(1), id).id, id);
+  status(403, () => readableMedia(db, u(9), id));
+  status(422, () => call(2, "POST posts", { mediaId: id })); // 사진을 글에 붙일 수 없다
+  for (const who of [1, 2]) {
+    run(db, "UPDATE users SET recommend=0 WHERE id=?", who);
+    status(403, () => readableMedia(db, u(1), id));
+    run(db, "UPDATE users SET recommend=1 WHERE id=?", who);
+  }
+  call(2, "POST blocks", { userId: 1 });
+  status(403, () => readableMedia(db, u(1), id));
+  status(403, () => setPhoto(db, u(9), "none"));
+});
+
+test("사진을 바꾸거나 지우거나 떠나면 이전 사진이 남지 않는다", () => {
+  const left = () => db.prepare("SELECT id FROM media WHERE purpose='photo'").all().map((m) => m.id);
+  setPhoto(db, getUser(db, 2)!, "none");
+  const { id } = setPhoto(db, getUser(db, 2)!, "none");
+  assert.deepEqual(left(), [id]);
+  call(2, "DELETE me/photo");
+  assert.deepEqual([left(), getUser(db, 2)!.photo_id], [[], null]);
+  setPhoto(db, getUser(db, 2)!, "none");
+  call(2, "DELETE me");
+  assert.deepEqual(left(), []);
+});
+
+test("신고된 사진은 운영자만 확인하고, 숨기면 지워진다", () => {
+  const { id } = setPhoto(db, getUser(db, 2)!, "none");
+  call(1, "POST reports", { kind: "photo", target: id, reason: "그 밖의 이유" });
+  const r = call(9, "GET admin").reports[0];
+  assert.deepEqual([r.photo, r.author.nick], [id, "정호"]);
+  assert.equal(readableMedia(db, getUser(db, 9)!, id).id, id);
+  call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
+  assert.equal(getUser(db, 2)!.photo_id, null);
+  status(404, () => readableMedia(db, getUser(db, 1)!, id));
+  run(db, "UPDATE users SET recommend=0 WHERE id=1");
+  const again = setPhoto(db, getUser(db, 2)!, "none").id;
+  status(404, () => call(1, "POST reports", { kind: "photo", target: again, reason: "그 밖의 이유" })); // 볼 수 없는 사진
+});
+
+test("AI 정리는 편지 정리에 따로 동의한 회원만, 하루 서른 번까지 쓴다", () => {
+  const ask = (text = "내일 보입시더") => tidyInput(db, getUser(db, 1), { text, letter: true });
+  status(401, () => tidyInput(db, undefined, { text: "잠" }));
+  call(1, "POST me/speech", { on: true });
+  status(403, () => ask()); // 말로 쓰기만 동의한 상태
+  call(1, "POST me/speech", { on: true, tidyLetter: true });
+  status(422, () => ask(" "));
+  for (let k = 0; k < 30; k++) assert.equal(ask(), "내일 보입시더");
+  status(429, () => ask());
+  call(1, "POST me/speech", { on: false });
+  assert.deepEqual([session(db, getUser(db, 1)).me!.speech, session(db, getUser(db, 1)).me!.tidyLetter], [false, false]);
+});
+
+test("AI가 비우거나 내용을 크게 보탠 글은 쓰지 않는다", () => {
+  assert.equal(usable("어 요즘 잠이 잠이 안 와요", " 요즘 잠이 안 와요. "), "요즘 잠이 안 와요.");
+  for (const bad of ["", null, 3, "가".repeat(80)]) assert.equal(usable("요즘 잠이 안 와요", bad), null);
+});
+
+test("가입할 때 말씀하신 문장을 선택지와 맞춘다", () => {
+  const none = { interests: [], relation: [], gu: "" };
+  const said = (t: string, now = {}) => choose(t, { ...none, ...now });
+  assert.deepEqual(said("나는 산책하고 노래 좋아하고, 오전이 좋아요. 일흔두 살이고 부산진구 살아요. 말동무 찾아요").next, { interests: ["산책", "노래"], relation: ["말벗"], gu: "부산진구" });
+  assert.deepEqual(said("꽃 키우고 장 보는 거 좋아해요 동네 친구 저녁에").next, { ...none, interests: ["화초", "시장 나들이"], relation: ["동네 친구"] });
+  assert.deepEqual(said("말동무도 하고 같이 노래할 사람").next.relation, ["말벗", "노래 친구"]); // 여러 개를 함께 고른다
+  // 겹치는 이름과 다른 뜻
+  for (const [t, gu] of [["강서구요", "강서구"], ["저는 서구 살아요", "서구"], ["동래 살아요", "동래구"], ["동구 살아요", "동구"], ["기장에 살아요", "기장군"], ["해운대 살지", "해운대구"], ["수영 좋아해요", ""], ["부산진 쪽이에요", "부산진구"]]) assert.equal(said(t).next.gu, gu, t);
+  assert.deepEqual(said("부산진구 살고 장기 둬요").next.interests, ["바둑·장기"]);
+  // 빼기, 세 개 넘김, 못 알아들음
+  const now = { interests: ["노래", "요리"] };
+  assert.deepEqual(said("노래는 빼 주세요 사진 좋아요", now).next.interests, ["요리", "사진"]);
+  const many = said("산책 노래 요리 사진");
+  assert.deepEqual([many.next.interests, many.full], [["산책", "노래", "요리"], true]);
+  const miss = said("글쎄 잘 모르겠네", now);
+  assert.deepEqual([miss.next.interests, miss.added, miss.removed], [["노래", "요리"], [], []]);
+});
+
+test("취미 이야기방의 사진은 글을 볼 수 있는 사람만 본다", () => {
+  const u = (id: number) => getUser(db, id)!;
+  const snap = addSnap(db, u(1), "none").id;
+  status(403, () => readableMedia(db, u(2), snap)); // 글과 함께 올리기 전
+  status(403, () => call(2, "POST posts", { room: "hobby", photoId: snap, text: "남의 사진" }));
+  status(422, () => call(1, "POST posts", { photoId: snap, text: "올릴 곳 없이 사진만" }));
+  status(422, () => call(1, "POST posts", { room: "constructor", text: "없는 갈래" }));
+  status(422, () => call(1, "POST posts", { room: "old", photoId: setPhoto(db, u(1), "none").id, text: "얼굴 사진" }));
+  status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "" }));
+  const { id } = call(1, "POST posts", { room: "old", photoId: snap, text: "광안리에서 찍었어요" });
+  status(422, () => call(1, "POST posts", { room: "old", photoId: snap, text: "두 번 쓰기" }));
+  const seen = (uid: number, route: string) => call(uid, route).posts.find((p: { id: number }) => p.id === id);
+  assert.deepEqual([seen(2, "GET memory").room, seen(2, "GET memory").photo], ["old", snap]);
+  assert.equal(readableMedia(db, u(2), snap).id, snap);
+  assert.equal(call(1, "GET posts/" + call(1, "POST posts", { room: "free", text: "점심 드셨어요?" }).id).room, "free"); // 사진 없이 한마디만
+  // 차단하면 사진도 막힌다
+  call(3, "POST blocks", { userId: 1 });
+  status(403, () => readableMedia(db, u(3), snap));
+  // 신고하면 운영자가 사진을 보고 숨길 수 있다
+  call(2, "POST reports", { kind: "post", target: id, reason: "그 밖의 이유" });
+  const [r] = call(9, "GET admin").reports;
+  assert.equal(r.photo, snap);
+  call(9, `PATCH admin/reports/${r.id}`, { action: "hide" });
+  status(403, () => readableMedia(db, u(2), snap));
+  // 글을 지우면 사진도 지워진다
+  const again = addSnap(db, u(1), "none").id;
+  const post = call(1, "POST posts", { room: "hobby", photoId: again, text: "뜨개질" }).id;
+  call(1, `DELETE posts/${post}`);
+  status(404, () => readableMedia(db, u(1), again));
+  status(403, () => addSnap(db, u(9), "none"));
+});
+
+test("이야기방 사진은 하루 스무 장까지다", () => {
+  for (let k = 0; k < 20; k++) addSnap(db, getUser(db, 1)!, "none");
+  status(409, () => addSnap(db, getUser(db, 1)!, "none"));
+});
+
+test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "old.sqlite");
+  const before = openDb(file);
+  before.exec("DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
+  const count = (d: DB) => d.prepare("SELECT COUNT(*) n FROM posts").get()!.n as number;
+  const n0 = count(before);
+  before.close();
+  for (let k = 0; k < 2; k++) { // 두 번 열어도 한 번만 더한다
+    const after = openDb(file);
+    assert.equal(count(after), n0 + 3);
+    after.close();
+  }
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, 최근 스무 마디만 보낸다", () => {
+  const u = (id: number) => getUser(db, id);
+  const ask = (lines: unknown = [{ me: true, text: "심심해요" }], id = 1) => talkInput(db, u(id), { lines });
+  status(401, () => talkInput(db, undefined, {}));
+  // 손님은 화면에서 그때그때 동의하고, 브라우저마다와 손님 전체로 하루 횟수가 막힌다
+  const hi = [{ me: true, text: "심심해요" }];
+  status(403, () => talkInput(db, undefined, { lines: hi }, "손님0"));
+  for (let i = 0; i < GUEST_LIMIT.each; i++) talkInput(db, undefined, { lines: hi, agree: true }, "손님0");
+  status(429, () => talkInput(db, undefined, { lines: hi, agree: true }, "손님0"));
+  for (let g = 1; g * GUEST_LIMIT.each < GUEST_LIMIT.all; g++) for (let i = 0; i < GUEST_LIMIT.each; i++) talkInput(db, undefined, { lines: hi, agree: true }, `손님${g}`);
+  status(429, () => talkInput(db, undefined, { lines: hi, agree: true }, "새손님"));
+  status(403, () => ask());
+  status(403, () => ask(undefined, 9));
+  call(1, "POST me/talk", { on: true });
+  assert.deepEqual([!!u(1)!.talk_at, !!u(1)!.speech_at], [true, false]);
+  for (const bad of [null, [], [null], [{ me: false, text: "안녕하세요" }], [{ me: true, text: " " }], [{ me: true, text: "가".repeat(501) }]]) status(422, () => ask(bad));
+  const long = Array.from({ length: 41 }, (_, i) => ({ me: i % 2 === 0, text: `말 ${i}` }));
+  const sent = ask(long);
+  assert.deepEqual([sent.length, sent[0], sent.at(-1)], [19, { me: true, text: "말 22" }, { me: true, text: "말 40" }]);
+  // 대답을 받은 것만 하루 횟수로 세고, 보낸 횟수는 따로 막는다
+  for (let k = 1; k < TALK_LIMIT.each; k++) ask();
+  ask();
+  for (let k = 0; k < TALK_LIMIT.each; k++) talked(db, u(1)!);
+  assert.throws(() => ask(), /50번을 다 쓰셨어요/);
+  run(db, "DELETE FROM events WHERE name='talk'");
+  for (let k = TALK_LIMIT.each + 1; k < TALK_LIMIT.tries; k++) ask();
+  assert.throws(() => ask(), /이야기하기가 어려워요/);
+  // 나눈 말은 저장하지 않는다
+  assert.deepEqual(db.prepare("SELECT DISTINCT target FROM events WHERE name LIKE 'talk%'").all().map((e) => e.target), [null]);
+  call(1, "POST me/speech", { on: false });
+  assert.equal(u(1)!.talk_at, null);
+});
+
+test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "talk-")), "old.sqlite");
+  const old = openDb(file);
+  old.exec("UPDATE users SET talk_at=1 WHERE id=1; PRAGMA user_version = 0");
+  old.close();
+  const now = openDb(file);
+  assert.equal(getUser(now, 1)!.talk_at, null);
+  // 말동무 동의는 이미 구글로 다시 받았으므로, 글 정리와 댓글의 동의만 거둔다
+  now.exec("UPDATE users SET talk_at=2, tidy_at=2, tidy_chat_at=2, comment_at=2 WHERE id=1; PRAGMA user_version = 1");
+  now.close();
+  const flags = (d: ReturnType<typeof openDb>) => { const u = getUser(d, 1)!; return [u.talk_at, u.tidy_at, u.tidy_chat_at, u.comment_at]; };
+  const next = openDb(file);
+  assert.deepEqual(flags(next), [2, null, null, null]);
+  next.exec("UPDATE users SET tidy_at=3, tidy_chat_at=3, comment_at=3 WHERE id=1");
+  next.close();
+  const again = openDb(file);
+  assert.deepEqual(flags(again), [2, 3, 3, 3]);
+  again.close();
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("가입 때 말로 하신 대답을 알아듣고 주소는 시·군·구까지만 남긴다", () => {
+  const places: [string, string][] = [["해운대구 우동 1408번지 삼성아파트", "해운대구"], ["부산 진구 개금동", "부산진구"], ["서면에 살아예", "부산진구"], ["김해 살아요", "경남 김해시"], ["대구 중구요", "대구 중구"], ["부산 강서구 명지", "강서구"], ["서울 강서구", "서울 강서구"], ["중구요", "중구"], ["고성 살아요", ""], ["우리 식구랑 살아요", ""]];
+  for (const [said, gu] of places) assert.equal(regionOf(said), gu, said);
+  for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"]]) assert.equal(nickOf(said), nick, said);
+});
+
+test("말씀 나누기는 하루 횟수가 있으며, 새 분류와 시·군·구만 저장한다", () => {
+  const b = { kind: "likes", text: "산에 가요" };
+  status(422, () => sortInput(db, { ...b, kind: "x" }));
+  status(422, () => sortInput(db, { ...b, text: " " }));
+  const id = join(db, { nick: "산까치", interests: ["등산", "노래", "<b>", 3], gu: "경남 김해시", over65: true });
+  const u = getUser(db, id)!;
+  assert.deepEqual([JSON.parse(u.interests), u.gu], [["등산", "노래"], "경남 김해시"]);
+  assert.equal(getUser(db, join(db, { nick: "우동댁", interests: ["노래"], gu: "해운대구 우동 1408번지", over65: true }))!.gu, null);
+  assert.ok(sortInput(db, b).known.includes("등산")); // 다른 분이 만든 분류를 함께 쓴다
+  // 만나고 싶은 친구는 여러 개이고, 친구로 끝나는 이름만 받는다. 하나만 고르던 때의 값도 읽는다
+  const pal = join(db, { nick: "낚시꾼", interests: ["낚시"], relation: ["말벗", "낚시 친구", "낚시 친구", "낚시", "<b> 친구", 3], over65: true });
+  assert.deepEqual(snapshot(getUser(db, pal)!).relation, ["말벗", "낚시 친구"]);
+  assert.ok(sortInput(db, { ...b, kind: "friend" }).known.includes("낚시 친구"));
+  run(db, "UPDATE users SET relation='동네 친구' WHERE id=?", pal);
+  assert.deepEqual(snapshot(getUser(db, pal)!).relation, ["동네 친구"]);
+  for (let k = 0; k < 298; k++) sortInput(db, b);
+  status(429, () => sortInput(db, b));
+});
+
+test("이웃에게 닿는 일은 동의와 본인 확인을 마친 뒤에만 한다", () => {
+  const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
+  const u = () => getUser(db, id)!;
+  assert.deepEqual([u().consent_at, u().speech_at, u().recommend], [null, null, 0]);
+  const blockedAll = () => {
+    for (const [route, b] of [["POST posts", { room: "free", text: "안녕" }], ["POST posts/13/replies", { text: "안녕" }], ["POST connections", { userId: 2, greeting: "안녕" }], ["POST entries/1/clap", { on: true }]] as const) status(403, () => call(id, route, b));
+    status(403, () => addSnap(db, u(), "none"));
+  };
+  blockedAll();
+  call(id, "GET posts/13"); // 읽기는 된다
+  call(1, "POST connections", { userId: id, greeting: "반갑습니다" });
+  const req = call(id, "GET friends").requests[0].id;
+  status(403, () => call(id, `PATCH connections/${req}`, { action: "accept" }));
+  status(403, () => addId(db, u(), "none"));
+  status(403, () => call(id, "POST me/id-sample"));
+  status(422, () => call(id, "POST me/agree", { share: true }));
+  call(id, "POST me/agree", { share: true, card: true, meet: true });
+  const photo = addId(db, u(), "none").id;
+  blockedAll();
+  assert.ok(!call(2, "GET friends").picks.some((p: { id: number }) => p.id === id));
+  // 신분증은 기다리는 동안 운영자만 본다
+  assert.equal(readableMedia(db, getUser(db, 9)!, photo).id, photo);
+  status(403, () => readableMedia(db, getUser(db, 1)!, photo));
+  status(403, () => call(1, "GET admin"));
+  status(403, () => call(id, `PATCH admin/ids/${id}`, { action: "approve" }));
+  call(9, `PATCH admin/ids/${id}`, { action: "retry" });
+  assert.deepEqual([u().id_state, u().id_photo, !!db.prepare("SELECT 1 FROM media WHERE id=?").get(photo)], ["retry", null, false]);
+  const again = addId(db, u(), "none").id;
+  call(9, `PATCH admin/ids/${id}`, { action: "approve" });
+  assert.equal(u().id_photo, again); // 확인한 뒤에도 보관하지만 운영자도 다시 보지 못한다
+  status(403, () => readableMedia(db, getUser(db, 9)!, again));
+  call(id, `PATCH connections/${req}`, { action: "accept" });
+  call(id, "POST posts", { room: "free", text: "안녕하세요" });
+  // 동의를 거두면 사진을 지우고 다시 막는다
+  call(id, "DELETE me/id");
+  assert.deepEqual([u().id_state, u().id_photo, u().consent_at, !!db.prepare("SELECT 1 FROM media WHERE id=?").get(again)], [null, null, null, false]);
+  status(403, () => call(id, "POST posts", { room: "free", text: "안녕" }));
+});
+
+test("시연용 배포에서 서버가 바뀌어도 가입한 회원을 되살리고, 예시 회원은 바꾸지 못한다", () => {
+  const id = join(db, { nick: "새이웃", interests: ["등산"], gu: "해운대구", over65: true });
+  verify(id);
+  call(id, "POST me/speech", { on: true });
+  const kept = JSON.parse(JSON.stringify(snapshot(getUser(db, id)!)));
+  const other = openDb(":memory:");
+  assert.equal(getUser(other, id), undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot(restore(other, id, kept)!))), kept);
+  assert.equal(restore(other, id, { ...kept, nick: "새별명" })!.nick, "새별명");
+  assert.equal(restore(other, 1, { ...kept, id: 1 })!.nick, "박금자");
+  assert.equal(restore(other, 9, { ...kept, id: 9 })!.role, "admin");
+  assert.equal(restore(other, 5000, kept), undefined);
+  call(id, "DELETE me");
+  assert.equal(restore(db, id, kept), undefined); // 떠난 회원은 되살리지 않는다
+  other.close();
+});
+
+test("노래잔치는 노래만 받고 제목은 저절로 붙는다", () => {
+  status(422, () => call(1, "POST festivals/1/entries", { agree: true, text: "글로 냅니다" }));
+  status(422, () => call(1, "POST festivals/1/entries", { mediaId: media(1, "festival") }));
+  call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") });
+  assert.deepEqual(call(1, "GET festival").mine.map((e: { title: string; status: string }) => [e.title, e.status]), [["박금자 님의 노래", "pending"]]);
+});
+
+test("잔치에 들어온 이웃만 객석에 앉고, 차단하거나 떠나면 사라지며, 확인 전 노래는 본인에게만 보인다", () => {
+  const seats = (uid: number) => call(uid, "GET festival").seats.map((s: { id: number }) => s.id).sort();
+  assert.deepEqual(seats(1), [2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(seats(2), [3, 4, 5, 6, 7, 8]); // 박금자는 아직 들어오지 않았다
+  call(1, "POST festivals/1/seat");
+  call(1, "POST festivals/1/seat");
+  assert.deepEqual(seats(2), [1, 3, 4, 5, 6, 7, 8]);
+  call(2, "POST blocks", { userId: 3 });
+  assert.deepEqual([seats(2), seats(3)], [[1, 4, 5, 6, 7, 8], [1, 4, 5, 6, 7, 8]]);
+  call(5, "DELETE me");
+  assert.deepEqual(seats(2), [1, 4, 6, 7, 8]);
+  // 새 회원은 모습을 고르고 본인 확인을 마쳐야 앉는다
+  const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
+  status(403, () => call(id, "POST festivals/1/seat"));
+  verify(id);
+  status(422, () => call(id, "POST festivals/1/seat"));
+  status(422, () => call(id, "POST me/look", { look: "cat" }));
+  for (const look of LOOKS) { call(id, "POST me/look", { look }); assert.ok(fs.existsSync(new URL(`../public/character/full/${look}.webp`, import.meta.url)), look); }
+  assert.equal(LOOKS.length, 12);
+  // 모르는 꾸미기와 다른 성별의 꾸미기는 버리고 머리에는 하나만 쓴다
+  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["flower", "crown", "panama", "fedora", "sunglasses"] });
+  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["sunglasses", "fedora"]);
+  call(id, "POST me/look", { look: "grandma-hobby", deco: ["fedora", "bowtie", "pearls", "pin", "flower"] });
+  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["flower", "pearls"]);
+  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["sunglasses", "fedora"] });
+  call(id, "POST festivals/1/seat");
+  assert.equal(call(1, "GET festival").seats.find((s: { id: number }) => s.id === id).look, "grandpa-hobby");
+  status(403, () => call(9, "POST festivals/1/seat"));
+  const song = media(1, "festival");
+  const entry = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
+  assert.equal(call(1, "GET festival").mine[0].voice.id, song);
+  assert.ok(!call(2, "GET festival").entries.some((e: { id: number }) => e.id === entry));
+  status(404, () => readableMedia(db, getUser(db, 2)!, song));
+  run(db, "UPDATE festivals SET ends_at=1");
+  status(409, () => call(1, "POST festivals/1/seat"));
+});
+
+test("노래잔치는 2주마다 새 주제로 열리고, 지난 잔치의 노래는 본인만 보고 지울 수 있다", () => {
+  type F = { id: number; title: string; ends_at: number; created_at: number };
+  const first = openFestival<F>(db)!;
+  assert.equal(first.ends_at - first.created_at, 14 * DAY);
+  assert.equal(new Date(first.ends_at).toISOString().slice(11, 16), "15:00"); // 한국 시각 자정
+  const song = media(1, "festival");
+  const mine = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
+  run(db, "UPDATE entries SET status='approved' WHERE id=?", mine);
+  assert.equal(readableMedia(db, getUser(db, 2)!, song).id, song);
+  // 끝나는 순간 다음 잔치가 한 번만 열린다
+  assert.equal(openFestival<F>(db, first.ends_at - 1)!.id, 1);
+  run(db, "UPDATE festivals SET created_at=created_at-?, closes_at=closes_at-?, ends_at=ends_at-?", 14 * DAY, 14 * DAY, 14 * DAY);
+  const now = call(2, "GET festival");
+  assert.deepEqual([now.id, now.title, now.open, now.ends_at], [2, THEMES[1], true, first.ends_at]);
+  assert.equal(call(2, "GET festival").id, 2);
+  assert.equal(now.entries.length, 4); // 가상 이웃이 새 무대에도 선다
+  assert.ok(!now.entries.some((e: { id: number }) => e.id === mine));
+  // 지난 노래는 듣거나 박수를 보낼 수 없고 본인만 보고 지운다
+  status(404, () => readableMedia(db, getUser(db, 2)!, song));
+  status(404, () => call(2, `POST entries/${mine}/clap`, { on: true }));
+  status(409, () => call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") }));
+  assert.deepEqual(call(1, "GET festival").mine.map((e: { id: number; status: string }) => [e.id, e.status]), [[mine, "closed"]]);
+  call(1, `DELETE entries/${mine}`);
+  assert.deepEqual(call(1, "GET festival").mine, []);
+  // 오래 비어 있었으면 건너뛰고, 주제는 끝까지 가면 처음으로 돌아간다
+  const later = openFestival<F>(db, first.ends_at + 4 * 14 * DAY)!;
+  assert.deepEqual([later.id, later.title, later.ends_at - later.created_at], [7, THEMES[0], 14 * DAY]);
+  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM festivals")!.n, 3);
+});
+
+test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, 일반 배포에서는 늘 확인한다", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const mode = (require: string, node?: string, open?: string) => { for (const [k, v] of [["REQUIRE_ID", require], ["NODE_ENV", node], ["OPEN_DEMO", open]] as const) if (v === undefined) delete env[k]; else env[k] = v; };
+  const old = [env.NODE_ENV, env.OPEN_DEMO];
+  try {
+    mode("");
+    const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
+    call(id, "POST posts", { room: "free", text: "안녕하세요" });
+    call(id, "POST posts/13/replies", { text: "안녕하세요" });
+    call(id, "POST entries/1/clap", { on: true });
+    addSnap(db, getUser(db, id)!, "none");
+    assert.ok(call(id, "GET friends").picks.length); // 추천 친구도 바로 나온다
+    call(1, "POST connections", { userId: id, greeting: "반갑습니다" });
+    const req = call(id, "GET friends").requests[0].id;
+    call(id, `PATCH connections/${req}`, { action: "accept" });
+    call(id, `POST mailbox/${req}/letters`, { text: "반가워요" });
+    // 음성과 AI 동의 화면은 건너뛰지만, 동의했다고 적어 두지는 않는다
+    const u = getUser(db, id)!;
+    assert.equal(tidyInput(db, u, { text: "안녕" }), "안녕");
+    assert.deepEqual([snapshot(u).speech, snapshot(u).tidyLetter, snapshot(u).talk], [false, false, false]);
+    mode("", "production", "1");
+    call(id, "POST posts", { room: "free", text: "배포한 데모" });
+    mode("", "production");
+    status(403, () => tidyInput(db, u, { text: "안녕" }));
+    status(403, () => call(id, "POST posts", { room: "free", text: "일반 배포" }));
+    status(403, () => call(id, `POST mailbox/${req}/letters`, { text: "일반 배포" }));
+    mode("1", "production", "1");
+    status(403, () => call(id, "POST posts", { room: "free", text: "확인 켬" }));
+  } finally {
+    mode("1", ...(old as [string?, string?]));
+  }
+});
+
+test("주민번호 앞자리 오른쪽을 지울 곳으로 찾는다", () => {
+  const line = (t: string) => [...t].map((text, i) => ({ text, bbox: { x0: i * 10, y0: 100, x1: i * 10 + 8, y1: 114 } }));
+  const [b] = backSpots(line("520101-2000000"));
+  assert.ok(b.x > 58 && b.x < 70 && b.x + b.w > 138 && b.y < 100 && b.y + b.h > 114, JSON.stringify(b));
+  assert.equal(backSpots(line("520101-")).length, 1); // 가리고 찍어도 같은 곳을 지운다
+  assert.equal(backSpots(line("991399-")).length, 0);
+  assert.equal(backSpots(line("2010")).length, 0);
+});
+
+test("급한 말씀에는 AI와 상관없이 도움 전화를 보여준다", () => {
+  for (const t of ["이제 그만 죽고 싶어요", "살기 싫다", "자살 생각이 나요"]) assert.equal(helpFor(t), "109", t);
+  for (const t of ["가슴이 너무 아파요", "숨을 못 쉬겠어", "숨도 못 쉬겠어요", "아까 쓰러졌어요"]) assert.equal(helpFor(t), "119", t);
+  for (const t of ["배고파 죽겠어요", "마음이 아파요", "무릎이 아파요", "숨은 이야기 해 줄까"]) assert.equal(helpFor(t), null, t);
+  // 둘 다 있으면 119와 109를 함께 보여준다. AI의 판단과 서버의 판단이 달라도 같다
+  for (const t of ["죽고 싶고 지금 숨도 못 쉬겠어", "가슴이 너무 아파서 죽고 싶어"]) assert.equal(helpFor(t), "both", t);
+  assert.deepEqual([mixHelp("109", "119"), mixHelp("both", "109"), mixHelp(null, "119"), mixHelp("109", null), mixHelp("109", "109"), mixHelp(null, null)], ["both", "both", "119", "109", "109", null]);
+});
+
+test("박금자의 편지함에는 상태가 다른 가상 대화 세 개가 있고, 추천에는 나오지 않는다", () => {
+  const boxes = call(1, "GET mailbox").boxes as { id: number; unread: number; user: { nick: string } }[];
+  assert.deepEqual(boxes.map((b) => [b.user.nick, b.unread]).sort(), [["복순", 0], ["영길", 1], ["옥자", 0]]);
+  assert.deepEqual(boxes.map((b) => [b.user.nick, call(1, `GET mailbox/${b.id}`).wait]).filter(([, w]) => w).map(([n]) => n), ["복순"]);
+  for (const id of [2, 3, 4, 5]) assert.ok(!call(id, "GET friends").picks.some((x: { id: number }) => [6, 7, 8].includes(x.id)));
+});
