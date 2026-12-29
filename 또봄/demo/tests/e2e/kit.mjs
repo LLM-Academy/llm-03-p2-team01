@@ -87,7 +87,7 @@ export const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, 
 export const listen = (p, said) => p.addInitScript((lines) => {
   window.say = lines;
   window.SpeechRecognition = window.webkitSpeechRecognition = class {
-    start() { const t = lines.shift(); this.t = setTimeout(() => { if (t) this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); this.t = setTimeout(() => this.onend(), t ? 50 : 60_000); }, 50); }
+    start() { this.onstart?.(); const t = lines.shift(); this.t = setTimeout(() => { if (t) this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); this.t = setTimeout(() => this.onend(), t ? 50 : 60_000); }, 50); }
     stop() { clearTimeout(this.t); this.onend(); }
     abort() { clearTimeout(this.t); }
   };
