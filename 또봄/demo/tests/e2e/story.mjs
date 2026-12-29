@@ -348,7 +348,16 @@ export async function dictation() {
   await v.getByRole("link", { name: "말순 님이 올린 글과 친구 요청" }).first().click();
   await v.waitForURL(/people\/\d+$/);
   const post = v.locator("main");
-  await post.getByRole("button", { name: "친구 요청하기" }).click();
+  const befriend = post.getByRole("button", { name: "친구 요청하기" });
+  // 뒤로와 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
+  for (const leave of [() => v.locator("header").getByText("뒤로").click(), () => v.evaluate(() => history.back())]) {
+    await befriend.click();
+    await post.getByText("님께 보낼 인사").waitFor();
+    await leave();
+    await befriend.waitFor();
+    assert.match(new URL(v.url()).pathname, /^\/people\/\d+$/);
+  }
+  await befriend.click();
   // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
   await v.evaluate(() => window.say.splice(0, 9, "반갑습니다"));
   await post.getByRole("button", { name: "눌러서 말하기" }).click();

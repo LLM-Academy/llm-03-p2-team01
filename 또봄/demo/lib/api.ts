@@ -382,7 +382,7 @@ export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
 const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
-// 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다. 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
+// 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다(봄이와 이야기하는 손님은 빼고). 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
@@ -393,8 +393,8 @@ const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST posts/:id/cheer",
 const guests = ((globalThis as unknown as { demoGuests?: { day: string; all: number; each: Map<string, number> } }).demoGuests ??= { day: "", all: 0, each: new Map() });
 function guestTalk(b: Body, guest?: string): Line[] {
   if (!guest) fail(401, "잠시 뒤에 다시 시도해 주세요.");
-  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다. 발표용 데모에서는 건너뛴다.
-  if (b.agree !== true && !skipId()) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 화면에서 그때그때 받는다. 누구나 들어올 수 있으므로 발표용 데모에서도 건너뛰지 않는다.
+  if (b.agree !== true) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const lines = talkLines(b);
   const day = kstDay(Date.now());
   if (guests.day !== day) Object.assign(guests, { day, all: 0, each: new Map() });
@@ -588,7 +588,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     const u = peer(db, me, Number(b.userId) || 0);
     if (u.id === me.id || u.role !== "member") fail(422, "인사할 이웃을 다시 골라 주세요.");
-    const greeting = str(b.greeting, 200) || fail(422, "인사말을 적어 주세요.");
+    const greeting = str(b.greeting, 200) || ""; // 새 이웃 만나기에서는 인사말 없이 요청만 보낸다
     // 화면에서는 묻지 않는다. 답이 없으면 unknown이고, 지표에서 새 이웃으로 세지 않는다.
     const known = ["new", "known"].includes(b.known as string) ? (b.known as string) : "unknown";
     const old = conn(db, me.id, u.id);
@@ -617,8 +617,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (c.status !== "pending") fail(409, "이미 답한 요청이에요.");
     peer(db, me, other(c, me.id));
     set(b.action === "accept" ? "accepted" : "rejected");
-    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다.
-    if (b.action === "accept") insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
+    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다. 인사 없이 온 요청이면 편지를 만들지 않는다.
+    if (b.action === "accept" && c.greeting) insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
     return { ok: true };
   },
 

@@ -1,6 +1,6 @@
 // [봄이와이야기하기]
 import assert from "node:assert/strict";
-import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
+import { open, btn, shot, shots, listen, ok, ai } from "./kit.mjs";
 
 export async function buddy() {
   const g = await open(3);
@@ -82,13 +82,13 @@ export async function buddy() {
   await shot(g, "buddy-rest");
   await btn(g, "다시 듣기").click();
   await heard("두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?");
-  // '다 말했어요'를 누르지 않아도 6초 조용하면 대답한다. 그 전에는 끊지 않는다
+  // '다 말했어요'를 누르지 않아도 2초 조용하면 대답한다. 그 전에는 끊지 않는다
   await push("국을 끓였어요.");
   await g.evaluate(() => window.done());
   await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
   const [end, nav] = await Promise.all([btn(g, "다 말했어요"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
   assert.ok(end.y + end.height <= nav.y, "듣는 칸의 버튼이 하단 메뉴에 가리지 않아야 한다");
-  await g.waitForTimeout(4500);
+  await g.waitForTimeout(1000);
   assert.equal(await btn(g, "다 말했어요").count(), 1);
   await reply("국을 끓였어요.");
   // 잘못 알아들은 마지막 말은 다시 말하면 그 대답과 함께 바뀐다
@@ -135,5 +135,37 @@ export async function buddy() {
   assert.deepEqual(await g.evaluate(() => window.read), []);
   await g.getByText(HELLO).click();
   await heard(HELLO);
+  // 손님에게는 발표용 데모(idOff)에서도 동의를 먼저 받고, 그 전에는 마이크를 켜지 않는다
+  const v = await open(0);
+  await listen(v, ["국수를 먹었어요"]);
+  await v.addInitScript(() => {
+    window.mics = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class extends window.SpeechRecognition { start() { window.mics++; super.start(); } };
+    speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 100);
+  });
+  await v.route("**/api/session", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), idOff: true } }); });
+  await v.goto("/");
+  await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await v.getByText("AI 회사(미국 구글)").waitFor();
+  assert.equal(await v.evaluate(() => window.mics), 0);
+  // 안내의 제목이 '뒤로' 버튼에 가리지 않고, 보통 크기의 화면에서는 버튼까지 한 번에 보인다
+  const seen = () => Promise.all([v.getByRole("link", { name: "뒤로" }), v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+  const [back, title, later, menu] = await seen();
+  assert.ok(title.y >= back.y + back.height, `제목 ${title.y}, 뒤로 ${back.y + back.height}`);
+  assert.ok(later.y + later.height <= menu.y, `버튼 ${later.y + later.height}, 메뉴 ${menu.y}`);
+  await shot(v, "buddy-guest-consent");
+  if (shots) await v.screenshot({ path: `${shots}/guest-844.png` });
+  await v.setViewportSize({ width: 360, height: 640 });
+  await v.goto("/");
+  await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await v.getByText("AI 회사(미국 구글)").waitFor();
+  await v.waitForTimeout(300);
+  const [back2, title2] = await seen();
+  assert.ok(title2.y >= back2.y + back2.height && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
+  if (shots) await v.screenshot({ path: `${shots}/guest-640.png` });
+  await btn(v, "동의하고 이야기하기").click();
+  await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
 }
