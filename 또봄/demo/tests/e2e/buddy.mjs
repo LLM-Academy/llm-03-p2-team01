@@ -135,6 +135,7 @@ export async function buddy() {
   assert.deepEqual(await g.evaluate(() => window.read), []);
   await g.getByText(HELLO).click();
   await heard(HELLO);
+  await book();
   // 손님에게는 발표용 데모(idOff)에서도 동의를 먼저 받고, 그 전에는 마이크를 켜지 않는다
   const v = await open(0);
   await listen(v, ["국수를 먹었어요"]);
@@ -168,4 +169,55 @@ export async function buddy() {
   await btn(v, "다 말했어요").click();
   await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
+}
+
+// 살아온 이야기를 들려주면 책에 남길지 묻고, 적은 글을 확인한 뒤에만 남긴다. 자녀에게 보여줄 이야기도 본인이 고른다
+async function book() {
+  const g = await open(4);
+  await listen(g, ["어릴 때 영도에 살았어요", null, null, "바다에서 놀았어요"]);
+  await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 100); }; });
+  await g.goto("/");
+  await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await btn(g, "동의하고 이야기하기").click();
+  await g.getByText("어릴 때 영도에 살았어요", { exact: true }).waitFor();
+  await btn(g, "다 말했어요").click();
+  await g.getByText("이야기책에 남길까요?").waitFor();
+  await g.waitForFunction(() => /그러셨군요\. 들려주신 이야기는 .*있어요\. 조금 더 들려주시겠어요\?$/.test(window.read.find((t) => t.includes("이야기책")) ?? ""));
+  await shot(g, "book-offer");
+  await g.getByText("지금 말씀하세요").waitFor(); // 여쭤보는 동안에도 대화를 이어 갈 수 있다
+  assert.equal((await (await g.request.get("/api/book")).json()).length, 0);
+  await btn(g, "이야기책에 남기기").click();
+  await g.getByText("아직 남기지 않았어요").waitFor();
+  await shot(g, "book-draft");
+  assert.match(ai.books.at(-1).contents[0].parts[0].text, /어르신: 어릴 때 영도에 살았어요/);
+  assert.equal((await (await g.request.get("/api/book")).json()).length, 0); // 확인하기 전에는 저장하지 않는다
+  assert.equal(await g.getByText("바다에서 놀았어요").count(), 0);
+  await btn(g, "이대로 남기기").click();
+  // 남긴 뒤에는 봄이가 알려 주고 대화를 이어 간다
+  await g.waitForFunction(() => window.read.at(-1).startsWith("이야기책에 남겼어요"));
+  await g.getByText("바다에서 놀았어요", { exact: true }).waitFor();
+  assert.equal(await g.getByText("이야기책에 남길까요?").count(), 0);
+  await g.goto("/settings");
+  await g.getByRole("link", { name: "내 이야기책" }).click();
+  await btn(g, "자녀가 볼 화면 미리보기").click();
+  await g.getByText("아직 자녀에게 보여줄 이야기를 고르지").waitFor();
+  const back = g.locator("header").getByText("뒤로");
+  await back.click();
+  await btn(g, "영도 살던 때").click();
+  await g.getByText("지금은 나만 볼 수 있어요.").waitFor();
+  await btn(g, "자녀에게 보여줄게요").click();
+  await g.getByText("보여줄 이야기로 고르셨어요").waitFor();
+  await shot(g, "book-page");
+  await back.click();
+  await shot(g, "book-list");
+  await btn(g, "자녀가 볼 화면 미리보기").click();
+  await g.getByText("자녀에게 실제로 보내지 않아요").waitFor();
+  await g.getByRole("heading", { name: "영도 살던 때" }).waitFor();
+  await shot(g, "book-child");
+  await back.click();
+  await btn(g, "영도 살던 때").click();
+  await btn(g, "이 이야기 지우기").click();
+  await btn(g, "지울게요").click();
+  await g.getByText("아직 남긴 이야기가 없어요").waitFor();
+  ok("살아온 이야기를 확인하고 이야기책에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
 }
