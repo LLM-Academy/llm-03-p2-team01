@@ -35,7 +35,7 @@ export function useDraft(on: boolean) {
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
 const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, look: null, deco: [] };
 // 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
-const GUEST_PATHS = ["/", "/buddy", "/games", "/welfare", "/scam", "/onboarding"];
+const GUEST_PATHS = ["/", "/buddy", "/games", "/scam", "/onboarding"];
 
 const NAV = [
   { href: "/", label: "홈", d: "M4 14 14 5l10 9v10H4zM11 24v-7h6v7" },
@@ -46,7 +46,7 @@ const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
 // 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글, 이웃, 편지는 바로 앞에 보던 화면으로 간다.
-const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/welfare": "/", "/scam": "/", "/inbox": "/", "/care": "/settings" };
+const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/scam": "/", "/inbox": "/", "/care": "/settings" };
 const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/memory") : path.startsWith("/people/") ? (before ?? "/memory") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
 
 // 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.

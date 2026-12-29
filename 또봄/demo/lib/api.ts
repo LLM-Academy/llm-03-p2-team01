@@ -8,6 +8,7 @@ import { metrics } from "./metrics.ts";
 import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
+import { welfareFor } from "./welfare.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -409,12 +410,17 @@ type Ctx = { db: DB; me: User; id: number; b: Body };
 const admin = (me: User) => (me.role === "admin" ? undefined : fail(403, "운영자만 볼 수 있어요."));
 const member = (me: User) => (me.role === "member" ? undefined : fail(403, "회원 계정으로 이용해 주세요."));
 
-export const GUEST_ROUTES = ["GET home", "GET welfare"];
+// 복지 소식 알리미가 보낸 소식과 아직 보지 않았는지
+const welfare = (db: DB, me: User) => {
+  const seen = new Set(all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=?", me.id).map((r) => r.news));
+  return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id) }));
+};
+
+export const GUEST_ROUTES = ["GET home"];
 const routes: Record<string, (c: Ctx) => unknown> = {
   "GET home": ({ db, me }) => ({
     festival: festivalOn(db),
     care: me?.role === "member" ? careView(db, me.id) : null,
-    welfare: pickDay(welfareNow(Date.now()), Date.now()),
   }),
   "PATCH me": ({ db, me, b }) => {
     member(me);
@@ -427,7 +433,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -625,7 +631,9 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다. reply는 받은 편지를 읽고 아직 답장하지 않은 상태다.
   "GET mailbox": ({ db, me }) => {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
+    const news = welfare(db, me);
     return {
+      welfare: { last: news.at(-1)?.title ?? null, at: news.at(-1)?.at ?? null, unread: news.filter((w) => w.unread).length },
       boxes: mine.filter((c) => c.status === "accepted").flatMap((c) => {
         const left = leftAt(db, me, c.id);
         const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND id>? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id, left);
@@ -738,7 +746,12 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return { claps: claps(db, id) };
   },
 
-  "GET welfare": () => ({ checked: CHECKED, items: welfareNow(Date.now()) }),
+  // 편지함 맨 위의 복지 소식 알리미. 읽기만 하는 대화방이라 보내는 주소가 없다.
+  "GET welfare": ({ db, me }) => ({ items: welfare(db, me) }),
+  "POST welfare/read": ({ db, me }) => {
+    for (const w of welfare(db, me)) if (w.unread) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
+    return { ok: true };
+  },
 
   // 안부 알림은 본인만 켜고 끌 수 있다. 운영자와 기관에는 보여 주지 않는다.
   "GET care": ({ db, me }) => {
@@ -852,7 +865,8 @@ function unread(db: DB, me: User) {
   const replies = all<Content>(db, "SELECT r.* FROM replies r JOIN posts p ON p.id=r.post_id WHERE r.to_id=? AND r.read_at IS NULL AND p.deleted_at IS NULL AND p.hidden=0", me.id).filter((r) => visible(db, me, r)).length;
   const messages = all<Letter>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m) && m.id > leftAt(db, me, m.connection_id)).length;
   const requests = all<Conn>(db, "SELECT * FROM connections WHERE status='pending' AND (a=? OR b=?) AND requester<>?", me.id, me.id, me.id).length;
-  return { news: replies, letters: messages, requests };
+  // 편지함 탭의 숫자에는 복지 소식 알리미의 새 소식도 센다.
+  return { news: replies, letters: messages + welfare(db, me).filter((w) => w.unread).length, requests };
 }
 
 export const session = (db: DB, me: User | undefined) => ({
@@ -866,7 +880,7 @@ export function handle(db: DB, me: User | undefined, method: string, parts: stri
   const at = parts.findIndex((p) => /^\d+$/.test(p));
   const key = `${method} ${parts.map((p, i) => (i === at ? ":id" : p)).join("/")}`;
   const route = Object.hasOwn(routes, key) ? routes[key] : fail(404, "없는 주소예요.");
-  // 가입하지 않은 손님은 메인 화면과 복지 소식만 볼 수 있다. 사람과 만나는 기능은 모두 가입해야 한다.
+  // 가입하지 않은 손님은 메인 화면만 볼 수 있다. 사람과 만나는 기능은 모두 가입해야 한다.
   if (!me && !GUEST_ROUTES.includes(key)) return fail(401, "가입하시면 이웃과 만날 수 있어요.");
   if (me && OUTWARD.includes(key) && !(key === "PATCH connections/:id" && b.action !== "accept")) outward(me);
   // 한 요청의 변경은 모두 저장되거나 모두 취소된다.
