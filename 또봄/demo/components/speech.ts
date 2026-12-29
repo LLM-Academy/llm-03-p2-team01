@@ -12,6 +12,7 @@ const maker = () => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
 const LIMIT = 120_000;
+export const NOT_HEARD = "말씀을 듣지 못했어요. 다시 눌러 말씀해 주세요.";
 const FAIL: Record<string, string> = {
   "not-allowed": "마이크를 쓸 수 없어요. 마이크를 허용하시거나 ‘직접 작성할게요’를 눌러 주세요.",
   "audio-capture": "마이크를 찾지 못했어요. ‘직접 작성할게요’를 눌러 주세요.",
@@ -90,7 +91,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       setOn(false);
       setLive("");
       // 받는 쪽이 띄우는 안내가 지워지지 않게 문제를 먼저 알린다.
-      onProblem(problem || (done ? "" : "말씀을 듣지 못했어요. 다시 눌러 말씀해 주세요."));
+      onProblem(problem || (done ? "" : NOT_HEARD));
       if (done) deliver.current(done);
     };
     wanted.current = true;

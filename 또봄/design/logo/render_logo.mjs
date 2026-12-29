@@ -20,8 +20,15 @@ for (let i = 0; i < cut.data.length; i += 4) if (cut.data[i + 1] > cut.data[i]) 
 const face = await sharp(cut.data, { raw: cut.info }).png().toBuffer();
 
 const save = (img, name) => img.png({ palette: true, quality: 90 }).toFile(path.join(demo, "public", name));
-// 대화 화면의 배경: 꽃밭에 서 있는 봄이
-await sharp(path.join(root, "character", "bomi_background.png")).webp({ quality: 82 }).toFile(path.join(demo, "public", "character", "bomi-scene.webp"));
+// 대화 화면의 배경: 꽃밭에 서 있는 봄이. 긴 화면에서도 끊기지 않게 위로는 하늘을, 아래로는 맨 밑 풀밭(왼쪽 절반과 그 거울상)을 이어 붙인다
+const scene = path.join(root, "character", "bomi_background.png");
+const [W, H, G] = [864, 1152, 170]; // 원본 크기와 줄기 아래 풀밭의 높이
+const half = await sharp(scene).extract({ left: 0, top: H - G, width: W / 2, height: G }).toBuffer();
+const strip = await sharp(half).extend({ right: W / 2, extendWith: "mirror" }).toBuffer();
+const flipped = await sharp(strip).flip().toBuffer();
+const field = Array.from({ length: 6 }, (_, i) => ({ input: i % 2 ? strip : flipped, left: 0, top: 300 + H + G * i }));
+const tall = await sharp(scene).extend({ top: 300, extendWith: "mirror" }).toBuffer();
+await sharp({ create: { width: W, height: 300 + H + G * 6, channels: 3, background: "#7d9c48" } }).composite([{ input: tall, left: 0, top: 0 }, ...field]).webp({ quality: 80 }).toFile(path.join(demo, "public", "character", "bomi-scene.webp"));
 // 가입 화면과 홈 버튼의 봄이 얼굴: 줄기 없이 투명 배경
 await sharp(face).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi-face.webp"));
 // 브라우저 탭: 투명 배경
