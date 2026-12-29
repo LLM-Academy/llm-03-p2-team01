@@ -119,7 +119,7 @@ export async function narrow({ postId, box }) {
         await pg.goBack(); // 휴대폰 뒤로 가기로도 닫힌다
         await pg.getByRole("dialog").waitFor({ state: "detached" });
       }
-      if (url === "/onboarding") { await btn(pg, "네", true).click(); await btn(pg, "직접 작성할게요").click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); await btn(pg, "바둑·장기", true).click(); await btn(pg, "다음").click(); await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); for (const v of ["동네 친구", "산책 친구"]) await btn(pg, v).click(); await btn(pg, "다음").click(); await pg.getByText("동네 친구, 산책 친구").waitFor(); }
+      if (url === "/onboarding") { await btn(pg, "네", true).click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); await btn(pg, "바둑·장기", true).click(); await btn(pg, "다음").click(); await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); for (const v of ["동네 친구", "산책 친구"]) await btn(pg, v).click(); await btn(pg, "다음").click(); await pg.getByText("동네 친구, 산책 친구").waitFor(); }
       if (css) await pg.addStyleTag({ content: css });
       const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 56).length }));
       // 팀 규칙: 글자는 최소 14pt(약 19px)

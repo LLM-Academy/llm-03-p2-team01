@@ -16,7 +16,7 @@ export async function join() {
   });
   await n.goto("/onboarding");
   const tell = (said) => n.evaluate((t) => window.say.push(t), said);
-  const reply = async (said) => { await tell(said); await n.getByText(said, { exact: true }).waitFor(); await btn(n, "다 말했어요").click(); };
+  const reply = async (said) => { await tell(said); await n.getByText(said, { exact: true }).waitFor(); await btn(n, "다음", true).click(); };
   const asks = (k) => n.getByText(`질문 ${k} / 5`).waitFor();
   const spoken = () => n.evaluate(() => window.read);
   // 첫 질문은 나이다. 큰 칸 두 개 중에서 누르고, 네를 누르면 바로 별명으로 간다
@@ -26,14 +26,16 @@ export async function join() {
   await shot(n, "onboarding-age");
   await box("아니요").click();
   await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
+  assert.deepEqual(await spoken(), []); // 네를 누르기 전에는 읽지도 듣지도 않는다
   await box("네").click();
   await asks(2);
-  await btn(n, "시작하기", true).waitFor();
+  // 말로 할지 글로 할지 고르지 않는다. 바로 묻고 들으며, 적는 칸도 함께 보인다
+  await n.getByText("듣고 있어요").waitFor();
+  await n.locator("#nick").waitFor();
+  for (const name of ["시작하기", "직접 작성할게요"]) assert.equal(await btn(n, name).count(), 0);
   assert.equal(await n.getByText("동의").count(), 0); // 가입할 때는 동의를 묻지 않는다
   await shot(n, "onboarding");
-  assert.deepEqual(await spoken(), []); // 누르기 전에는 읽지도 듣지도 않는다
-  await btn(n, "시작하기", true).click();
-  // 한 번 누르면 묻고, 듣고, 2초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
+  // 묻고, 듣고, 2초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
   await tell("박금자라고 불러 주세요");
   await n.getByText("박금자라고 불러 주세요", { exact: true }).waitFor();
   const from = Date.now();
@@ -47,8 +49,14 @@ export async function join() {
   assert.equal(await box("네").getAttribute("aria-pressed"), "true");
   await box("네").click();
   await asks(2);
-  await n.getByText("박금자", { exact: true }).waitFor();
-  await btn(n, "맞아요").click();
+  assert.equal(await n.locator("#nick").inputValue(), "박금자");
+  // 칸을 누르면 마이크가 멈추고, 직접 고쳐 적은 뒤 다음을 누르면 이어서 소리로 묻는다
+  await btn(n, "말하기", true).click();
+  await n.getByText("듣고 있어요").waitFor();
+  await n.locator("#nick").click();
+  await btn(n, "말하기", true).waitFor();
+  await n.locator("#nick").fill("박금자");
+  await btn(n, "다음", true).click();
   await asks(3);
   assert.ok((await spoken()).at(-1).includes("어떤 것을 좋아하세요"));
   // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다
@@ -64,16 +72,16 @@ export async function join() {
   assert.ok(ai.sorts[0].systemInstruction.parts[0].text.includes("화초"));
   // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 멈추고 버튼을 보여준다
   for (let k = 0; k < 3; k++) await reply("우리 집에 살지");
-  await btn(n, "눌러서 말하기").click();
+  await btn(n, "말하기", true).click();
   await reply("해운대구 우동 1408번지 살아요");
   await asks(5);
   assert.equal(ai.sorts.length, 1);
   // 휴대폰 뒤로 가기는 앞 질문으로 돌아가고 답은 남아 있다
   await n.evaluate(() => history.back());
   await asks(4);
-  await n.getByText("해운대구", { exact: true }).waitFor();
+  assert.equal(await n.locator("#gu").inputValue(), "해운대구");
   await shot(n, "onboarding-2");
-  await btn(n, "맞아요").click();
+  await btn(n, "다음", true).click();
   await asks(5);
   await reply("적적해서 이야기 나눌 사람이요");
   await n.getByText("마지막 확인").waitFor();
