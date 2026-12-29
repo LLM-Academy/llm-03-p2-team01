@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book_pages"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -80,10 +80,10 @@ CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES us
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
 -- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
--- 내 이야기책. 본인이 남기기를 누른 글만 있다. shared는 본인이 자녀에게 보여주기로 고른 이야기다.
-CREATE TABLE IF NOT EXISTS book_pages (
-  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, text TEXT NOT NULL, shared INTEGER NOT NULL DEFAULT 0,
-  sample INTEGER NOT NULL DEFAULT 0, req_key TEXT, created_at INTEGER NOT NULL, UNIQUE (user_id, req_key));
+-- 나의 인생 이야기. 회원마다 한 편이며 본인이 확인하고 남긴 글만 있다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지다.
+CREATE TABLE IF NOT EXISTS book (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id), text TEXT NOT NULL, covered TEXT NOT NULL DEFAULT '[]', shared INTEGER NOT NULL DEFAULT 0,
+  sample INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
 `;
 
 const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
@@ -128,6 +128,11 @@ export function openDb(file: string): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
+  // 인생 이야기가 여러 쪽이던 때의 글을 한 편으로 합친다. 자녀에게 보여주기는 다시 고르시게 한다.
+  if (one(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_pages'")) {
+    db.exec("BEGIN; INSERT OR IGNORE INTO book (user_id, text, updated_at) SELECT user_id, substr(group_concat(text, ' '), 1, 900), max(created_at) FROM book_pages WHERE sample=0 GROUP BY user_id; DROP TABLE book_pages; COMMIT");
+    if (one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) addBook(db);
+  }
   // 예전 데모 자료를 지우지 않고 새 칸만 더한다.
   if (!all<{ name: string }>(db, "PRAGMA table_info(prompts)").some((c) => c.name === "kind")) db.exec("ALTER TABLE prompts ADD COLUMN kind TEXT NOT NULL DEFAULT 'worry'");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "age")) {
@@ -155,11 +160,13 @@ export function openDb(file: string): DB {
     addLetters(db);
     addNeighbors(db);
     addMemories(db);
+    addLong(db);
     run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
     // 한 달짜리로 만들어 둔 첫 잔치를 2주로 줄인다.
     const first = one<{ created_at: number }>(db, "SELECT created_at FROM festivals WHERE id=1 AND ends_at - created_at > ?", TERM);
     if (first) { const ends = midnight(first.created_at + TERM); run(db, "UPDATE festivals SET closes_at=?, ends_at=? WHERE id=1", ends, ends); }
     if (old) addHobbies(db);
+    addTalked(db);
     addAudience(db);
   }
   return db;
@@ -183,6 +190,11 @@ export function resetDb(db: DB) {
   seed(db);
 }
 
+// 박금자의 가상 인생 이야기
+const addBook = (db: DB) => run(db, "INSERT OR IGNORE INTO book (user_id, text, covered, shared, sample, updated_at) VALUES (1,?,?,1,1,?)",
+  "저는 밥 한 끼 같이 먹는 일을 제일 소중하게 여겨요. 어릴 때 어머니가 국제시장에서 장을 보고 나면 꼭 단팥죽을 한 그릇 사 주셨어요. 없는 살림에도 챙겨 주신 그 마음이 지금도 고마워요. 스무 살에 신발 공장에 다닐 때는 손이 부르터도 동생 운동화 사 줄 생각에 버텼지요. 첫 월급으로 산 그 신을 동생이 머리맡에 두고 잤어요. 남한테 빌린 것은 꼭 갚고, 받은 것은 잊지 않으려고 하며 살았어요.",
+  JSON.stringify(["소중히 여기는 것", "지키며 살아온 것", "고마운 사람", "힘들 때 버틴 힘"]), Date.now() - 3 * DAY);
+
 const addMemories = (db: DB) => TOPICS.forEach((t) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,?,?)", t.id, t.topic, t.text, t.room === "old" ? "memory" : "daily", Date.now()));
 
 // 예시 이웃의 취미 이야기방 이야기. art는 직접 그린 그림의 이름이다.
@@ -194,6 +206,32 @@ const addHobbies = (db: DB) => {
   add(3, "베란다 화분에 꽃이 피었어요. 아침마다 물 주면서 말을 겁니다. 다들 무슨 꽃 키우세요?", "flower", 4);
   add(2, "오늘 점심은 시래깃국을 끓였어요. 다들 점심은 뭐 드셨어요?", null, 2, "free");
 };
+
+// 더보기를 보여줄 열 줄짜리 예시 이야기. 넣을 때 가장 새 글이라 목록 맨 위에 온다. 한 번만 들어가며, 지워도 다시 생기지 않는다.
+const LONG = "어제는 딸네 식구들이 모여 김장을 했어요. 배추 스무 포기를 절이고 무도 썰었지요. 손주는 배춧속을 집어 먹느라 입가가 빨개졌어요. 수육을 삶아 갓 담근 김치에 싸 먹으니 피로가 싹 풀리더군요. 온 식구가 둘러앉으니 참 좋았어요. 여러분 댁은 김장하셨어요?";
+const addLong = (db: DB) => run(db, "INSERT OR IGNORE INTO posts (user_id, room, text, req_key, created_at) SELECT id, 'free', ?, 'seed-long', ? FROM users WHERE id=5 AND cohort='demo' AND status='active'", LONG, Date.now());
+
+// 예시 이야기마다 가상 이웃의 댓글과 좋아요를 하나 이상 둔다. 회원이 올린 글에는 넣지 않는다.
+// 시연에서 고르는 박금자와 정호의 이름으로는 남기지 않고, 읽은 것으로 넣어 새 소식으로 뜨지 않게 한다. 여러 번 불러도 한 번만 들어간다.
+// [글쓴이, 글의 첫머리, 댓글(누가, 글), 좋아요를 누른 이웃]
+const TALKED: [number, string, [number, string][], number[]][] = [
+  [5, "아버지 손 잡고", [[6, "저도 그 종소리가 아직 귀에 선합니다."]], [3, 6, 8]],
+  [2, "전차 타고 온천장", [[4, "온천장 가던 전차, 저도 탔습니다. 창밖 구경이 참 좋았지요."]], [4, 5]],
+  [4, "송도에서 친구들과", [[7, "노래 부르던 그 시절이 그립네요. 요즘도 부르세요?"]], [5, 7]],
+  [4, "복지관 가기 전에", [[6, "저도 장기를 좋아합니다. 다음에 한 수 배우고 싶네요."]], [6]],
+  [3, "베란다 화분에", [[7, "저는 제라늄을 키워요. 꽃이 오래가서 좋아요."]], [7, 8]],
+  [2, "오늘 점심은", [[8, "저는 된장찌개를 끓였어요. 시래깃국도 구수하니 좋지요."]], [3, 8]],
+  [5, "어제는 딸네", [[8, "우리 집도 지난주에 했어요. 수육까지 드셨다니 부럽네요."], [3, "손주 입가가 눈에 선하네요. 맛있게 드세요."]], [3, 6, 8]],
+];
+const addTalked = (db: DB) => TALKED.forEach(([author, head, comments, likes], n) => {
+  const p = one<{ id: number; created_at: number }>(db, "SELECT p.id, p.created_at FROM posts p JOIN users u ON u.id=p.user_id WHERE p.user_id=? AND u.cohort='demo' AND p.deleted_at IS NULL AND p.text LIKE ? ORDER BY p.id LIMIT 1", author, `${head}%`);
+  if (!p) return;
+  comments.forEach(([id, text], i) => {
+    const at = Math.min(Date.now(), p.created_at + (i + 1) * 20 * 60_000);
+    run(db, "INSERT OR IGNORE INTO replies (post_id, user_id, to_id, text, read_at, req_key, created_at) SELECT ?, id, ?, ?, ?, ?, ? FROM users WHERE id=? AND cohort='demo' AND status='active'", p.id, author, text, at, `seed-talk-${n}`, at, id);
+  });
+  for (const id of likes) run(db, "INSERT OR IGNORE INTO cheers (post_id, user_id, kind) SELECT ?, id, 'like' FROM users WHERE id=? AND cohort='demo' AND status='active'", p.id, id);
+});
 
 // 편지함을 보여줄 가상 대화 세 개. 새 편지가 온 대화, 답장할 차례인 대화, 답장을 보내고 기다리는 대화다.
 // 추천 후보와 교류 지표가 달라지지 않도록 추천을 끄고 가입일을 최근으로 둔다.
@@ -303,6 +341,7 @@ function seed(db: DB) {
   post(14, 4, 103, "송도에서 친구들과 노래 부르다 목이 다 쉬었습니다. 그래도 또 갔지요.", now - 12 * 3_600_000);
 
   addHobbies(db);
+  addLong(db);
 
   // 혼자서도 친구 수락을 시연할 수 있도록 박금자에게 미리 온 친구 요청
   insert(db, "connections", { id: 3, a: 1, b: 3, requester: 3, status: "pending", known: "new", greeting: "저도 요리를 좋아해요. 겨울에 자주 끓이는 국이 있으세요?", created_at: now - 2 * 3_600_000, updated_at: now - 2 * 3_600_000 });
@@ -311,9 +350,7 @@ function seed(db: DB) {
   insert(db, "steps", { user_id: 1, day: kstDay(now - DAY), count: 1820 });
   insert(db, "steps", { user_id: 1, day: kstDay(now), count: 2140 });
 
-  // 박금자의 가상 이야기책
-  insert(db, "book_pages", { user_id: 1, title: "어머니와 국제시장", text: "어릴 때 어머니 손을 잡고 국제시장에 자주 갔어요. 사람이 많아서 어머니 치맛자락을 꼭 쥐고 다녔지요. 장을 다 보면 단팥죽을 한 그릇 사 주셨어요. 그 맛이 지금도 생각나요.", shared: 1, sample: 1, created_at: now - 9 * DAY });
-  insert(db, "book_pages", { user_id: 1, title: "처음 받은 월급", text: "스무 살에 신발 공장에 다녔어요. 첫 월급을 받아서 동생 운동화부터 샀지요. 동생이 그 신을 머리맡에 두고 잤어요.", sample: 1, created_at: now - 3 * DAY });
+  addBook(db);
 
   const ends = midnight(now + 8 * DAY);
   insert(db, "festivals", { id: 1, title: THEMES[0], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
@@ -325,5 +362,6 @@ function seed(db: DB) {
   insert(db, "claps", { entry_id: 1, user_id: 5 });
   addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
   addNeighbors(db);
+  addTalked(db); // 편지함의 이웃도 댓글을 남기므로 그 뒤에 부른다
   addAudience(db); // 편지함의 이웃도 함께 앉으므로 그 뒤에 부른다
 }

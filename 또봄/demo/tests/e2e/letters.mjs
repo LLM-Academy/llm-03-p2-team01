@@ -1,6 +1,7 @@
 // [편지함] 편지 쓰기와 읽기. friends.mjs가 b에 열어 둔 편지함에서 이어진다
 import assert from "node:assert/strict";
 import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
+import { SHORT_TITLES } from "../../lib/welfare-titles.ts";
 
 // 편지함 맨 위의 복지 소식 알리미. 읽기만 하고, 편지 봉투 없이 내용이 바로 보인다
 export async function welfare() {
@@ -16,10 +17,19 @@ export async function welfare() {
   await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
   // 정부24에서 받은 혜택은 맨 아래에 하나 온다
   await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
+  assert.equal(await w.getByText(/어르신께 보행기를 드려요|신분증을 가지고/).count(), 0); // 제목만 보이고 설명은 링크에서 본다
   const news = await w.getByRole("article").count();
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
   assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");
   assert.equal(await w.getByRole("textbox").count() + await w.getByRole("button", { name: /편지|쓰기|말로|차단|신고|나가기/ }).count(), 0);
+  // 제목은 줄여 둔 것까지 모두 두 줄 안에 들어간다
+  const tall = await w.getByRole("article").first().getByRole("heading").evaluate((h, titles) => {
+    const [text, line] = [h.textContent, parseFloat(getComputedStyle(h).lineHeight)];
+    const over = titles.filter((t) => { h.textContent = t; return h.offsetHeight > line * 2 + 2; });
+    h.textContent = text;
+    return over;
+  }, [...SHORT_TITLES, ...(await w.getByRole("article").getByRole("heading").allTextContents())]);
+  assert.deepEqual(tall, []);
   await shot(w, "welfare");
   await w.locator("header").getByRole("link", { name: "뒤로" }).click();
   await w.waitForURL(/letters$/);
@@ -37,15 +47,37 @@ export async function letters({ a, b, box }) {
   assert.equal(await b.getByText("친구에게는 글만 가요").count(), 0); // 목소리 전송 안내는 처음 동의받을 때만 보여준다
   assert.equal(await b.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
   await btn(b, "직접 작성할게요").click();
-  await b.getByRole("textbox").fill("저는 어묵 가게요.");
+  // 들어 보기, 이어서 말하기, 지우고 다시는 제목과 쓰는 칸 사이에 나란히 있고, 쓰기 시작해도 쓰는 칸이 밀리지 않는다
+  {
+    const tools = ["들어 보기", "이어서 말하기", "지우고 다시"].map((name) => btn(b, name));
+    const field = await b.getByRole("textbox").boundingBox();
+    assert.deepEqual(await Promise.all(tools.map((x) => x.isDisabled())), [true, true, true]);
+    await b.getByRole("textbox").fill("저는 어묵 가게요.");
+    assert.deepEqual(await Promise.all(tools.map((x) => x.isDisabled())), [false, false, false]);
+    const [head, now, ...row] = await Promise.all([b.getByRole("heading", { name: "박금자 님께 편지 쓰기" }), b.getByRole("textbox"), ...tools].map((x) => x.boundingBox()));
+    assert.ok(row.every((x) => Math.abs(x.y - row[0].y) < 1 && Math.abs(x.width - row[0].width) < 1 && x.height >= 48 && x.y > head.y + head.height && x.y + x.height < now.y), `세 버튼은 제목 바로 아래에 나란히: ${JSON.stringify([head, now, ...row])}`);
+    assert.equal(now.y, field.y);
+  }
   await btn(b, "편지 보내기").waitFor();
   assert.equal(await b.getByText("님만 읽을 수 있어요").count(), 0);
   await shot(b, "letter-write");
+  // 보내기 전에 화면 가운데의 모달로 한 번 더 묻는다. 닫거나 뒤로 가면 쓰던 편지가 그대로 있다
+  const ask = b.getByRole("dialog", { name: "이대로 보낼까요?" });
+  for (const close of [() => btn(b, "더 고칠래요").click(), () => b.goBack()]) {
+    await btn(b, "편지 보내기").click();
+    await ask.waitFor();
+    await close();
+    await ask.waitFor({ state: "detached" });
+    assert.equal(await b.getByRole("textbox").inputValue(), "저는 어묵 가게요.");
+  }
   await btn(b, "편지 보내기").click();
+  const [pop, go, back] = await Promise.all([ask, btn(b, "네, 보낼게요"), btn(b, "더 고칠래요")].map((x) => x.boundingBox()));
+  assert.ok(Math.abs(pop.y + pop.height / 2 - b.viewportSize().height / 2) < 4 && go.y === back.y && go.width === back.width, "모달은 가운데에, 두 버튼은 나란히");
+  await shot(b, "letter-ask");
   await btn(b, "네, 보낼게요").click();
-  await b.getByText("편지가 박금자 님께 도착했어요.").waitFor();
+  await b.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   // 답장은 한 번만. 친구의 편지가 오면 다시 쓸 수 있다
-  await b.getByText("답장은 한 번만 보낼 수 있어요.").waitFor();
+  await b.getByText("편지는 하루에 한 번씩 주고받아요.").waitFor();
   assert.equal(await b.getByRole("button", { name: "편지 쓰기" }).count(), 0);
   await a.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text: "저는 두부가 좋아요.", key: "turn" } });
   await btn(b, "편지 쓰기").waitFor();
@@ -73,7 +105,7 @@ export async function letters({ a, b, box }) {
   await btn(v, "정리한 글로 보기").click();
   await btn(v, "편지 보내기").click();
   await btn(v, "네, 보낼게요").click();
-  await v.getByText("편지가 박금자 님께 도착했어요.").waitFor();
+  await v.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   await v.context().close();
   const r = await open(1);
   await r.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); window.now = u; }; });
@@ -85,8 +117,16 @@ export async function letters({ a, b, box }) {
   await r.waitForURL(/letters$/);
   const row = r.locator("main").getByRole("link", { name: /정호 님.*새 편지가 왔어요/ });
   await row.waitFor();
-  assert.equal(await row.locator('image[href="/character/grandpa.webp"]').count(), 1); // 친구 탭과 같은 프로필 그림
+  const face = r.locator("main").getByRole("link", { name: "정호님이 올린 글 보기" });
+  assert.equal(await face.locator('image[href="/character/grandpa.webp"]').count(), 1); // 친구 탭과 같은 프로필 그림
   await shot(r, "mailbox");
+  // 그림을 누르면 편지가 아니라 그 친구가 올린 글로 가고, '뒤로'를 누르면 편지함으로 돌아온다
+  await face.click();
+  await r.waitForURL(/people\/2$/);
+  await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
+  await r.getByRole("heading", { name: /^올린 글 \d+개$/ }).waitFor();
+  await r.locator("header").getByRole("link", { name: "뒤로" }).click();
+  await r.waitForURL(/letters$/);
   await row.click();
   await r.waitForURL(/letters\/\d/);
   // 저절로 열지 못하면 큰 봉투를 눌러 연다
@@ -105,13 +145,22 @@ export async function letters({ a, b, box }) {
   }));
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.filter((t) => t.includes("저는 어묵 가게요.")).length === 1);
-  // 편지는 '뒤로' 줄과 하단 메뉴 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
+  // 편지는 '뒤로' 줄과 버튼 줄 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
   const middle = () => r.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const paper = document.querySelector("article").parentElement.getBoundingClientRect();
-    return (paper.top + paper.bottom) / 2 - (box("header").bottom + box("nav").top) / 2;
+    return (paper.top + paper.bottom) / 2 - (box("header").bottom + document.querySelector("main .sticky.mt-auto").getBoundingClientRect().top) / 2;
   });
   await shot(r, "letter");
+  // 편지와 버튼이 화면을 내리지 않아도 모두 보인다. 길면 글자를 줄이되 22px보다 작게 하지 않는다
+  for (const [width, height] of [[390, 844], [390, 740], [360, 740]]) {
+    await r.setViewportSize({ width, height });
+    await r.waitForTimeout(100);
+    assert.ok(await r.evaluate(() => document.body.offsetHeight <= innerHeight), `${width}x${height}에서 새 편지가 넘친다`);
+    const row = await Promise.all(["다시 듣기", "멈추기", "천천히 듣기", "다 봤어요"].map((n) => btn(r, n, true)).map(async (x) => (await x.count()) ? x.boundingBox() : null));
+    assert.equal(new Set(row.filter(Boolean).map((x) => x.y)).size, 1, "듣기와 다 봤어요는 한 줄");
+  }
+  await r.setViewportSize({ width: 390, height: 844 });
   assert.ok(Math.abs(await middle()) <= 4, `편지가 가운데에서 ${await middle()}px 벗어났다`);
   await r.evaluate(() => window.now.onend());
   await r.getByText("다음 편지를 보여 드릴게요.").waitFor();
@@ -121,46 +170,62 @@ export async function letters({ a, b, box }) {
   await r.waitForFunction(() => window.read.filter((t) => t.includes("주말에 시장에")).length === 1);
   await r.evaluate(() => window.now.onend());
   await r.getByText("대화 화면으로 돌아갈게요.").waitFor();
-  await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
+  await r.getByRole("heading", { name: "정호 님과의 편지함" }).waitFor();
   const old = r.getByRole("listitem").filter({ hasText: "주말에 시장에 같이 가실래요" });
-  // 받은 편지의 신고를 누르면 바로 신고 이유가 나온다
-  await old.getByRole("button", { name: "신고", exact: true }).click();
-  await old.getByText("어떤 점이 불편하셨어요?").waitFor();
-  // 차단하기와 닫기는 '편지 쓰기'만 한 크기로 나란히 놓인다
-  const [ban, shut, write] = await Promise.all([old.getByRole("button", { name: "정호 님 차단하기" }), old.getByRole("button", { name: "닫기" }), btn(r, "편지 쓰기")].map((x) => x.boundingBox()));
-  assert.ok(ban.y === shut.y && ban.height === shut.height && ban.width === shut.width && ban.height >= write.height, "차단하기와 닫기 크기");
+  // '메뉴'를 누르면 아래에서 창이 올라오고 신고, 차단, 나가기가 모여 있다
+  const menu = btn(r, "메뉴", true), sheetUp = r.getByRole("dialog", { name: "대화방 관리" });
+  await menu.click();
+  await sheetUp.getByRole("heading", { name: "대화방 관리" }).waitFor();
+  const deck = await sheetUp.boundingBox();
+  assert.ok(Math.abs(deck.y + deck.height - await r.evaluate(() => innerHeight)) <= 1 && deck.y > 0, "창은 화면 아래에 붙는다");
+  for (const x of await sheetUp.getByRole("button").all()) assert.ok((await x.boundingBox()).height >= 56, "창의 버튼 높이");
+  await shot(r, "letters-menu");
+  // 신고는 받은 편지 가운데 하나를 고르고 이유를 고른다
+  await btn(sheetUp, "편지 신고하기").click();
+  await sheetUp.getByText("어느 편지를 신고할까요?").waitFor();
+  assert.equal(await sheetUp.getByText("저도 가고").count(), 0);
+  await sheetUp.getByRole("button", { name: /주말에 시장에 같이 가실래요/ }).click();
+  await sheetUp.getByText("어떤 점이 불편하셨어요?").waitFor();
   await shot(r, "letter-report");
-  await old.getByRole("button", { name: "닫기" }).click();
-  await old.getByRole("button", { name: "신고", exact: true }).waitFor();
-  // 맨 위의 두 버튼은 눌러도 그대로 있고, 마지막에 누른 것만 묻는다
-  const block = btn(r, "차단하기", true), leave = btn(r, "대화방 나가기", true);
-  const askBlock = r.getByText("정호 님을 차단할까요?"), askLeave = r.getByText("대화방에서 나갈까요?");
-  const spots = async () => JSON.stringify((await Promise.all([block, leave].map((x) => x.boundingBox()))).map(({ x, width, height }) => [x, width, height]));
-  const before = await spots();
-  await block.click();
-  await askBlock.waitFor();
-  assert.equal(await spots(), before);
-  const [yes, no] = await Promise.all([r.getByRole("group").getByRole("button", { name: "차단하기" }), btn(r, "아니요")].map((x) => x.boundingBox()));
-  assert.ok(yes.y === no.y && yes.width === no.width && yes.height === no.height && yes.height <= write.height, "차단하기와 아니요는 한 줄로 나란히");
+  let reported;
+  await r.route("**/api/reports", (x) => { reported = x.request().postDataJSON(); return x.fulfill({ json: { ok: true } }); }); // 운영 화면의 신고 수를 바꾸지 않는다
+  await btn(sheetUp, "말이 불쾌해요").click();
+  await sheetUp.getByText("신고를 접수했어요").waitFor();
+  const letterOf = Number((await old.getAttribute("id")).split("-")[1]);
+  assert.deepEqual([reported.kind, reported.target, reported.reason], ["message", letterOf, "말이 불쾌해요"]);
+  await btn(sheetUp, "닫기", true).click();
+  await sheetUp.waitFor({ state: "detached" });
+  // 차단과 나가기는 한 번 더 묻고, '아니요'는 메뉴로 돌아간다
+  await menu.click();
+  await btn(sheetUp, "정호 님 차단하기").click();
+  await sheetUp.getByText("정호 님을 차단할까요?").waitFor();
+  const [yes, no] = await Promise.all([btn(sheetUp, "차단하기", true), btn(sheetUp, "아니요")].map((x) => x.boundingBox()));
+  assert.ok(yes.y === no.y && yes.width === no.width && yes.height === no.height, "차단하기와 아니요는 한 줄로 나란히");
   await shot(r, "letters-block");
-  await leave.click();
-  await askLeave.waitFor();
-  assert.equal(await askBlock.count(), 0);
-  assert.equal(await spots(), before);
+  await btn(sheetUp, "아니요").click();
+  await btn(sheetUp, "대화방 나가기").click();
+  await sheetUp.getByText("대화방에서 나갈까요?").waitFor();
   await shot(r, "letters-leave");
-  await block.click();
-  await askBlock.waitFor();
-  assert.equal(await askLeave.count(), 0);
-  await btn(r, "아니요").click();
-  await askBlock.waitFor({ state: "detached" });
-  await leave.click();
-  await askLeave.waitFor();
-  await r.goBack(); // 휴대폰 뒤로 가기는 묻는 칸만 닫는다
-  await askLeave.waitFor({ state: "detached" });
-  await block.waitFor();
-  assert.equal(await old.getByText("더 보기").count(), 0);
-  await old.getByRole("button", { name: "듣기" }).click(); // 말풍선 옆 스피커로 다시 듣기
-  assert.equal(await r.evaluate(() => window.read.filter((t) => t.includes("주말에 시장에")).length), 2);
+  await r.goBack(); // 휴대폰 뒤로 가기는 창만 닫는다
+  await sheetUp.waitFor({ state: "detached" });
+  await old.waitFor();
+  // 맨 위 줄: 뒤로, 이름, 메뉴가 한 줄에 있고 겹치지 않는다
+  for (const width of [390, 360]) {
+    await r.setViewportSize({ width, height: 844 });
+    const top = await Promise.all([r.locator("header").getByText("뒤로"), r.getByRole("heading", { name: "정호 님과의 편지함" }), menu].map((x) => x.boundingBox()));
+    for (let k = 1; k < 3; k++) assert.ok(top[k].x >= top[k - 1].x + top[k - 1].width && Math.abs(top[k].y + top[k].height / 2 - top[0].y - top[0].height / 2) < 4, `폭 ${width}에서 맨 위 줄이 한 줄이어야 한다`);
+    const [hello, stamp] = await Promise.all([old.getByText("박금자 님께,"), old.locator("svg").first()].map((x) => x.boundingBox()));
+    assert.ok(hello.y < stamp.y + stamp.height && stamp.y < hello.y + hello.height, `폭 ${width}에서 받는 사람과 우표가 한 줄이어야 한다`);
+  }
+  await r.setViewportSize({ width: 390, height: 844 });
+  const heard = () => r.evaluate(() => window.read.filter((t) => t.includes("주말에 시장에")).length);
+  const before = await heard();
+  await btn(old, "편지 읽어주기").click(); // 편지지 안의 읽어주기로 다시 듣기
+  assert.equal(await heard(), before + 1);
+  // 편지지에는 받는 사람과 보낸 사람이 적혀 있고, 글꼴은 고딕이다
+  await old.getByText("박금자 님께,").waitFor();
+  await old.getByText("- 정호 올림").waitFor();
+  assert.match(await old.locator("p.whitespace-pre-wrap").evaluate((e) => getComputedStyle(e).fontFamily), /^"?NanumSquare Web/);
   // 이미 읽은 대화는 봉투 없이 바로 대화창이 열린다
   await r.goto(box);
   await r.getByText("저는 어묵 가게요.").waitFor();
@@ -173,12 +238,12 @@ export async function letters({ a, b, box }) {
   await r.getByRole("textbox").fill("저도 가고 싶어요.");
   await btn(r, "편지 보내기").click();
   await btn(r, "네, 보낼게요").click();
-  await r.getByText("편지가 정호 님께 도착했어요.").waitFor();
+  await r.getByText("정호 님께 편지를 잘 보냈어요.").waitFor();
   await r.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2); // 도착 안내가 하단 메뉴에 가리지 않는다
   await shot(r, "letters-read");
   // 내가 쓴 편지를 지우면 대화 화면에서 사라진다
   const own = r.getByRole("listitem").filter({ hasText: "저도 가고 싶어요." });
-  await r.getByText("답장은 한 번만 보낼 수 있어요.").waitFor();
+  await r.getByText("편지는 하루에 한 번씩 주고받아요.").waitFor();
   const erase = r.getByRole("button", { name: "편지 지우기" });
   assert.equal(await erase.count(), 1); // 지난 대화의 편지에는 지우기가 없다
   await own.getByRole("button", { name: "편지 지우기" }).click();
@@ -186,11 +251,11 @@ export async function letters({ a, b, box }) {
   const [wipe, keep] = await Promise.all(["지우기", "아니요"].map((name) => own.getByRole("group").getByRole("button", { name }).boundingBox()));
   assert.ok(wipe.y === keep.y && wipe.width === keep.width && wipe.height === keep.height && wipe.height >= 80, "지우기와 아니요는 차단하기와 같은 크기로 나란히");
   assert.equal(await erase.count(), 1); // 눌러도 버튼은 그대로 있다
-  // 듣기는 받은 편지에만 있다
-  const mine = r.getByRole("listitem").filter({ hasText: "내가 보낸 편지" }), got = r.getByRole("listitem").filter({ has: r.getByRole("button", { name: "신고", exact: true }) });
+  // 읽어주기는 받은 편지에만 있다
+  const mine = r.getByRole("listitem").filter({ has: r.getByRole("article", { name: "내가 쓴 편지" }) }), got = r.getByRole("listitem").filter({ has: r.getByRole("article", { name: "정호 님이 쓴 편지" }) });
   assert.ok(await mine.count() && await got.count());
-  assert.equal(await mine.getByRole("button", { name: "듣기" }).count(), 0);
-  assert.equal(await got.getByRole("button", { name: "듣기" }).count(), await got.count());
+  assert.equal(await mine.getByRole("button", { name: "편지 읽어주기" }).count(), 0);
+  assert.equal(await got.getByRole("button", { name: "편지 읽어주기" }).count(), await got.count());
   await shot(r, "letters-erase");
   await own.getByRole("group").getByRole("button", { name: "지우기" }).click();
   await own.waitFor({ state: "detached" });
@@ -200,7 +265,7 @@ export async function letters({ a, b, box }) {
   assert.equal(await r.getByRole("textbox").inputValue(), "");
   await btn(r, "뒤로").click();
   await btn(r, "편지 쓰기").waitFor();
-  assert.equal(await r.getByText("편지가 정호 님께 도착했어요.").count(), 0);
+  assert.equal(await r.getByText("정호 님께 편지를 잘 보냈어요.").count(), 0);
   // 상대가 읽으면 지우기가 "편지가 오는 중"으로 바뀐다
   const sentId = (await (await r.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text: "시장 앞에서 봬요.", key: "read" } })).json()).id;
   await erase.waitFor();
@@ -236,7 +301,7 @@ export async function letters({ a, b, box }) {
   await r.waitForFunction(() => window.read.some((t) => t.includes("장바구니 챙길게요.")));
   await shot(r, "letter-auto");
   await btn(r, "다 봤어요").click();
-  await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
+  await r.getByRole("heading", { name: "정호 님과의 편지함" }).waitFor();
   assert.deepEqual([ai.asked.length, ai.letters.length], [0, 1]); // 직접 쓴 편지는 AI에 보내지 않는다
   await r.context().close();
   await a.goto(box);
@@ -247,6 +312,7 @@ export async function letters({ a, b, box }) {
   const room = x.locator("main").getByRole("link", { name: /말순 님/ });
   await room.click();
   await x.waitForURL(/letters\/\d/);
+  await btn(x, "메뉴", true).click();
   await btn(x, "대화방 나가기", true).click();
   await btn(x, "나가기", true).click();
   await x.waitForURL(/letters$/);
