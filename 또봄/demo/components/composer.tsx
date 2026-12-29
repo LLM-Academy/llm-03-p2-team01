@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { MAX_MS } from "@/lib/options";
 import Gate from "./gate";
-import { Pinned } from "./pinned";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
 import { api, Listen, message, Problem, stopSound } from "./ui";
@@ -18,7 +17,7 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
 // draft: 여러 단계 중 쓰는 단계에만 쓴다. 화면을 내리지 않아도 되게 쓰는 칸의 높이를 화면에 맞추고 버튼을 두 칸씩 놓는다. 글은 부른 쪽이 갖고 있어 앞뒤로 오가도 남고, 바로 올리지 않고 다음 단계로 넘긴다.
-// pin: 올리기 버튼을 하단 메뉴 바로 위에 늘 보이게 둔다(답장).
+// pin: 쓰는 화면이 따로 있는 댓글과 이야깃거리에 쓴다. draft와 pin은 확인 버튼을 쓰는 칸 바로 밑에 둔다. 글자판이 올라와도 가리지 않고, 쓰기 전부터 보인다.
 // children: 쓰는 칸 아래에 함께 보여줄 것(고른 사진).
 // 녹음은 한 번 눌러 시작하고 다시 눌러 마친다. 들어 본 뒤 직접 올려야 게시된다.
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
@@ -211,7 +210,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
       <div className={`card ${tight ? "gap-3! p-3!" : ""}`}>
         {writing || text ? (
           <label className="flex flex-col gap-2 font-bold"><span className={tight ? "sr-only" : undefined}>{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}</span>
-            <textarea className={`field font-normal ${draft ? "h-[clamp(4.6rem,calc(100svh-32.4rem),14rem)]" : pin ? "h-[clamp(4.6rem,calc(100svh-34.5rem),14rem)]" : ""} ${tight ? "resize-none px-3! py-2!" : ""}`} rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending || sure} placeholder={placeholder} onChange={(e) => setText(e.target.value)} />
+            <textarea className={`field font-normal ${tight ? "h-[6.5rem] resize-none px-3! py-2!" : ""}`} rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending || sure} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
           </label>
         ) : null}
         {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
@@ -222,6 +221,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
           </>
         ) : null}
         <Problem text={error} />
+        {tight && (writing || text.trim()) ? <button className="btn main border-2 border-bark" disabled={disabled || sending} onClick={() => { if (!text.trim()) return setError("하고 싶은 말을 먼저 써 주세요."); if (!draft) return send(); stopSound(); draft.next(); }}>{sending ? busyLabel : action}</button> : null}
         {text.trim() ? (
           <>
             {audience ? <p className="font-semibold text-soft">{audience}</p> : null}
@@ -244,13 +244,11 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
             <button className={`btn main ${TWIN}`} onClick={() => speak()}><Mic />눌러서 말로 쓰기</button>
             <button className={`btn line ${TWIN}`} onClick={() => setWriting(true)}><Pencil />직접 작성할게요</button>
           </div>
-        ) : <button className="btn main" onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
+        ) : <button className={`btn ${tight ? "line" : "main"}`} onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
         {writing || sure || twin || (tight && text.trim()) ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
         {writing || text || !record || letter ? null : <button className="btn plain" onClick={start}>목소리 그대로 올리기</button>}
       </div>
       {children}
-      {pin && text.trim() ? <Pinned><button className="btn main w-full border-2 border-bark" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button></Pinned> : null}
-      {draft && text.trim() ? <Pinned><button className="btn main w-full border-2 border-bark" disabled={disabled} onClick={() => { stopSound(); draft.next(); }}>{action}</button></Pinned> : null}
       </>
     );
   }

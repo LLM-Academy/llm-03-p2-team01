@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { MEMORIES } from "./daily.ts";
+import { TOPICS } from "./daily.ts";
 
 export type DB = DatabaseSync;
 export const DAY = 86_400_000;
@@ -175,7 +175,7 @@ export function resetDb(db: DB) {
   seed(db);
 }
 
-const addMemories = (db: DB) => MEMORIES.forEach((m) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,'memory',?)", m.id, m.topic, m.text, Date.now()));
+const addMemories = (db: DB) => TOPICS.forEach((t) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,?,?)", t.id, t.topic, t.text, t.room === "old" ? "memory" : "daily", Date.now()));
 
 // 예시 이웃의 취미 이야기방 이야기. art는 직접 그린 그림의 이름이다.
 const addHobbies = (db: DB) => {

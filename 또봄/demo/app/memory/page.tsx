@@ -6,17 +6,16 @@ import Gate from "@/components/gate";
 import MemoryPicture from "@/components/memory-picture";
 import { Camera } from "@/components/camera";
 import { Pinned } from "@/components/pinned";
-import { useDraft, useMe } from "@/components/shell";
+import { useBack, useDraft, useMe } from "@/components/shell";
 import { Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, useBackClose, type PostView } from "@/components/ui";
+import type { Topic } from "@/lib/daily";
 import { ROOMS } from "@/lib/options";
 import type { Last } from "@/lib/room";
 import { shrink } from "@/lib/shrink";
 
-type Story = { id: number; story: string };
-type Prompt = { id: number; topic: string; text: string };
 type Room = "free" | "hobby" | "old";
-type Data = { prompts: Prompt[]; posts: (PostView & { last: Last })[]; today: number; stories: Story[] };
+type Data = { posts: (PostView & { last: Last })[]; topic: Topic };
 
 const STEPS = [["사진", "사진을 골라 주세요"], ["이야기", "이야기를 써 주세요"], ["확인", "종류를 골라 올려 주세요"]];
 const Tick = ({ className }: { className: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>;
@@ -125,30 +124,50 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   );
 }
 
-// 그때 그 부산: 무슨 말을 할지 막막할 때 꺼내 보는 이야깃거리
-function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown> }) {
-  const { me } = useMe();
-  const [pick, setPick] = useState(data.today);
-  const [telling, setTelling] = useState(false);
-  const prompt = data.prompts.find((p) => p.id === pick) ?? data.prompts[0];
-  const story = data.stories.find((s) => s.id === prompt.id)?.story ?? "";
+// 오늘의 이야깃거리: 무슨 말을 할지 막막하지 않게 하루에 하나씩 주제를 건넨다. 이웃의 글이 첫 화면에 보이도록 작게 둔다.
+// 닫으면 이 기기에서 그날 하루만 보이지 않고, 다음 날 새 주제와 함께 다시 나온다.
+const CLOSED = "ttobom-topic-closed";
+const dayNow = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const closedToday = () => { try { return localStorage.getItem(CLOSED) === dayNow(); } catch { return false; } };
+function Today({ topic: t, onTell }: { topic: Topic; onTell?: () => void }) {
+  const [closed, setClosed] = useState(closedToday);
+  if (closed) return null;
+  const close = () => { try { localStorage.setItem(CLOSED, dayNow()); } catch { /* 저장하지 못하면 이번에만 닫는다 */ } setClosed(true); };
   return (
-    <section aria-label="그때 그 부산" className="card">
-      <p className="font-bold text-bark">그때 그 부산 · {prompt.topic}</p>
-      <MemoryPicture id={prompt.id} className="w-full rounded-2xl" />
-      <p className="text-[.95rem] text-soft">새로 그린 그림이에요. 실제 사진이 아니에요.</p>
-      <p>{story}</p>
-      <h2>{prompt.text}</h2>
-      <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
-      {me.admin || telling ? null : <button className="btn main" onClick={() => setTelling(true)}>내 추억 말하기</button>}
-      {telling ? <Composer dictate side record={false} key={prompt.id} audience="또봄 회원들이 볼 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await onDone(); setTelling(false); }} /> : null}
-      <p className="border-t border-line pt-4 font-bold">다른 옛 이야기 고르기</p>
-      <div className="flex flex-wrap gap-3" role="group" aria-label="다른 추억">
-        {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip border-wheat!" onClick={() => { setPick(p.id); setTelling(false); }}>{p.topic}</button>)}
+    <section aria-label="오늘의 이야깃거리" className="rounded-2xl bg-butter px-4 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <p className="text-[.95rem] text-umber">오늘의 이야깃거리</p>
+        <button type="button" className="-mr-2 flex min-h-12 items-center gap-1 px-2 font-bold text-umber" onClick={close}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>닫기</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="min-w-[min(7rem,100%)] flex-1 text-[1.05rem]!">{t.text}</h2>
+        {onTell ? <button className="btn main px-3!" aria-label="이 주제로 이야기하기" onClick={onTell}>이야기하기</button> : null}
       </div>
     </section>
   );
 }
+// 주제에 답할 때는 사진과 종류를 고르지 않고 바로 말하거나 쓴다. 그만두려면 위의 '뒤로'를 누른다.
+// 옛 부산 이야기는 쓰기 전에만 아래에 보여주고, 쓰는 칸이 열리면 감춰 화면을 내리지 않게 한다. 낮은 화면에서는 그림을 뺀다.
+const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknown> }) => (
+  <div className="page grow gap-3! pt-1! pb-0!">
+    <p className="font-bold text-soft">오늘의 이야깃거리</p>
+    <h1 className="-mt-2 text-[1.3rem]!">{t.text}</h1>
+    <Composer dictate side pin record={false} audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
+      {t.story ? (
+        <div className="flex flex-col gap-2 [.card:has(textarea)~&]:hidden">
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="w-[8rem] max-w-full [@media(max-height:780px)]:hidden">
+              <MemoryPicture id={t.id} className="w-full rounded-2xl" />
+              <p className="text-[.95rem] leading-snug text-soft">실제 사진이 아닌 그림이에요.</p>
+            </div>
+            <p className="min-w-[min(7rem,100%)] flex-1 leading-snug">{t.story}</p>
+          </div>
+          <Listen text={t.story} label="옛이야기 듣기" />
+        </div>
+      ) : null}
+    </Composer>
+  </div>
+);
 
 const KINDS = { all: "전체", hobby: ROOMS.hobby, free: ROOMS.free };
 type Kind = keyof typeof KINDS;
@@ -157,14 +176,17 @@ type Kind = keyof typeof KINDS;
 export default function FreeRoom() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>("room", 5000);
-  const [old, setOld] = useState(false);
+  const [telling, setTelling] = useState<Topic>(); // 쓰는 동안 날이 바뀌어도 고른 주제가 그대로 남는다
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Kind>("all");
   const [done, setDone] = useState(false);
   const close = useBackClose(adding, () => { setAdding(false); scrollTo(0, 0); });
+  useBack(!!telling, () => { setTelling(undefined); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
+  const posted = async () => { await reload(); setKind("all"); setDone(true); setAdding(false); setTelling(undefined); scrollTo(0, 0); };
+  if (telling) return <Tell topic={telling} onDone={posted} />;
   // 올리는 동안에는 올리기만 보여준다.
-  if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={async () => { await reload(); setKind("all"); setDone(true); setAdding(false); scrollTo(0, 0); }} /></div>;
+  if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={posted} /></div>;
   const posts = data.posts.filter((p) => kind === "all" || p.room === kind);
   return (
     <div className="page grow gap-4! pt-0! pb-0!">
@@ -178,12 +200,11 @@ export default function FreeRoom() {
         </div>
       </div>
       {done ? <p role="status" className="rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">이야기를 올렸어요.</p> : null}
+      <Today key={data.topic.id} topic={data.topic} onTell={me.admin ? undefined : () => { setDone(false); setTelling(data.topic); scrollTo(0, 0); }} />
       <section className="-mt-3">
         {posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}
         {posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
-      <button className="btn line" aria-expanded={old} onClick={() => setOld(!old)}>{old ? "옛 부산 이야기 접기" : "옛 부산 이야기 보기"}</button>
-      {old ? <OldBusan data={data} onDone={reload} /> : null}
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
         <Pinned>
