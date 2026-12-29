@@ -1,12 +1,13 @@
 import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { BOOK_MAX, keepable, themesIn } from "./book.ts";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
-import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
+import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, THEMES, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
 import { welfareFor } from "./welfare.ts";
@@ -394,6 +395,25 @@ export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string)
 // 대답을 받은 뒤에 부른다.
 export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 
+// 봄이에게 들려준 이야기를 책에 남길 글로 옮기기 전에 확인한다. 회원만, 본인이 누를 때만 쓴다. 말씀은 저장하지 않고 횟수만 센다. 숫자는 가정이다.
+export const BOOK_LIMIT = 10;
+type BookRow = { text: string; covered: string; shared: number; sample: number };
+const bookOf = (db: DB, me: User) => one<BookRow>(db, "SELECT * FROM book WHERE user_id=?", me.id);
+// 이야기책에 아직 담기지 않은 것. 봄이가 이것을 여쭤본다.
+export const bookLeft = (db: DB, me: User) => { const had = themesIn(JSON.parse(bookOf(db, me)?.covered ?? "[]")); return THEMES.filter((t) => !had.includes(t)); };
+export function bookInput(db: DB, me: User | undefined, b: Body): { old: string; lines: Line[] } {
+  if (!me) return fail(401, "가입하시면 이야기책에 남길 수 있어요.");
+  member(me);
+  if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
+  const given = Array.isArray(b.lines) ? (b.lines as Line[]) : [];
+  const lines = keepable(talkLines({ lines: given.slice(0, given.findLastIndex((l) => l?.me === true) + 1) }));
+  if (!lines.some((l) => l.me)) fail(422, "책에 남길 이야기가 없어요.");
+  const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='book'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
+  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 이야기책에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
+  log(db, me.id, "book", null);
+  return { old: bookOf(db, me)?.text ?? "", lines };
+}
+
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
 const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
@@ -448,7 +468,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -603,7 +623,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     const u = peer(db, me, Number(b.userId) || 0);
     if (u.id === me.id || u.role !== "member") fail(422, "인사할 이웃을 다시 골라 주세요.");
-    const greeting = str(b.greeting, 200) || fail(422, "인사말을 적어 주세요.");
+    const greeting = str(b.greeting, 200) || ""; // 새 이웃 만나기에서는 인사말 없이 요청만 보낸다
     // 화면에서는 묻지 않는다. 답이 없으면 unknown이고, 지표에서 새 이웃으로 세지 않는다.
     const known = ["new", "known"].includes(b.known as string) ? (b.known as string) : "unknown";
     const old = conn(db, me.id, u.id);
@@ -632,8 +652,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (c.status !== "pending") fail(409, "이미 답한 요청이에요.");
     peer(db, me, other(c, me.id));
     set(b.action === "accept" ? "accepted" : "rejected");
-    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다.
-    if (b.action === "accept") insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
+    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다. 인사 없이 온 요청이면 편지를 만들지 않는다.
+    if (b.action === "accept" && c.greeting) insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
     return { ok: true };
   },
 
@@ -801,6 +821,31 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     } else if (b.step === "ask" || b.step === "wait") checkCare(db, me.id, kstTime(day, b.step === "ask" ? 20 : 22));
     else fail(422, "시연 단계를 골라 주세요.");
     return careView(db, me.id);
+  },
+
+  // 내 이야기책은 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
+  "GET book": ({ db, me }) => {
+    member(me);
+    const p = bookOf(db, me);
+    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null };
+  },
+  // 글이 바뀌면 자녀에게 보여주기는 꺼진다. 새 글을 보고 다시 고르신다.
+  "POST book": ({ db, me, b }) => {
+    member(me);
+    const text = str(b.text, BOOK_MAX) || fail(422, "남길 이야기가 비어 있어요.");
+    if (bookOf(db, me)?.text === text) return { ok: true };
+    run(db, "INSERT INTO book (user_id, text, covered, updated_at) VALUES (?,?,?,?) ON CONFLICT (user_id) DO UPDATE SET text=excluded.text, covered=excluded.covered, shared=0, updated_at=excluded.updated_at", me.id, text, JSON.stringify(themesIn(b.covered)), Date.now());
+    return { ok: true };
+  },
+  "PATCH book": ({ db, me, b }) => {
+    member(me);
+    if (typeof b.shared !== "boolean") fail(422, "보여줄지 다시 골라 주세요.");
+    return run(db, "UPDATE book SET shared=? WHERE user_id=?", b.shared ? 1 : 0, me.id).changes ? { ok: true } : fail(404, "이야기를 찾지 못했어요.");
+  },
+  "DELETE book": ({ db, me }) => {
+    member(me);
+    run(db, "DELETE FROM book WHERE user_id=?", me.id);
+    return { ok: true };
   },
 
   "GET blocks": ({ db, me }) => all<{ blocked: number }>(db, "SELECT blocked FROM blocks WHERE blocker=?", me.id).map((x) => card(db, x.blocked)),

@@ -3,12 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
-import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
+import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { helpFor, mixHelp } from "../lib/buddy.ts";
+import { helpFor, joined, mixHelp } from "../lib/buddy.ts";
+import { BOOK_MAX, draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
@@ -292,6 +293,18 @@ test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 �
   status(409, () => call(1, "POST connections", { userId: 2, greeting: "다시" }));
   run(db, "UPDATE connections SET updated_at=? WHERE id=?", Date.now() - 31 * DAY, id);
   call(1, "POST connections", { userId: 2, greeting: "다시" });
+});
+
+test("인사말 없이 요청하면 수락해도 첫 편지가 없고, 바로 편지를 쓸 수 있다", () => {
+  call(1, "POST connections", { userId: 2 });
+  const [r] = call(2, "GET friends").requests;
+  assert.equal(r.greeting, "");
+  call(2, `PATCH connections/${r.id}`, { action: "accept" });
+  assert.equal(one(db, "SELECT 1 FROM messages WHERE connection_id=?", r.id), undefined);
+  for (const id of [1, 2]) {
+    assert.ok(call(id, "GET mailbox").boxes.some((x: { id: number }) => x.id === r.id));
+    call(id, `GET mailbox/${r.id}`);
+  }
 });
 
 test("인사는 하루 세 번까지", () => {
@@ -689,16 +702,34 @@ test("이야기방 사진은 하루 스무 장까지다", () => {
   status(409, () => addSnap(db, getUser(db, 1)!, "none"));
 });
 
+test("예시 이야기마다 이웃의 댓글과 좋아요가 있고, 다시 열어도 늘지 않으며 새 소식으로 뜨지 않는다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "talked.sqlite");
+  let seen = "";
+  for (let k = 0; k < 2; k++) {
+    const d = openDb(file);
+    const get = (id: number, at: string) => handle(d, getUser(d, id), "GET", [at]);
+    const { posts } = get(1, "memory") as { posts: { id: number; replies: number; cheers: { like?: number }; cheer: string | null }[] };
+    assert.equal(posts.length, 7);
+    for (const p of posts) assert.ok(p.replies >= 1 && p.cheers.like! >= 1 && !p.cheer, `글 ${p.id}`);
+    const now = JSON.stringify(posts.map((p) => [p.id, p.replies, p.cheers]));
+    if (k) assert.equal(now, seen);
+    seen = now;
+    assert.deepEqual([1, 2].map((id) => session(d, getUser(d, id)).unread.news), [0, 0]);
+    d.close();
+  }
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
 test("예전 자료를 열어도 글은 그대로고 이야기방만 더해진다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "old.sqlite");
   const before = openDb(file);
-  before.exec("DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
+  before.exec("DELETE FROM replies; DELETE FROM posts WHERE room IS NOT NULL; ALTER TABLE posts DROP COLUMN room; ALTER TABLE posts DROP COLUMN photo_id; ALTER TABLE posts DROP COLUMN art");
   const count = (d: DB) => d.prepare("SELECT COUNT(*) n FROM posts").get()!.n as number;
   const n0 = count(before);
   before.close();
   for (let k = 0; k < 2; k++) { // 두 번 열어도 한 번만 더한다
     const after = openDb(file);
-    assert.equal(count(after), n0 + 3);
+    assert.equal(count(after), n0 + 4); // 취미·일상 예시 셋과 더보기를 보여줄 긴 이야기 하나
     after.close();
   }
   fs.rmSync(path.dirname(file), { recursive: true });
@@ -735,6 +766,69 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.deepEqual(db.prepare("SELECT DISTINCT target FROM events WHERE name LIKE 'talk%'").all().map((e) => e.target), [null]);
   call(1, "POST me/speech", { on: false });
   assert.equal(u(1)!.talk_at, null);
+});
+
+test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
+  const page = (id: number) => call(id, "GET book").page;
+  assert.deepEqual([page(1).shared, page(1).sample], [true, true]); // 가상 이야기
+  assert.equal(page(2), null);
+  status(401, () => call(999, "GET book"));
+  status(403, () => call(9, "GET book")); // 운영자도 볼 수 없다
+  status(404, () => call(2, "PATCH book", { shared: true }));
+  for (const text of ["", " ", "가".repeat(BOOK_MAX + 1)]) status(422, () => call(2, "POST book", { text }));
+  assert.equal(bookLeft(db, getUser(db, 2)!).length, THEMES_ALL.length);
+  call(2, "POST book", { text: "저는 약속을 지켜요.", covered: ["지키며 살아온 것", "없는 주제"] });
+  assert.deepEqual(page(2), { text: "저는 약속을 지켜요.", shared: false, sample: false }); // 처음에는 나만 본다
+  assert.deepEqual(bookLeft(db, getUser(db, 2)!), THEMES_ALL.filter((t) => t !== "지키며 살아온 것"));
+  status(422, () => call(2, "PATCH book", {}));
+  call(2, "PATCH book", { shared: true });
+  call(2, "POST book", { text: "저는 약속을 지켜요." }); // 두 번 눌러도 그대로다
+  assert.equal(page(2).shared, true);
+  call(2, "POST book", { text: "저는 약속을 지켜요. 산책을 좋아해요." });
+  assert.equal(page(2).shared, false); // 글이 바뀌면 다시 고른다
+  call(2, "DELETE book");
+  assert.deepEqual([page(2), !!page(1)], [null, true]);
+  call(1, "DELETE me");
+  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book")!.n, 0);
+});
+
+test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
+  const said = [{ me: true, text: "어릴 때 영도에 살았어요" }, { me: false, text: "바다가 가까웠겠네요." }];
+  const ask = (lines: unknown = said, id = 2) => bookInput(db, getUser(db, id), { lines });
+  status(401, () => bookInput(db, undefined, { lines: said }));
+  status(403, () => ask());
+  for (const id of [1, 2]) call(id, "POST me/talk", { on: true });
+  assert.deepEqual(ask(), { old: "", lines: [said[0]] }); // 마지막 봄이의 말은 뺀다
+  assert.match(ask(said, 1).old, /밥 한 끼/); // 지금까지의 글에 합친다
+  for (const bad of [null, [], [null], [said[1]], [{ me: true, text: "죽고 싶어요" }]]) status(422, () => ask(bad));
+  assert.deepEqual(ask([{ me: true, text: "살기 싫어요" }, { me: false, text: "109에 전화하세요." }, ...said]).lines, [said[0]]);
+  for (let i = 2; i < BOOK_LIMIT; i++) ask();
+  status(429, () => ask());
+  assert.equal(call(2, "GET book").page, null); // 정리하기만 해서는 저장되지 않는다
+  const ok = { text: "영도에 살았어요.", covered: ["고마운 사람", "x"] };
+  assert.deepEqual(draftOf("", "영도에 살았어요", ok), { text: "영도에 살았어요.", covered: ["고마운 사람"] });
+  for (const out of [null, {}, { text: "" }, { text: "가".repeat(200) }]) assert.equal(draftOf("", "영도에 살았어요", out), null);
+  assert.equal(draftOf("가".repeat(100), "영도에 살았어요", ok), null); // 지금까지의 글이 빠졌다
+});
+
+test("여러 쪽이던 이야기책은 한 편으로 합치고 보여주기는 끈다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "book-")), "old.sqlite");
+  const old = openDb(file);
+  old.exec("DELETE FROM book; CREATE TABLE book_pages (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, text TEXT, shared INTEGER, sample INTEGER, req_key TEXT, created_at INTEGER); INSERT INTO book_pages VALUES (1,1,'ㄱ','가상',1,1,NULL,1),(2,2,'ㄴ','하나.',1,0,'a',2),(3,2,'ㄷ','둘.',0,0,'b',3)");
+  old.close();
+  const now = openDb(file);
+  assert.deepEqual(now.prepare("SELECT user_id, text, shared, sample FROM book WHERE user_id=2").all().map((r) => ({ ...r })), [{ user_id: 2, text: "하나. 둘.", shared: 0, sample: 0 }]);
+  assert.equal(one(now, "SELECT 1 FROM sqlite_master WHERE name='book_pages'"), undefined);
+  assert.ok(one(now, "SELECT 1 FROM book WHERE user_id=1 AND sample=1"));
+  now.close();
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
+  assert.equal(joined("배를 타셨군요. ", " 무엇을 잡으셨어요?"), "배를 타셨군요. 무엇을 잡으셨어요?");
+  assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
+  assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
+  assert.equal(joined(null, "누구와 타셨어요?"), "");
 });
 
 test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {

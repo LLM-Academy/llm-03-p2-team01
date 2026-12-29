@@ -61,7 +61,7 @@ export default function FriendsPage() {
       {data.requests.map((r) => (
         <article key={r.id} className="card">
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
-          <p>“{r.greeting}”</p>
+          {r.greeting ? <p>“{r.greeting}”</p> : null}
           <button className="btn main" disabled={busy} onClick={() => (me.verified ? answer(r.id, r.user.nick, "accept") : router.push("/verify?back=/friends"))}>친구 할래요</button>
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, r.user.nick, "reject")}>다음에요</button>
         </article>

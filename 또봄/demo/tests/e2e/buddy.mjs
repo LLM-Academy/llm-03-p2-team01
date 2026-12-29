@@ -1,6 +1,6 @@
 // [봄이와이야기하기]
 import assert from "node:assert/strict";
-import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
+import { open, btn, shot, shots, listen, ok, ai } from "./kit.mjs";
 
 export async function buddy() {
   const g = await open(3);
@@ -82,13 +82,13 @@ export async function buddy() {
   await shot(g, "buddy-rest");
   await btn(g, "다시 듣기").click();
   await heard("두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?");
-  // '다 말했어요'를 누르지 않아도 6초 조용하면 대답한다. 그 전에는 끊지 않는다
+  // '다 말했어요'를 누르지 않아도 2초 조용하면 대답한다. 그 전에는 끊지 않는다
   await push("국을 끓였어요.");
   await g.evaluate(() => window.done());
   await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
   const [end, nav] = await Promise.all([btn(g, "다 말했어요"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
   assert.ok(end.y + end.height <= nav.y, "듣는 칸의 버튼이 하단 메뉴에 가리지 않아야 한다");
-  await g.waitForTimeout(4500);
+  await g.waitForTimeout(1000);
   assert.equal(await btn(g, "다 말했어요").count(), 1);
   await reply("국을 끓였어요.");
   // 잘못 알아들은 마지막 말은 다시 말하면 그 대답과 함께 바뀐다
@@ -135,6 +135,7 @@ export async function buddy() {
   assert.deepEqual(await g.evaluate(() => window.read), []);
   await g.getByText(HELLO).click();
   await heard(HELLO);
+  await book();
   // 손님에게는 발표용 데모(idOff)에서도 동의를 먼저 받고, 그 전에는 마이크를 켜지 않는다
   const v = await open(0);
   await listen(v, ["국수를 먹었어요"]);
@@ -148,9 +149,89 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   assert.equal(await v.evaluate(() => window.mics), 0);
+  // 안내의 제목이 '뒤로' 버튼에 가리지 않고, 보통 크기의 화면에서는 버튼까지 한 번에 보인다
+  const seen = () => Promise.all([v.getByRole("link", { name: "뒤로" }), v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+  const [back, title, later, menu] = await seen();
+  assert.ok(title.y >= back.y + back.height, `제목 ${title.y}, 뒤로 ${back.y + back.height}`);
+  assert.ok(later.y + later.height <= menu.y, `버튼 ${later.y + later.height}, 메뉴 ${menu.y}`);
+  await shot(v, "buddy-guest-consent");
+  if (shots) await v.screenshot({ path: `${shots}/guest-844.png` });
+  await v.setViewportSize({ width: 360, height: 640 });
+  await v.goto("/");
+  await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await v.getByText("AI 회사(미국 구글)").waitFor();
+  await v.waitForTimeout(300);
+  const [back2, title2] = await seen();
+  assert.ok(title2.y >= back2.y + back2.height && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
+  if (shots) await v.screenshot({ path: `${shots}/guest-640.png` });
   await btn(v, "동의하고 이야기하기").click();
   await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
+}
+
+// 살아온 이야기를 들려주면 책에 남길지 묻고, 적은 글을 확인한 뒤에만 남긴다. 자녀에게 보여줄 이야기도 본인이 고른다
+async function book() {
+  const g = await open(4);
+  const lefts = () => ai.talks.filter((t) => t.systemInstruction.parts[0].text.includes("아직 듣지 못한 것부터")).map((t) => /여쭤본다: (.*?)\. 이 이름/.exec(t.systemInstruction.parts[0].text)[1]);
+  await listen(g, ["어릴 때 영도에 살았어요"]);
+  await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 100); }; });
+  await g.goto("/");
+  await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await btn(g, "동의하고 이야기하기").click();
+  await g.getByText("어릴 때 영도에 살았어요", { exact: true }).waitFor();
+  await btn(g, "다 말했어요").click();
+  await g.getByText("이야기책에 남길까요?").waitFor();
+  await g.waitForFunction(() => /그러셨군요\. 들려주신 이야기는 .*드려요\. 조금 더 들려주시겠어요\?$/.test(window.read.find((t) => t.includes("이야기책")) ?? ""));
+  await shot(g, "book-offer");
+  await g.getByText("지금 말씀하세요").waitFor(); // 여쭤보는 동안에도 대화를 이어 갈 수 있다
+  assert.equal((await (await g.request.get("/api/book")).json()).page, null);
+  await btn(g, "이야기책에 남기기").click();
+  await g.getByText("아직 남기지 않았어요").waitFor();
+  await shot(g, "book-draft");
+  assert.match(ai.books.at(-1).contents[0].parts[0].text, /어르신: 어릴 때 영도에 살았어요/);
+  assert.equal((await (await g.request.get("/api/book")).json()).page, null); // 확인하기 전에는 저장하지 않는다
+  await g.evaluate(() => { window.say.push("바다에서 놀았어요"); }); // 마이크가 꺼져 있을 때 넣어, 남긴 뒤에 켜진 마이크가 듣는다
+  await btn(g, "이대로 남기기").click();
+  // 남긴 뒤에는 봄이가 알려 주고 대화를 이어 간다
+  await g.waitForFunction(() => window.read.at(-1).startsWith("이야기책에 남겼어요"));
+  await g.getByText("바다에서 놀았어요", { exact: true }).waitFor();
+  assert.equal(await g.getByText("이야기책에 남길까요?").count(), 0);
+  await btn(g, "다 말했어요").click();
+  await g.getByText("바다에서 놀았어요 그러셨군요.").waitFor();
+  await g.goto("/settings");
+  await g.getByRole("link", { name: "내 이야기책" }).click();
+  // 누르면 뒤로 버튼과 제목 없이 정리한 글이 바로 나온다
+  const text = g.getByText("저는 바다를 보면 마음이 놓여요.");
+  await text.waitFor();
+  assert.equal(await g.locator("header").count(), 0);
+  await shot(g, "book");
+  // 이미 담긴 생각은 봄이가 여쭤볼 것에서 빠지고, 적어 둔 글은 대화에 보내지 않는다
+  assert.ok(lefts().some((l) => l.startsWith("소중히 여기는 것")) && lefts().at(-1).startsWith("지키며 살아온 것"), lefts().join(" | "));
+  assert.ok(ai.talks.every((t) => !JSON.stringify(t).includes("마음이 놓여요")));
+  const back = g.locator("header").getByText("뒤로");
+  const manage = () => btn(g, "지우기·자녀에게 보여주기").click();
+  await manage();
+  await g.getByText("지금은 나만 볼 수 있어요.").waitFor();
+  await btn(g, "자녀가 볼 화면 미리보기").click();
+  await g.getByText("아직 자녀에게 보여주기를 고르지").waitFor();
+  await back.click();
+  await manage();
+  await btn(g, "자녀에게 보여줄게요").click();
+  await g.getByText("보여주기로 고르셨어요").waitFor();
+  await shot(g, "book-manage");
+  await btn(g, "자녀가 볼 화면 미리보기").click();
+  await g.getByText("자녀에게 실제로 보내지 않아요").waitFor();
+  await text.waitFor();
+  await back.click();
+  await manage();
+  await btn(g, "이야기책 지우기").click();
+  await btn(g, "지울게요").click();
+  await g.getByText("아직 정리한 이야기가 없어요").waitFor();
+  const k = await open(1);
+  await k.goto("/book");
+  await k.getByText("밥 한 끼 같이 먹는 일").waitFor();
+  await shot(k, "book-sample");
+  ok("살아온 이야기를 확인하고 이야기책에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
 }
