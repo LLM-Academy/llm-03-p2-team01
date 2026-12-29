@@ -12,6 +12,16 @@ type Neighbor = Person & { same: string[]; photo: number | null; interests: stri
 const SMALL = 200; // 얼굴이 잘 보이게 사진은 이보다 작게 줄이지 않는다. 자리가 모자라면 아래로 내려서 본다.
 const GAP = 20; // 같은 점과 버튼 칸 사이
 
+// 받침이 있으면 을, 없으면 를. 한글로 끝나지 않으면 붙이지 않는다.
+const object = (t: string) => { const c = t.charCodeAt(t.length - 1) - 0xac00; return c < 0 || c > 11171 ? t : `${t}${c % 28 ? "을" : "를"}`; };
+// 골라서 보낼 수 있는 추천 인사. 첫 줄은 두 분의 실제로 같은 점(좋아하는 것, 사는 곳, 만나고 싶은 친구 순서)으로 만든다. AI를 쓰지 않는다.
+function ideasFor({ same, interests, gu }: Neighbor) {
+  const like = same.find((t) => interests.includes(t));
+  const want = same.find((t) => t !== gu);
+  const mine = like ? `저도 ${object(like)} 좋아해요.` : gu && same.includes(gu) ? `저도 ${gu}에 살아요.` : want ? `저도 ${object(want)} 찾고 있어요.` : "새 이웃을 만나고 싶어요.";
+  return [`안녕하세요. ${mine} 친구 해요.`, "안녕하세요. 편하게 이야기 나누고 싶어요.", "안녕하세요. 요즘 어떻게 지내세요?"];
+}
+
 // 나와 같은 점까지 내리지 않고 보이도록, 아래에 붙은 버튼에 가리는 만큼만 사진을 줄인다.
 function useFit(note: string) {
   const box = useRef<HTMLDivElement>(null);
@@ -85,7 +95,7 @@ export default function Meet() {
       {!me.verified ? <Gate /> : !data.on ? (
         <div className="card"><p>이웃 소개를 켜시면 비슷한 이웃을 한 분씩 보여 드려요. 내 별명과 관심사, 올린 사진도 이웃에게 보여요.</p><Link href="/settings" className="btn main">설정에서 켜기</Link></div>
       ) : who && asking ? (
-        <Greet key={who.id} who={who} onCancel={() => setAsking(false)} onDone={() => { setSent(who.nick); reload().then(() => setAsking(false)); }} />
+        <Greet key={who.id} who={who} ideas={ideasFor(who)} onCancel={() => setAsking(false)} onDone={() => { setSent(who.nick); reload().then(() => setAsking(false)); }} />
       ) : who ? (
         <Card key={who.id} who={who} note={sent} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} onAsk={() => { setSent(""); setAsking(true); }}>
           <div className="flex flex-wrap items-center justify-between gap-2">

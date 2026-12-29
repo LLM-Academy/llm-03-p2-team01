@@ -84,8 +84,22 @@ export async function meet() {
   await w.getByText("기장댁 님께 보낼 인사").waitFor();
   assert.equal((await (await w.request.get("/api/friends")).json()).sent.length, 0); // 인사말을 확인하기 전에는 보내지 않는다
   await shot(w, "meet-ask");
+  // 추천 인사 세 가지. 첫 줄은 두 사람의 같은 점으로 만든다
+  const ideas = ["안녕하세요. 저도 화초를 좋아해요. 친구 해요.", "안녕하세요. 편하게 이야기 나누고 싶어요.", "안녕하세요. 요즘 어떻게 지내세요?"];
+  for (const t of ideas) await btn(w, t, true).waitFor();
+  // 직접 쓰기 시작하면 추천 인사를 접어 쓰던 글이 사라지지 않는다
   await btn(w, "직접 작성할게요").click();
-  await w.getByRole("textbox").fill("저도 화초를 키워요. 반갑습니다.");
+  await w.getByRole("textbox").waitFor();
+  assert.equal(await btn(w, ideas[0], true).count(), 0);
+  await btn(w, "그만두기").click();
+  await btn(w, "친구 요청").click();
+  // 골라도 바로 보내지 않고, 다시 고를 수 있다
+  await btn(w, ideas[1], true).click();
+  await w.getByText("이렇게 보낼까요?").waitFor();
+  await shot(w, "meet-idea");
+  assert.equal((await (await w.request.get("/api/friends")).json()).sent.length, 0);
+  await btn(w, "다른 인사 고르기").click();
+  await btn(w, ideas[0], true).click();
   await btn(w, "친구 요청 보내기").click();
   await w.getByText("기장댁 님께 친구 요청을 보냈어요").waitFor();
   await w.getByText("1 / 2").waitFor();
@@ -100,6 +114,7 @@ export async function meet() {
   await btn(w, `${gone} 숨기기`).click();
   await w.getByText("1 / 1").waitFor();
   assert.notEqual(await name.textContent(), gone);
-  assert.equal((await (await m.request.get("/api/friends")).json()).requests[0].user.nick, "대변항");
-  ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 확인 후 친구 요청");
+  const [got] = (await (await m.request.get("/api/friends")).json()).requests;
+  assert.deepEqual([got.user.nick, got.greeting], ["대변항", ideas[0]]);
+  ok("사진 올리기, 버튼으로 이웃 넘기기, 추천 인사를 골라 확인한 뒤 친구 요청");
 }
