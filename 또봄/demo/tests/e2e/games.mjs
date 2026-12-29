@@ -30,17 +30,47 @@ export async function games({ a: p }) {
   assert.equal(await frame.evaluate(() => window.game.goal), 30);
   await frame.evaluate(() => window.game.finish());
   await g.getByRole("button", { name: "1단계 다시 하기" }).click();
-  await frame.evaluate(() => {
-    while (window.game.st.cnt < 30) {
+  const clear = () => frame.evaluate(() => {
+    const goal = window.game.goal;
+    while (window.game.run && window.game.st.cnt < goal) {
       const m = window.game.moves();
       if (m) window.game.swap(...m.map(([c, r]) => window.game.G[c][r]));
       window.game.step(1 / 60);
     }
   });
+  await clear();
   await g.getByRole("heading", { name: "1단계 성공!" }).waitFor();
   assert.equal(await g.locator("#tip").isVisible(), false);
+  assert.equal(await g.locator("#bonus").isVisible(), false);
   await g.getByRole("button", { name: "2단계 시작하기" }).click();
   assert.equal(await frame.evaluate(() => window.game.goal), 40);
+  // 3단계를 깨면 결과 화면 없이 '보너스 게임!'이 뜨고 카드 뒤집기로 넘어간다. 다르면 다시 덮이고, 다 찾거나 건너뛰면 4단계로 간다
+  const bonus = async () => {
+    await frame.evaluate(() => { window.game.P.lv = 3; window.game.start(); });
+    await clear();
+    await g.getByRole("heading", { name: "보너스 게임!" }).waitFor();
+    assert.equal(await g.locator("#end").isVisible(), false);
+    await g.getByRole("button", { name: "다 봤어요" }).click();
+    await g.getByText("카드 두 장을 눌러 보세요.").waitFor();
+  };
+  const cards = () => frame.evaluate(() => window.game.mem.cards.map((c) => c.k));
+  const up = () => frame.evaluate(() => window.game.mem.cards.filter((c) => c.up).length);
+  const flip = (i) => g.locator("#mg button").nth(i).click();
+  await bonus();
+  assert.equal(await up(), 0);
+  const ks = await cards();
+  await flip(0);
+  await flip(ks.findIndex((k) => k !== ks[0]));
+  await g.getByText("서로 달라요.").waitFor();
+  await g.getByText("카드 두 장을 눌러 보세요.").waitFor();
+  assert.equal(await up(), 0);
+  for (const k of new Set(ks)) for (const [i, v] of ks.entries()) if (v === k) await flip(i);
+  await g.getByText("다 찾았어요!").waitFor();
+  await g.getByRole("button", { name: "4단계 시작하기" }).click();
+  await g.locator("#hud").waitFor();
+  await bonus();
+  await g.getByRole("button", { name: "건너뛰기" }).click();
+  await g.locator("#hud").waitFor();
   // 처음 하는 사람은 연습을 건너뛸 수 있고, 다시 들어오면 바로 시작한다
   await frame.evaluate(() => localStorage.removeItem("somtok-1"));
   await p.reload();
@@ -53,5 +83,5 @@ export async function games({ a: p }) {
   await g.getByText(/^\d+초$/).waitFor();
   await p.locator("header").getByText("뒤로").click();
   await p.waitForURL((u) => u.pathname === "/");
-  ok("게임방 열기, 연습, 단계 넘어가기, 건너뛰기, 시작, 뒤로");
+  ok("게임방 열기, 연습, 단계 넘어가기, 카드 뒤집기 보너스, 건너뛰기, 시작, 뒤로");
 }
