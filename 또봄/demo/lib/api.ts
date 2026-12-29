@@ -662,6 +662,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
         .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
+      // 내 글마다 받은 꽃. 최근에 받은 글부터 보여주고, 숫자로 알리지는 않는다.
+      flowers: all<Post & { newest: number }>(db, "SELECT p.*, MAX(c.rowid) newest FROM posts p JOIN cheers c ON c.post_id=p.id AND c.kind='like' WHERE p.user_id=? GROUP BY p.id ORDER BY newest DESC LIMIT 10", me.id)
+        .filter((p) => visible(db, me, p))
+        .map((p) => ({ id: p.id, text: p.text, from: all<{ id: number; nick: string }>(db, "SELECT u.id, u.nick FROM cheers c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.kind='like' AND u.status='active' ORDER BY c.rowid DESC", p.id).filter((u) => !blocked(db, me.id, u.id)).map((u) => u.nick) }))
+        .filter((p) => p.from.length),
   }),
   // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다. reply는 받은 편지를 읽고 아직 답장하지 않은 상태다.
   "GET mailbox": ({ db, me }) => {

@@ -59,6 +59,9 @@ test("얼굴 반응은 글마다 하나만 고르고, 바꾸거나 거둘 수 �
   const id = write(2, { room: "hobby", text: "장기 한 판 두었어요" });
   const cheer = (who: number, kind: unknown) => handle(db, u(who), "POST", ["posts", String(id), "cheer"], { kind }) as { cheers: object; cheer: string | null };
   assert.deepEqual(cheer(1, "like"), { cheers: { like: 1 }, cheer: "like" });
+  // 받은 꽃은 글쓴이의 내 소식에만 보인다
+  const flowers = (me: number) => (handle(db, u(me), "GET", ["inbox"]) as { flowers: { id: number; from: string[] }[] }).flowers.find((p) => p.id === id)?.from;
+  assert.deepEqual([flowers(2), flowers(1)], [[u(1)!.nick], undefined]);
   assert.deepEqual(cheer(1, "wow"), { cheers: { wow: 1 }, cheer: "wow" });
   assert.deepEqual(cheer(3, "wow"), { cheers: { wow: 2 }, cheer: "wow" });
   assert.deepEqual(cheer(1, null), { cheers: { wow: 1 }, cheer: null });

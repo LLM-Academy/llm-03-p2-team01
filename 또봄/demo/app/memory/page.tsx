@@ -10,14 +10,12 @@ import { useBack, useDraft, useMe } from "@/components/shell";
 import { Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, useBackClose, type PostView } from "@/components/ui";
 import type { Topic } from "@/lib/daily";
-import { ROOMS } from "@/lib/options";
 import type { Last } from "@/lib/room";
 import { shrink } from "@/lib/shrink";
 
-type Room = "free" | "hobby" | "old";
 type Data = { posts: (PostView & { last: Last })[]; topic: Topic };
 
-const STEPS = [["사진", "사진을 골라 주세요"], ["이야기", "이야기를 써 주세요"], ["확인", "종류를 골라 올려 주세요"]];
+const STEPS = [["사진", "사진을 골라 주세요"], ["이야기", "이야기를 써 주세요"], ["확인", "확인하고 올려 주세요"]];
 const Tick = ({ className }: { className: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>;
 // 어디까지 왔는지 보여준다. 마친 단계는 체크, 지금 단계는 크고 노란 동그라미라 색을 구분하기 어려워도 알 수 있다. 누르는 버튼이 아니다.
 const Steps = ({ step }: { step: number }) => (
@@ -45,8 +43,6 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   const [step, setStep] = useState(1);
   const [pic, setPic] = useState<{ blob: Blob; url: string }>();
   const [text, setText] = useState("");
-  const [topic, setTopic] = useState<Room>(); // 미리 골라 두면 일상 글도 취미로 올라가기 쉬워 직접 고르게 한다
-  const [need, setNeed] = useState(false);
   const { busy, error, act } = useAction();
   const sent = useRef<number | null>(null);
   const [key] = useState(() => crypto.randomUUID()); // 두 번 눌러도 한 번만 올라간다
@@ -104,12 +100,7 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
           <Composer dictate side record={false} action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
       ) : (
         <>
-          <div role="group" aria-label="이야기 종류" className="flex flex-col gap-2">
-            <Problem text={need && !topic ? "취미와 일상 중 하나를 먼저 골라 주세요." : error} />
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3">
-              {(["hobby", "free"] as const).map((r) => <button key={r} className={`btn text-[1.15rem] ${topic === r ? "border-2 border-bark bg-bark text-white" : "line"}`} aria-pressed={topic === r} disabled={busy} onClick={() => setTopic(r)}>{topic === r ? <Tick className="size-[1.4rem]" /> : null}{ROOMS[r]}</button>)}
-            </div>
-          </div>
+          <Problem text={error} />
           <div className="card gap-2! px-4! py-3!">
             <h2 className="text-[1rem]!">또봄 회원들에게 이렇게 보여요</h2>
             <div className="flex items-start gap-3">
@@ -117,7 +108,7 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
               {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[clamp(3.5rem,calc(100svh-34rem),9rem)] max-w-[45%] shrink-0 rounded-xl object-contain" /> : null}
             </div>
           </div>
-          <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => { if (!topic) { setNeed(true); return scrollTo(0, 0); } act(async () => { await api("POST", "posts", { text, mediaId: null, key, room: topic, photoId: await upload() }); await onDone(); }); }}>{busy ? "올리고 있어요…" : "이야기 올리기"}</button></Pinned>
+          <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => act(async () => { await api("POST", "posts", { text, mediaId: null, key, room: "free", photoId: await upload() }); await onDone(); })}>{busy ? "올리고 있어요…" : "이야기 올리기"}</button></Pinned>
         </>
       )}
     </section>
@@ -146,7 +137,7 @@ function Today({ topic: t, onTell }: { topic: Topic; onTell?: () => void }) {
     </section>
   );
 }
-// 주제에 답할 때는 사진과 종류를 고르지 않고 바로 말하거나 쓴다. 그만두려면 위의 '뒤로'를 누른다.
+// 주제에 답할 때는 사진을 고르지 않고 바로 말하거나 쓴다. 그만두려면 위의 '뒤로'를 누른다.
 // 옛 부산 이야기는 쓰기 전에만 아래에 보여주고, 쓰는 칸이 열리면 감춰 화면을 내리지 않게 한다. 낮은 화면에서는 그림을 뺀다.
 const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknown> }) => (
   <div className="page grow gap-3! pt-1! pb-0!">
@@ -169,39 +160,29 @@ const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknow
   </div>
 );
 
-const KINDS = { all: "전체", hobby: ROOMS.hobby, free: ROOMS.free };
-type Kind = keyof typeof KINDS;
-
-// 이야기방: 취미와 일상 이야기를 나누는 곳. 올릴 때 둘 중 하나를 고른다.
+// 이야기방: 회원이 올린 이야기를 새 글부터 한 줄로 보여준다. 종류는 나누지 않는다.
 export default function FreeRoom() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>("room", 5000);
   const [telling, setTelling] = useState<Topic>(); // 쓰는 동안 날이 바뀌어도 고른 주제가 그대로 남는다
   const [adding, setAdding] = useState(false);
-  const [kind, setKind] = useState<Kind>("all");
   const [done, setDone] = useState(false);
   const close = useBackClose(adding, () => { setAdding(false); scrollTo(0, 0); });
   useBack(!!telling, () => { setTelling(undefined); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
-  const posted = async () => { await reload(); setKind("all"); setDone(true); setAdding(false); setTelling(undefined); scrollTo(0, 0); };
+  const posted = async () => { await reload(); setDone(true); setAdding(false); setTelling(undefined); scrollTo(0, 0); };
   if (telling) return <Tell topic={telling} onDone={posted} />;
   // 올리는 동안에는 올리기만 보여준다.
   if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={posted} /></div>;
-  const posts = data.posts.filter((p) => kind === "all" || p.room === kind);
   return (
-    <div className="page grow gap-4! pt-0! pb-0!">
-      <div className="-mx-5 flex flex-col gap-3 border-b border-line bg-white px-5 py-3">
-        {/* 제목은 눈에 보이지 않고 화면을 읽어 주는 기기에만 알린다. 나갈 때는 하단 메뉴의 홈을 누른다. */}
-        <h1 className="sr-only">이야기방</h1>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="종류">
-          {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} className="chip gap-1.5 border-wheat! px-4! text-[1.05rem] font-bold! aria-pressed:border-bark! aria-pressed:bg-bark" aria-pressed={kind === k} onClick={() => setKind(k)}>{kind === k ? <Tick className="size-[1.2rem]" /> : null}{KINDS[k]}</button>)}
-        </div>
-      </div>
+    <div className="page grow gap-4! pt-4! pb-0!">
+      {/* 제목은 눈에 보이지 않고 화면을 읽어 주는 기기에만 알린다. 나갈 때는 하단 메뉴의 홈을 누른다. */}
+      <h1 className="sr-only">이야기방</h1>
       {done ? <p role="status" className="rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">이야기를 올렸어요.</p> : null}
       <Today key={data.topic.id} topic={data.topic} onTell={me.admin ? undefined : () => { setDone(false); setTelling(data.topic); scrollTo(0, 0); }} />
       <section className="-mt-3">
-        {posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}
-        {posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
+        {data.posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}
+        {data.posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
