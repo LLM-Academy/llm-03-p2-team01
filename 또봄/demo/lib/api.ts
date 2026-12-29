@@ -384,17 +384,17 @@ export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 export const BOOK_LIMIT = 10;
 type BookRow = { text: string; covered: string; shared: number; sample: number };
 const bookOf = (db: DB, me: User) => one<BookRow>(db, "SELECT * FROM book WHERE user_id=?", me.id);
-// 이야기책에 아직 담기지 않은 것. 봄이가 이것을 여쭤본다.
+// 인생 이야기에 아직 담기지 않은 것. 봄이가 이것을 여쭤본다.
 export const bookLeft = (db: DB, me: User) => { const had = themesIn(JSON.parse(bookOf(db, me)?.covered ?? "[]")); return THEMES.filter((t) => !had.includes(t)); };
 export function bookInput(db: DB, me: User | undefined, b: Body): { old: string; lines: Line[] } {
-  if (!me) return fail(401, "가입하시면 이야기책에 남길 수 있어요.");
+  if (!me) return fail(401, "가입하시면 인생 이야기에 남길 수 있어요.");
   member(me);
   if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const given = Array.isArray(b.lines) ? (b.lines as Line[]) : [];
   const lines = keepable(talkLines({ lines: given.slice(0, given.findLastIndex((l) => l?.me === true) + 1) }));
-  if (!lines.some((l) => l.me)) fail(422, "책에 남길 이야기가 없어요.");
+  if (!lines.some((l) => l.me)) fail(422, "남길 이야기가 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='book'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 이야기책에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
+  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 인생 이야기에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
   log(db, me.id, "book", null);
   return { old: bookOf(db, me)?.text ?? "", lines };
 }
@@ -807,7 +807,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return careView(db, me.id);
   },
 
-  // 내 이야기책은 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
+  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
   "GET book": ({ db, me }) => {
     member(me);
     const p = bookOf(db, me);
