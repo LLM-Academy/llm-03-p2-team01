@@ -900,6 +900,8 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
     assert.deepEqual([snapshot(u).speech, snapshot(u).tidyLetter, snapshot(u).talk], [false, false, false]);
     mode("", "production", "1");
     call(id, "POST posts", { room: "free", text: "배포한 데모" });
+    // 누구나 들어올 수 있으므로, 봄이와 이야기하는 손님에게는 데모에서도 동의를 받는다
+    status(403, () => talkInput(db, undefined, { lines: [{ me: true, text: "안녕" }] }, "데모손님"));
     mode("", "production");
     status(403, () => tidyInput(db, u, { text: "안녕" }));
     status(403, () => call(id, "POST posts", { room: "free", text: "일반 배포" }));
