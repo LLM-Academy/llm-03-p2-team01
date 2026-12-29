@@ -27,7 +27,7 @@ export async function games({ a: p }) {
   await g.locator("#hud").waitFor();
   await g.getByText(/^\d+초$/).waitFor();
   // 목표를 못 채우면 같은 단계를 다시 하고, 채우면 시간이 남아도 바로 다음 단계로 간다
-  await g.getByText("1단계 · 0 / 30마리").waitFor();
+  assert.equal(await frame.evaluate(() => window.game.goal), 30);
   await frame.evaluate(() => window.game.finish());
   await g.getByRole("button", { name: "1단계 다시 하기" }).click();
   await frame.evaluate(() => {
@@ -40,7 +40,7 @@ export async function games({ a: p }) {
   await g.getByRole("heading", { name: "1단계 성공!" }).waitFor();
   assert.equal(await g.locator("#tip").isVisible(), false);
   await g.getByRole("button", { name: "2단계 시작하기" }).click();
-  await g.getByText("2단계 · 0 / 40마리").waitFor();
+  assert.equal(await frame.evaluate(() => window.game.goal), 40);
   // 다시 들어오면 바로 시작하고, 연습하기로 다시 하거나 건너뛸 수 있다
   await p.reload();
   await g.getByRole("button", { name: "연습하기" }).click();

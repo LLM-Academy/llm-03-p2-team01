@@ -10,12 +10,11 @@ body{margin:0;background:#bfe4fb;color:var(--ink);font:19px/1.45 Jua,"Malgun Got
 canvas{outline:none;position:fixed;left:0;top:0;touch-action:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:16px;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--dp);outline-offset:2px}
-#hud{position:fixed;left:50%;transform:translateX(-50%);display:grid;gap:7px;pointer-events:none}
-#row{display:flex;align-items:center;gap:10px}#sc{font-size:34px;line-height:1;flex:1;font-variant-numeric:tabular-nums;text-shadow:0 2px #fff}
-#cb{background:#fff;border-radius:14px;padding:4px 12px;color:var(--dp);font-size:19px}
+#hud{position:fixed;left:50%;transform:translateX(-50%);display:grid;gap:22px;pointer-events:none}
+#row{display:flex;justify-content:flex-end;height:44px}
 #snd{pointer-events:auto;background:#fff;padding:0 13px;font-size:19px}
-.br{height:26px;border-radius:12px;background:#fff;padding:3px;position:relative}.br i{display:block;height:100%;border-radius:9px;background:var(--pk);width:100%}
-.br b{position:absolute;inset:0;text-align:center;font:400 19px/26px Jua,sans-serif}#gl i{background:#8fd68a}#fv i{background:#ffc74d}#tm.low i{background:#f0434f}
+.br{height:52px;border-radius:18px;background:#fff;padding:5px;position:relative;box-shadow:0 4px 0 #e7a9c0}.br i{display:block;height:100%;border-radius:13px;background:var(--pk);width:100%}
+.br b{position:absolute;inset:0;text-align:center;font:400 30px/52px Jua,sans-serif;font-variant-numeric:tabular-nums}#tm.low i{background:#f0434f}
 .pan{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:16px}
 .card{width:min(410px,100%);background:#fffaf5;border-radius:30px;padding:22px 20px;text-align:center;box-shadow:0 8px 0 #e7a9c0}
 h1{font:400 clamp(44px,13vw,60px)/1 Jua,sans-serif;margin:0 0 8px;color:var(--dp)}h2{font:400 27px/1.2 Jua,sans-serif;margin:0 0 4px}p{margin:0 0 12px}
@@ -23,10 +22,10 @@ h1{font:400 clamp(44px,13vw,60px)/1 Jua,sans-serif;margin:0 0 8px;color:var(--dp
 #big{font-size:50px;line-height:1.05;color:var(--dp);font-variant-numeric:tabular-nums}
 #info{white-space:pre-line}#re{margin-bottom:16px}
 .sub{background:#ffeaf0;font-size:21px;width:100%;min-height:52px;margin-top:16px}
-#gd{position:fixed;left:50%;transform:translateX(-50%);height:108px;background:#fffaf5;border-radius:20px;padding:4px 6px 4px 14px;display:grid;grid-template-rows:48px 1fr;box-shadow:0 3px 0 #e7a9c0}
-#gd div{display:flex;align-items:center;justify-content:space-between;color:var(--dp)}#skip{background:#ffeaf0;color:var(--ink);min-height:48px;padding:0 16px;font-size:19px}#gm{margin:0;font-size:21px;line-height:1.2;align-self:center}
+#gd{position:fixed;left:50%;transform:translateX(-50%);height:86px;background:#fffaf5;border-radius:20px;padding:4px 14px;display:grid;grid-template-rows:24px 1fr;box-shadow:0 3px 0 #e7a9c0}
+#gd div{display:flex;align-items:center;justify-content:space-between;color:var(--dp)}#skip{position:absolute;right:4px;top:-60px;background:#fffaf5;color:var(--ink);min-height:48px;padding:0 16px;font-size:19px}#gm{margin:0;font-size:21px;line-height:1.2;align-self:center}
 </style></head><body><canvas id="c" tabindex="0" aria-label="동물 퍼즐판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 자리를 바꿉니다."></canvas>
-<div id="hud" hidden><div id="row"><div id="sc">0</div><div id="cb" hidden></div><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div><div class="br" id="gl"><i></i><b></b></div><div class="br" id="fv"><i></i><b></b></div></div>
+<div id="hud" hidden><div id="row"><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div></div>
 <div class="pan" id="title"><div class="card"><h1>솜뭉치 톡톡</h1><p>같은 동물 셋을 맞춰<br>터트리는 놀이예요.</p><button class="go" id="go">시작하기</button><button class="sub" id="pr">연습하기</button></div></div>
 <div id="gd" hidden><div><b id="gn"></b><button id="skip">건너뛰기</button></div><p id="gm" aria-live="polite"></p></div>
 <div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>이제 2분 동안<br>마음껏 터뜨려 보세요.<br><span id="tg"></span></p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
@@ -60,10 +59,10 @@ function badge(g,sp){if(sp==='h'||sp==='v'){g.save();if(sp==='v')g.rotate(Math.P
 let SP={};const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 function sprite(k,sp,m,px){const q=k+(sp||'')+m+px;if(SP[q])return SP[q];const c=mk(px,px),g=c.getContext('2d');g.translate(px/2,px/2);g.scale(px/106,px/106);if(sp==='s')starry(g);else{if(sp)g.save(),g.scale(.86,.86);animal(g,k,m);if(sp){g.restore();badge(g,sp)}}return SP[q]=c}
 // ---------- 화면 ----------
-// 서비스 화면이 '뒤로' 버튼을 띄우는 맨 위 자리는 비워 둔다
-const TOP=+new URLSearchParams(location.search).get('top')||0;for(const p of document.querySelectorAll('.pan'))p.style.top=TOP+'px';
+// 서비스 화면은 왼쪽 위에 '뒤로' 버튼을 띄운다. 소리와 건너뛰기 버튼은 그 오른쪽에 놓고, 팝업은 그 아래에 띄운다
+const TOP=+new URLSearchParams(location.search).get('top')||0;for(const p of document.querySelectorAll('.pan'))p.style.top=TOP+'px';if(TOP)$('row').style.paddingLeft='150px';
 let W,H,D,CS,BX,BY,bg;
-function size(){W=innerWidth;H=innerHeight;D=Math.min(3,devicePixelRatio||1);cv.width=W*D;cv.height=H*D;cv.style.width=W+'px';cv.style.height=H+'px';const w=Math.min(W-20,H-193-TOP,560);CS=Math.floor((w-16)/N);BX=Math.round((W-CS*N)/2);const all=CS*N+165+TOP;BY=Math.round(TOP+Math.max(151,(H-all)/2+145));const h=$('hud');h.style.width=CS*N+16+'px';h.style.top=BY-149+'px';$('gd').style.width=CS*N+20+'px';$('gd').style.top=BY-124+'px';SP={};
+function size(){W=innerWidth;H=innerHeight;D=Math.min(3,devicePixelRatio||1);cv.width=W*D;cv.height=H*D;cv.style.width=W+'px';cv.style.height=H+'px';const w=Math.min(W-12,H-182,640);CS=Math.floor(w/N);BX=Math.round((W-CS*N)/2);BY=TOP?169:Math.round(Math.max(169,(H-CS*N-182)/2+169));const h=$('hud');h.style.width=CS*N+6+'px';h.style.top=BY-149+'px';$('gd').style.width=CS*N+6+'px';$('gd').style.top=BY-97+'px';SP={};
  bg=mk(cv.width,cv.height);const g=bg.getContext('2d');g.scale(D,D);let q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,'#9fd6f8');q.addColorStop(.6,'#ffe3ec');g.fillStyle=q;g.fillRect(0,0,W,H);el(g,W*.84,H*.13,46,46,'#fff3b8');
  const cl=(a,b,s,c)=>{for(const [i,j,r]of[[-34,6,20],[-10,-6,28],[20,-2,24],[42,8,16]])el(g,a+i*s,b+j*s,r*s,r*s*.86,c)};cl(W*.16,H*.1,1.1,'#fff');cl(W*.62,H*.05,.8,'#ffffffcc');cl(W*.95,H*.33,1.3,'#ffffffcc');cl(W*.04,H*.4,1.2,'#ffffffb0');
  const hill=(y,a,f,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let i=0;i<W+8;i+=8)g.lineTo(i,H*y+Math.sin(i/W*TAU*f+a)*H*.035);g.lineTo(W,H);g.fill()};hill(.62,1,1,'#cfeecb');hill(.72,3,1.3,'#aee0ae');hill(.85,.5,1.1,'#8fd097');
@@ -80,7 +79,7 @@ function swap(a,b){if(tut&&(tut.n>2||!lit(a)||!lit(b)))return false;if(!run||!ok
 const put=(t,c,r)=>{G[c][r]=t;t.c=c;t.r=r};
 function hit(t,d=0){if(!t||t.st)return;t.st='pop';t.t=.24+d;t.d=d}
 function boom(t){const {c,r,sp}=t;if(sp==='h'||sp==='v'){for(let i=0;i<N;i++)hit(sp==='h'?G[i][r]:G[c][i],Math.abs(i-(sp==='h'?c:r))*.035);fx.push({t:.35,T:.35,ty:sp,c,r})}else if(sp==='b'){for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)if(Math.abs(i)+Math.abs(j)<4&&inb(c+i,r+j))hit(G[c+i][r+j],Math.hypot(i,j)*.04);fx.push({t:.4,T:.4,ty:'b',c,r})}else{const n=Array(6).fill(0);for(const q of G)for(const u of q)if(u&&u.sp!=='s')n[u.k]++;const k=n.indexOf(Math.max(...n));let i=0;for(const q of G)for(const u of q)if(u&&u.sp!=='s'&&u.k===k){fx.push({t:.4,T:.4,ty:'l',c,r,a:u.c,b:u.r});hit(u,i++*.03)}}shake=Math.min(.6,Math.max(shake,.2)+.12);glow(.6);fx.push({t:.45,T:.45,ty:'R',c,r});bang(.8);if(P.snd&&!calm)try{navigator.vibrate?.(25)}catch{}}
-const RANK=s=>/성공/.test(s)?4:/합체|피버|마지막|섞/.test(s)?3:/대폭발/.test(s)?2:1;function say(s){const o=pops.find(p=>p.big);if(o&&o.t>.35&&RANK(o.s)>RANK(s))return;pops=pops.filter(p=>!p.big);pops.push({c:3,r:3,t:.95,s,big:1})}
+const RANK=s=>/성공|목표/.test(s)?4:/합체|피버|마지막|섞/.test(s)?3:/대폭발/.test(s)?2:1;function say(s){const o=pops.find(p=>p.big);if(o&&o.t>.35&&RANK(o.s)>RANK(s))return;pops=pops.filter(p=>!p.big);pops.push({c:3,r:3,t:.95,s,big:1})}
 let fT=-9;const glow=v=>{if(time-fT>.6){fT=time;flash=v}};
 function gift(n){const l=G.flat().filter(t=>ok(t)&&!t.sp).sort(()=>Math.random()-.5).slice(0,n);for(const t of l){t.sp='hvb'[Math.random()*3|0];t.s=1}if(l.length)beep(900,.25,'sine',.08,1800)}
 function mega(a,b){const {c,r}=a,all=G.flat().filter(Boolean),far=t=>Math.hypot(t.c-c,t.r-r)*.04;bump(12,c,r);glow(1);shake=.6;fx.push({t:.7,T:.7,ty:'R',c,r});say('합체 폭발!');
@@ -125,22 +124,23 @@ function point(){if(!tut.ready)return;const p=pair(),on=[...p,...(LES[tut.n-1].r
 const rr=(a,b,w,h,r,c)=>{x.fillStyle=c;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};
 function draw(){x.setTransform(1,0,0,1,0,0);x.drawImage(bg,0,0);x.setTransform(D,0,0,D,0,0);const F=fever>0;
  if(!G.length){const px=Math.round(76*D);for(let i=0;i<Math.ceil(W/92)*2;i++){const a=(i%Math.ceil(W/92))*92+46+(i>=Math.ceil(W/92)?-30:0),b=H-(i<Math.ceil(W/92)?74:22)-Math.abs(Math.sin(time*2.4+i*1.3))*(calm?0:14);x.drawImage(sprite(i*5%6|0,'',(time+i*.7)%3<.14?'blink':i%3?'n':'happy',px),a-42,b-42,84,84)}return}
- const k=shake&&!calm?shake*22:0;x.save();x.translate(BX+rnd(-k,k),BY+rnd(-k,k));const w=CS*N;rr(-10,-4,w+20,w+20,26,F?'#e08a1c':'#d79ab8');rr(-10,-10,w+20,w+20,26,F?'#ffc74d':'#fff');for(let c=0;c<N;c++)for(let r=0;r<N;r++)rr(c*CS+2,r*CS+2,CS-4,CS-4,CS*.24,F?((c+r)%2?'#fff1c4':'#ffe9a6'):(c+r)%2?'#f2e8fb':'#e9dcf7');
- x.save();x.beginPath();x.rect(-10,-1,w+20,w+11);x.clip();const px=Math.round(CS*1.02*D);
+ const k=shake&&!calm?shake*22:0;x.save();x.translate(BX+rnd(-k,k),BY+rnd(-k,k));const w=CS*N;rr(-5,1,w+10,w+10,20,F?'#e08a1c':'#d79ab8');rr(-5,-5,w+10,w+10,20,F?'#ffc74d':'#fff');for(let c=0;c<N;c++)for(let r=0;r<N;r++)rr(c*CS+2,r*CS+2,CS-4,CS-4,CS*.24,F?((c+r)%2?'#fff1c4':'#ffe9a6'):(c+r)%2?'#f2e8fb':'#e9dcf7');
+ x.save();x.beginPath();x.rect(-5,-1,w+10,w+6);x.clip();const px=Math.round(CS*1.02*D);
  if(sel||cur){const s=sel||{c:cur[0],r:cur[1]};x.lineWidth=4;x.strokeStyle='#c43d6b';x.beginPath();x.roundRect(s.c*CS+3,s.r*CS+3,CS-6,CS-6,CS*.24);x.stroke()}
  for(const q of G)for(const t of q)if(t){let a=(t.x+.5)*CS,b=(t.y+.5)*CS,z=1,sx=1,sy=1,m=(time+t.b)%4.5<.13?'blink':'n';if(t.st==='pop'){m='happy';const u=clamp(1-t.t/.24,0,1);z=u<.4?1+u*.5:Math.max(0,1.2*(1-(u-.4)/.6))}else if(t.s>0)z=1+Math.sin(t.s*Math.PI)*.3;else if(t.s<0){const e=Math.sin(-t.s*2*Math.PI)*.12;sx=1+e;sy=1-e;b+=e*CS*.4}if(t.sp&&!t.st)z*=1+Math.sin(time*6+t.b)*.035;if(t===sel)m='happy';if(hint&&hint.some(h=>h[0]===t.c&&h[1]===t.r)){b-=Math.abs(Math.sin(time*7))*CS*.1;m='happy'}
   x.drawImage(sprite(t.k,t.sp,m,px),a-CS*.51*z*sx,b-CS*.51*z*sy,CS*1.02*z*sx,CS*1.02*z*sy)}
  if(tut)point();
  for(const f of fx){const u=f.t/f.T;if(f.ty==='p'){const a=(f.x+.5)*CS,b=(f.y+.5)*CS,z=f.z*CS*(.4+u*.8)+1;if(f.w===1){x.fillStyle='#fff';x.beginPath();for(let i=0;i<8;i++){const q=i*TAU/8+f.t*6,e=i%2?z*.45:z*1.5;x.lineTo(a+Math.cos(q)*e,b+Math.sin(q)*e)}x.fill()}else el(x,a,b,z,z,f.col)}else if(f.ty==='o'||f.ty==='R'){const B=f.ty==='R';x.globalAlpha=u;x.lineWidth=CS*(B?.42:.2)*u;x.strokeStyle=B?'#ffb02e':f.col;x.beginPath();x.arc((f.c+.5)*CS,(f.r+.5)*CS,CS*(B?4.6:.85)*(1-u*u),0,TAU);x.stroke();x.globalAlpha=1}else if(f.ty==='h'||f.ty==='v'){x.fillStyle=`rgba(255,255,255,${u*.8})`;const v=CS*.95*u;if(f.ty==='h')x.fillRect(0,(f.r+.5)*CS-v/2,w,v);else x.fillRect((f.c+.5)*CS-v/2,0,v,w)}else if(f.ty==='b'){x.lineWidth=CS*.3*u;x.strokeStyle=`rgba(255,255,255,${u})`;x.beginPath();x.arc((f.c+.5)*CS,(f.r+.5)*CS,CS*2.7*(1-u*.8),0,TAU);x.stroke()}else{x.lineWidth=5*u;x.strokeStyle='#fff';x.beginPath();x.moveTo((f.c+.5)*CS,(f.r+.5)*CS);x.lineTo((f.a+.5)*CS,(f.b+.5)*CS);x.stroke()}}if(flash>0&&!calm){x.fillStyle=`rgba(255,250,215,${flash*.32})`;x.fillRect(-10,-1,w+20,w+11)}x.restore();
- x.textAlign='center';x.lineJoin='round';for(const p of pops){const f=(p.big?Math.min(CS*.86,CS*5.6/p.s.length):Math.max(19,CS*.42))*(calm?1:1+Math.max(0,p.t-(p.big?.85:.68))*(p.big?2:3));x.font=`${f}px Jua,sans-serif`;x.globalAlpha=clamp(p.t*3,0,1);x.lineWidth=f*.24;x.strokeStyle='#fff';const a=(p.c+.5)*CS,b=(p.r+.4-(p.big?0:(.8-p.t)*.8))*CS;x.strokeText(p.s,a,b);x.fillStyle=p.big?'#c43d6b':'#8e2f6b';x.fillText(p.s,a,b)}x.globalAlpha=1;x.restore()}
-function hud(){$('sc').textContent=fmt(shown+.5);const c=$('cb');c.hidden=combo<2;c.textContent=combo+' 콤보';const t=$('tm');t.classList.toggle('low',left<10);t.firstChild.style.width=left/full*100+'%';t.lastChild.textContent=Math.ceil(left)+'초';const g=$('gl'),w=goal();if(over!==2){g.firstChild.style.width=Math.min(1,cnt/w)*100+'%';g.lastChild.textContent=cnt<w?`${P.lv}단계 · ${cnt} / ${w}마리`:`${P.lv}단계 성공! ${cnt}마리`}const f=$('fv');f.firstChild.style.width=(fever>0?fever/7:gauge/need())*100+'%';f.lastChild.textContent=fever>0?'피버! 점수 두 배':'피버 모으기'}
+ x.textAlign='center';x.lineJoin='round';for(const p of pops){const f=(p.big?Math.min(CS*.86,CS*5.6/p.s.length):Math.max(19,CS*.42))*(calm?1:1+Math.max(0,Math.min(p.t,.95)-(p.big?.85:.68))*(p.big?2:3));x.font=`${f}px Jua,sans-serif`;x.globalAlpha=clamp(p.t*3,0,1);x.lineWidth=f*.24;x.strokeStyle='#fff';const a=(p.c+.5)*CS,b=(p.r+.4-(p.big?0:(.8-p.t)*.8))*CS;x.strokeText(p.s,a,b);x.fillStyle=p.big?'#c43d6b':'#8e2f6b';x.fillText(p.s,a,b)}x.globalAlpha=1;x.restore()}
+function hud(){const t=$('tm');t.classList.toggle('low',left<10);t.firstChild.style.width=left/full*100+'%';t.lastChild.textContent=Math.ceil(left)+'초'}
 // ---------- 소리 ----------
 let ac,nb=0,bi=0;function beep(f,d,ty='sine',v=.08,to=0,w=0){if(!ac||!P.snd)return;const t=ac.currentTime+w,o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
 let nz;function bang(v){if(!ac||!P.snd)return;const t=ac.currentTime;if(!nz){nz=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;f.type='lowpass';f.frequency.setValueAtTime(v>.5?2200:3800,t);f.frequency.exponentialRampToValueAtTime(300,t+.25);g.gain.value=v*.32;s.connect(f).connect(g).connect(ac.destination);s.start(t);if(v>.5)beep(170,.32,'triangle',.2*v,45);else beep(rnd(480,620),.08,'sine',.05,240)}
 const SCL=[0,2,4,7,9],note=n=>{const i=Math.min(n-1,17),f=392*2**((SCL[i%5]+12*(i/5|0))/12);beep(f,.18,'triangle',.13);beep(f*1.5,.14,'sine',.05,0,.05)};
 const TUNE=[0,4,7,4,9,7,4,2,0,4,7,12,9,7,4,7];function music(){if(!ac||!run||document.hidden)return;if(ac.currentTime>nb){nb=ac.currentTime+(fever>0||left<10?.15:.21);beep(262*2**(TUNE[bi%16]/12),.16,'sine',.045);if(bi%4===0)beep([131,110,175,196][(bi>>4)%4],.3,'triangle',.06);bi++}}
 // ---------- 진행 ----------
-function start(){begin()}
+// 게임 중에는 시간만 보이므로 목표는 시작할 때 크게 알려 준다. 그동안 시간은 흐르지 않는다
+function start(){begin();wait=2.5;pops.push({c:3,r:3,t:2.5,s:`목표 ${goal()}마리!`,big:1})}
 function begin(){tut=null;$('gd').hidden=$('tend').hidden=true;try{ac=ac||new AudioContext();ac.resume()}catch{}$('title').hidden=$('end').hidden=true;$('hud').hidden=false;full=left=120;score=shown=combo=maxC=gauge=fever=idle=tick=cnt=0;sw=[];fx=[];pops=[];sel=hint=null;lastSwap=[];over=false;flash=burst=bT=said=pT=shake=0;fT=-9;deal();run=true;wait=1;cv.focus({preventScroll:true})}
 const label=()=>{$('go').textContent=$('real').textContent=P.lv+'단계 시작하기';$('tg').textContent=`${P.lv}단계 목표는 동물 ${goal()}마리예요.`};
 function finish(){const lv=P.lv,w=goal(),win=cnt>=w;if(win)P.lv++;$('tip').hidden=win;const nw=score>P.best;P.best=Math.max(P.best,score);save();$('et').textContent=win?lv+'단계 성공!':'조금만 더 하면 돼요!';$('re').textContent=P.lv+(win?'단계 시작하기':'단계 다시 하기');label();$('big').textContent=fmt(score);$('info').textContent=`동물 ${cnt} / ${w}마리\n${nw?'최고 점수예요!':'최고 점수 '+fmt(P.best)}`;setTimeout(()=>{$('end').hidden=false;$('end').scrollTop=0;$('hud').hidden=true;[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.1))},350)}
@@ -152,5 +152,5 @@ cv.onpointerup=e=>{if(!down||down.id!==e.pointerId)return;const {t}=down;down=nu
 function pick(t){if(tut&&!lit(t))return;if(sel&&sel!==t&&swap(sel,t))return;if(tap(t))return;sel=sel===t?null:t;beep(520,.05,'sine',.05)}
 addEventListener('keydown',e=>{if(!run)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.code];if(!d&&e.code!=='Space')return;if(document.activeElement===$('snd')&&!d)return;e.preventDefault();cur=cur||[3,3];const t=G[cur[0]][cur[1]];if(!d){if(ok(t))pick(t);return}const n=[clamp(cur[0]+d[0],0,6),clamp(cur[1]+d[1],0,6)];if(sel&&sel===t)swap(t,G[n[0]][n[1]]);sel=null;cur=n});
 let last=0;function frame(n){const dt=Math.min(.04,(n-last)/1000||0);last=n;step(dt);music();draw();if(!$('hud').hidden)hud();requestAnimationFrame(frame)}addEventListener('resize',size);size();requestAnimationFrame(frame);document.addEventListener('visibilitychange',()=>{last=performance.now()});
-window.game={mega,start,practice,get tut(){return tut},step,swap,tap,moves,ok,draw,hud,finish,get G(){return G},get run(){return run},get over(){return over},get P(){return P},get st(){return{left,score,combo,maxC,fever,gauge,cnt}},geo:()=>({BX,BY,CS})};
+window.game={get goal(){return goal()},mega,start,practice,get tut(){return tut},step,swap,tap,moves,ok,draw,hud,finish,get G(){return G},get run(){return run},get over(){return over},get P(){return P},get st(){return{left,score,combo,maxC,fever,gauge,cnt}},geo:()=>({BX,BY,CS})};
 }</script></body></html>
