@@ -53,13 +53,8 @@ export async function voice(s) {
   for (const name of ["다정한", "잔치 들어가기", "나도 부르기", "노래 부르기"]) await btn(b, name).click();
   await b.getByText("마이크를 쓸 수 없어요").waitFor();
   await b.goto(`/posts/${postId}`);
-  // 답장 쓰기는 글을 내리지 않아도 보이고, 누르면 쓰는 칸이 첫 화면에 열린다
-  assert.ok(await btn(b, "댓글 쓰기").evaluate((e) => { const r = e.getBoundingClientRect(); return scrollY === 0 && r.top > 0 && r.bottom < innerHeight; }));
-  // 좋아요, 댓글 쓰기, 친구 버튼은 세로형 칸으로 한 줄에 있다
-  const tiles = await Promise.all([b.getByRole("button", { name: /^좋아요/ }).first(), btn(b, "댓글 쓰기")].map((x) => x.boundingBox()));
-  assert.ok(tiles[0].y === tiles[1].y && tiles.every((t) => t.height >= 110), "세로형 버튼 자리");
-  await btn(b, "댓글 쓰기").click();
-  assert.ok(await btn(b, "눌러서 말로 쓰기").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight / 2 + 100));
+  // 댓글 화면에는 글만 따로 보여주는 자리 없이 쓰는 칸이 바로 있다
+  assert.ok(await btn(b, "눌러서 말로 쓰기").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight / 2 + 130));
   await btn(b, "직접 작성할게요").click();
   // 올리기 버튼은 쓰기 전부터 쓰는 칸 바로 밑에 있어 글자판(약 340px)에 가리지 않는다
   assert.ok(await btn(b, "댓글 올리기").evaluate((e) => { const r = e.getBoundingClientRect(), t = document.querySelector("textarea").getBoundingClientRect(); return r.top >= t.bottom && r.top - t.bottom < 30 && r.bottom < 500; }));
@@ -69,13 +64,14 @@ export async function voice(s) {
   // 쓰고 나면 올리기 버튼이 화면을 내리지 않아도 하단 메뉴 위에 보인다
   assert.ok(await btn(b, "댓글 올리기").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= document.querySelector("nav").getBoundingClientRect().top; }));
   // 쓰는 화면은 내리지 않아도 모두 보인다
-  for (const height of [740, 844]) { await b.setViewportSize({ width: 390, height }); assert.ok(await b.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `댓글 쓰기: 높이 ${height}에서 넘친다`); }
+  for (const height of [740, 844]) { await b.setViewportSize({ width: 390, height }); assert.ok(await b.evaluate(() => scrollY === 0 && document.querySelector(".card").getBoundingClientRect().bottom <= document.querySelector("nav[aria-label='주요 메뉴']").getBoundingClientRect().top), `댓글 쓰기: 높이 ${height}에서 넘친다`); }
   await shot(b, "reply-write");
   await btn(b, "댓글 올리기").click();
   // 올린 뒤에는 내 답장과 올렸다는 말이 함께 보인다
-  const sentReply = b.getByRole("article").filter({ hasText: "저희도 그래요." });
+  const sentReply = b.getByRole("listitem").filter({ hasText: "저희도 그래요." });
   await sentReply.getByText("내 댓글", { exact: true }).waitFor();
-  await b.waitForFunction(() => { const e = [...document.querySelectorAll("[role=status]")].find((x) => x.textContent === "댓글을 올렸어요."); if (!e) return false; const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < document.querySelector("nav").getBoundingClientRect().top; });
+  await b.getByText("댓글을 올렸어요.", { exact: true }).waitFor();
+  assert.ok(await sentReply.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), "올린 댓글이 바로 보여야 한다");
   if (shots) await b.screenshot({ path: `${shots}/reply-done.png` });
   await shot(b, "post");
   ok("마이크를 거절해도 글로 답장");
@@ -92,8 +88,7 @@ export async function daily() {
   // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
   assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
   await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
-  // 카드에서 바로 누르는 것은 좋아요와 댓글이다. 친구 요청은 이름을 눌러 들어간 화면에서 한다
-  assert.equal(await d.locator("main article").getByText(/친구 요청/).count(), 0);
+  // 카드에서 바로 누르는 것은 이웃 추가, 좋아요, 댓글이다
   // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
   await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().click();
   await d.waitForURL(/people\/2$/);
@@ -102,16 +97,16 @@ export async function daily() {
   await d.locator("main").getByText(/친구 요청|편지함 열기/).first().waitFor();
   await shot(d, "people");
   // 글을 열었다가 뒤로 가면 그 사람의 화면, 한 번 더 가면 방으로 돌아온다
-  await d.locator("main article").first().getByRole("button", { name: /^댓글/ }).click();
-  await d.getByRole("link", { name: "이야기 열기" }).click();
+  await d.locator("main article").first().getByRole("link", { name: /^댓글/ }).click();
   await d.waitForURL(/posts/);
+  await btn(d, "눌러서 말로 쓰기").waitFor();
   await d.locator("header").getByText("뒤로").click();
   await d.waitForURL(/people\/2$/);
   await d.locator("header").getByText("뒤로").click();
   await d.waitForURL(/memory$/);
   await d.locator("main article").first().waitFor();
-  // 종류는 버튼처럼 보이지 않고, 이웃을 보는 곳은 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
-  await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().getByText("이웃 보기", { exact: true }).waitFor();
+  // 종류는 버튼처럼 보이지 않고, 이웃 추가는 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
+  assert.equal(await d.getByText("이웃 보기").count(), 0);
   assert.ok((await btn(d, "글쓰기").boundingBox()).width > 300);
   const names = () => d.locator("main article").allTextContents();
   const newest = await names();
@@ -180,9 +175,9 @@ export async function daily() {
   await shot(d, "memory-told");
   // 목록에서 좋아요를 누르고 거둔다. 내 글에는 누르는 버튼이 없다. 공유 버튼은 없다
   const cheered = d.getByRole("article").filter({ hasText: "베란다 화분" });
-  await cheered.getByRole("button", { name: "좋아요", exact: true, pressed: false }).click();
-  await cheered.getByRole("button", { name: "좋아요 1", exact: true, pressed: true }).click();
-  await cheered.getByRole("button", { name: "좋아요", exact: true, pressed: false }).waitFor();
+  await cheered.getByRole("button", { name: "좋아요 2", exact: true, pressed: false }).click(); // 예시 이웃 둘이 먼저 눌러 두었다
+  await cheered.getByRole("button", { name: "좋아요 3", exact: true, pressed: true }).click();
+  await cheered.getByRole("button", { name: "좋아요 2", exact: true, pressed: false }).waitFor();
   assert.equal(await btn(cheered, "공유").count(), 0);
   await shot(d, "memory-cheer");
   assert.equal(new URL(d.url()).pathname, "/memory");
@@ -244,57 +239,73 @@ export async function daily() {
   const peer = await open(2);
   await peer.goto("/memory");
   await peer.getByAltText("순자 님이 올린 사진").waitFor();
-  // 답장이 둘 이상이면 글을 열지 않고 목록에서 모두 펼쳐 보고, 바로 쓰는 화면으로 간다
+  // 목록에서 댓글을 누르면 바로 쓰는 화면이 열리고, 말로 쓰기와 직접 작성 아래에 이웃들의 댓글이 이어진다
   const sky = (await (await peer.request.get("/api/room")).json()).posts.find((p) => p.text === "오늘 하늘이 참 곱네요.").id;
   for (const text of ["여기도 구름이 예뻐요.", "산책 다녀오셨어요?"]) assert.equal((await peer.request.post(`/api/posts/${sky}/replies`, { data: { text, key: text } })).status(), 200);
   const talk = peer.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." });
-  // 세 문장이 넘는 이야기는 접어 두고 더보기로 펼친다. 이야기를 누르면 그 글로 들어간다
+  // 세 줄이 넘는 이야기는 접어 두고 더보기를 누르면 그 자리에서 펼친다. 이야기를 눌러도 다른 화면으로 가지 않는다
   assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요.", key: "long-story" } })).status(), 200);
   const long = peer.getByRole("article").filter({ hasText: "아침에 시장에 갔어요." });
   await btn(long, "더보기").waitFor();
-  assert.equal(await long.getByText("저녁에 조려").count(), 0);
+  const told = long.locator("p.whitespace-pre-line");
+  const lines = () => told.evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)));
+  assert.equal(await lines(), 3);
   await shot(peer, "memory-fold");
   await btn(long, "더보기").click();
-  await long.getByText("저녁에 조려").waitFor();
+  assert.ok(await lines() > 3);
   await btn(long, "접기", true).click();
+  assert.equal(await lines(), 3);
+  // 맨 위의 예시 이야기는 펼치면 열 줄이다
+  const kimchi = peer.getByRole("article").filter({ hasText: "김장을 했어요" });
+  await btn(kimchi, "더보기").click();
+  assert.equal(await kimchi.locator("p.whitespace-pre-line").evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))), 10);
+  if (shots) await kimchi.screenshot({ path: `${shots}/long-open.png` });
   assert.equal(await btn(talk, "더보기").count(), 0);
-  await long.getByText("아침에 시장에 갔어요.").click();
-  await peer.waitForURL(/posts\/\d+$/);
-  await peer.getByText("저녁에 조려").waitFor();
-  await peer.locator("header").getByText("뒤로").click();
-  await peer.waitForURL(/memory$/);
-  await btn(talk, "댓글 2").waitFor();
-  assert.equal(await talk.getByText("여기도 구름이 예뻐요.").count(), 0);
-  await btn(talk, "댓글 2").click();
-  await talk.getByText("여기도 구름이 예뻐요.").waitFor();
-  assert.equal(await talk.getByRole("listitem").count(), 2);
+  await told.click();
   assert.equal(new URL(peer.url()).pathname, "/memory");
-  if (shots) { await talk.scrollIntoViewIfNeeded(); await talk.screenshot({ path: `${shots}/replies-open.png` }); }
-  await btn(talk, "댓글 2").click();
-  assert.equal(await talk.getByRole("listitem").count(), 0);
-  await btn(talk, "댓글 2").click();
-  await talk.getByRole("link", { name: "댓글 쓰기" }).click();
-  await btn(peer, "직접 작성할게요").waitFor();
+  assert.equal(await peer.locator("main article a[href^='/posts/']").filter({ hasNotText: "댓글" }).count(), 0);
+  await talk.getByRole("link", { name: "댓글 2" }).click();
+  await peer.waitForURL(/posts\/\d+$/);
+  const bottom = async (x) => { const b = await x.boundingBox(); return b.y + b.height; };
+  const said = peer.getByRole("region", { name: "댓글" }).getByRole("listitem");
+  await said.first().waitFor();
+  assert.equal(await said.count(), 2);
+  assert.ok((await said.first().boundingBox()).y > await bottom(btn(peer, "눌러서 말로 쓰기")), "댓글은 쓰는 버튼 아래에 있어야 한다");
+  if (shots) await peer.screenshot({ path: `${shots}/replies-open.png` });
+  await btn(peer, "직접 작성할게요").click();
+  assert.ok((await said.first().boundingBox()).y > await bottom(btn(peer, "댓글 올리기")));
   await peer.locator("header").getByText("뒤로").click();
-  await btn(peer, "댓글 쓰기").waitFor();
-  await mine.getByRole("button", { name: /^댓글/ }).click();
-  await mine.getByRole("link", { name: /내 이야기 보기/ }).click();
-  await d.waitForURL(/posts\/\d+$/);
-  await d.getByText("결혼하고 처음 살던 집이에요.").waitFor();
-  await d.getByAltText("순자 님이 올린 사진").waitFor();
-  // 사진을 누르면 화면 가득 커지고, 닫기나 뒤로 가기를 누르면 보던 글로 돌아온다
+  await peer.waitForURL(/memory$/); // 바로 이야기방으로 돌아온다
+  await talk.waitFor();
+  // 내 글의 댓글을 누르면 받은 댓글이 나오고, 답하기를 눌러야 쓰는 칸이 열린다. 뒤로는 그 칸만 닫는다
+  await d.goto(`/posts/${sky}`);
+  await d.getByRole("heading", { name: "내 이야기에 달린 댓글" }).waitFor();
+  assert.equal(await btn(d, "눌러서 말로 쓰기").count(), 0);
+  await btn(d, "답하기", true).click();
+  await d.getByRole("heading", { name: "정호 님께 답하기" }).waitFor();
+  await btn(d, "눌러서 말로 쓰기").waitFor();
+  await d.locator("header").getByText("뒤로").click();
+  await d.getByRole("heading", { name: "내 이야기에 달린 댓글" }).waitFor();
+  await btn(d, "답하기", true).click();
+  await btn(d, "직접 작성할게요").click();
+  await d.getByRole("textbox").fill("네, 바람이 좋았어요.");
+  await btn(d, "댓글 올리기").click();
+  await d.getByRole("listitem").filter({ hasText: "네, 바람이 좋았어요." }).getByText("정호 님에게").waitFor();
+  await d.getByRole("heading", { name: "내 이야기에 달린 댓글" }).waitFor();
+  await d.goto("/memory");
+  // 사진을 누르면 화면 가득 커지고, 닫기나 뒤로 가기를 누르면 보던 목록으로 돌아온다
   const big = d.getByRole("dialog", { name: "사진 크게 보기" });
-  for (const close of [() => btn(d, "닫기", true).click(), () => d.goBack(), () => d.keyboard.press("Escape")]) {
-    await d.getByRole("button", { name: /크게 보기/ }).click();
+  for (const close of [() => btn(big, "닫기", true).click(), () => d.goBack(), () => d.keyboard.press("Escape")]) {
+    await mine.getByRole("button", { name: /크게 보기/ }).click();
     const [box, view] = [await big.boundingBox(), d.viewportSize()];
     assert.deepEqual([box.width, box.height], [view.width, view.height]);
     await close();
     await big.waitFor({ state: "detached" });
-    assert.match(d.url(), /posts\/\d+$/);
+    assert.match(d.url(), /memory$/);
   }
-  await btn(d, "이 이야기 지우기").click();
-  await btn(d, "지울게요", true).click();
-  await d.waitForURL(/memory/);
+  await btn(mine, "이 이야기 지우기").click();
+  await btn(mine, "지울게요", true).click();
+  await mine.waitFor({ state: "detached" });
   ok("이야기방에 이야기와 사진 올리고 지우기, 오늘의 이야깃거리");
 }
 
@@ -331,10 +342,12 @@ export async function dictation() {
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "낮잠은 안 자요" }).waitFor();
   assert.equal(ai.asked.length, 0);
-  // 친구 요청은 목록의 카드가 아니라 글이나 이웃 화면에서 한다
+  // 이웃 화면에서는 인사말을 써서 친구 요청을 보낸다
   const flower = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.text?.includes("베란다 화분")).id;
-  await v.goto(`/posts/${flower}`);
-  const post = v.getByRole("article").filter({ hasText: "베란다 화분" });
+  await v.goto("/memory");
+  await v.getByRole("link", { name: "말순 님이 올린 글과 친구 요청" }).first().click();
+  await v.waitForURL(/people\/\d+$/);
+  const post = v.locator("main");
   await post.getByRole("button", { name: "친구 요청하기" }).click();
   // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
   await v.evaluate(() => window.say.splice(0, 9, "반갑습니다"));
@@ -350,7 +363,22 @@ export async function dictation() {
   await shot(v, "memory-friend");
   await post.getByRole("button", { name: "친구 요청 보내기" }).click();
   await post.getByText("말순 님께 친구 요청을 보냈어요.").waitFor();
-  ok("이야기방 글에서 글쓴이에게 친구 요청");
+  // 목록의 이웃 추가는 다른 화면으로 가지 않고 한 번에 요청을 보낸다. 받는 분에게는 정해 둔 인사가 보인다
+  await v.goto("/memory");
+  await v.getByText("요청 보냄").first().waitFor();
+  const next = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.tie.state === "none").author;
+  const add = v.getByRole("button", { name: `${next.nick} 님 이웃 추가` });
+  await add.first().waitFor();
+  await shot(v, "memory-neighbor");
+  await add.first().click();
+  await add.first().waitFor({ state: "detached" });
+  assert.equal(await add.count(), 0); // 같은 분의 다른 글도 함께 바뀐다
+  assert.equal(new URL(v.url()).pathname, "/memory");
+  const got = await open(next.id);
+  await got.goto("/friends");
+  await got.getByText("이야기방에서 글을 보고 반가워서 이웃 요청을 드려요.").first().waitFor({ state: "attached" }); // 요청 상자는 접혀 있다
+  await got.context().close();
+  ok("이야기방에서 이웃 추가, 이웃 화면에서 인사말로 친구 요청");
   // 듣는 도중에 직접 쓰기로 바꿔도 하신 말씀이 남고, 못 들었을 때 오류를 띄우지 않는다
   await v.goto("/memory");
   await v.evaluate(() => window.say.splice(0, 9, "먼저 전화해요"));
@@ -376,7 +404,6 @@ export async function dictation() {
   await box.waitFor();
   assert.equal(await v.getByRole("alert").filter({ hasText: "듣지 못했어요" }).count(), 0);
   await v.goto(`/posts/${flower}`);
-  await btn(v, "댓글 쓰기").click();
   await btn(v, "직접 작성할게요").waitFor();
   assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
   await btn(v, "직접 작성할게요").click();

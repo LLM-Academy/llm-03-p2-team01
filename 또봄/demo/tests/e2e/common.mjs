@@ -8,13 +8,11 @@ export async function backward() {
   const back = k.locator("header").getByText("뒤로");
   const at = (u) => k.waitForURL((x) => x.pathname === u);
   await k.goto("/memory");
-  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("button", { name: /^댓글/ }).click();
-  await k.getByRole("link", { name: "이야기 열기" }).click();
-  await k.waitForURL(/posts/);
+  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("link", { name: /^댓글/ }).click();
+  await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
   const box = k.locator("main textarea");
   const asks = k.getByText("그만 쓰실까요?");
-  // 쓴 내용이 있을 때만 묻고, 이어서 쓰면 그대로 남는다. 뒤로는 쓰는 칸을 먼저 닫고 그다음 목록으로 간다
-  await btn(k, "댓글 쓰기").click();
+  // 쓴 내용이 있을 때만 묻고, 이어서 쓰면 그대로 남는다. 뒤로를 누르면 바로 목록으로 간다
   await btn(k, "직접 작성할게요").click();
   await box.fill("저도 그래요");
   await back.click();
@@ -24,16 +22,10 @@ export async function backward() {
   assert.equal(await box.inputValue(), "저도 그래요");
   await back.click();
   await btn(k, "그만 쓸게요").click();
-  await btn(k, "댓글 쓰기").waitFor();
-  await back.click();
   await at("/memory");
-  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("button", { name: /^댓글/ }).click();
-  await k.getByRole("link", { name: "이야기 열기" }).click();
-  await k.waitForURL(/posts/);
-  await btn(k, "댓글 쓰기").click();
+  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("link", { name: /^댓글/ }).click();
+  await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
   await btn(k, "직접 작성할게요").click();
-  await back.click();
-  await btn(k, "댓글 쓰기").waitFor();
   await back.click();
   await at("/memory");
   await back.click();
