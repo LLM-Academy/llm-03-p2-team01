@@ -199,25 +199,34 @@ async function book() {
   assert.equal(await g.getByText("이야기책에 남길까요?").count(), 0);
   await g.goto("/settings");
   await g.getByRole("link", { name: "내 이야기책" }).click();
+  // 누르면 고르는 단계 없이 정리한 글이 바로 나온다
+  await g.getByRole("heading", { name: "영도 살던 때" }).waitFor();
+  await g.getByText("어릴 때 영도에 살았어요.", { exact: true }).waitFor();
+  await shot(g, "book");
+  const back = g.locator("header").getByText("뒤로");
+  await btn(g, "지우기·자녀에게 보여주기").click();
+  await g.getByText("지금은 나만 볼 수 있어요.").waitFor();
   await btn(g, "자녀가 볼 화면 미리보기").click();
   await g.getByText("아직 자녀에게 보여줄 이야기를 고르지").waitFor();
-  const back = g.locator("header").getByText("뒤로");
   await back.click();
-  await btn(g, "영도 살던 때").click();
-  await g.getByText("지금은 나만 볼 수 있어요.").waitFor();
+  await btn(g, "지우기·자녀에게 보여주기").click();
   await btn(g, "자녀에게 보여줄게요").click();
   await g.getByText("보여줄 이야기로 고르셨어요").waitFor();
-  await shot(g, "book-page");
-  await back.click();
-  await shot(g, "book-list");
+  await shot(g, "book-manage");
   await btn(g, "자녀가 볼 화면 미리보기").click();
   await g.getByText("자녀에게 실제로 보내지 않아요").waitFor();
   await g.getByRole("heading", { name: "영도 살던 때" }).waitFor();
-  await shot(g, "book-child");
   await back.click();
-  await btn(g, "영도 살던 때").click();
+  await btn(g, "지우기·자녀에게 보여주기").click();
   await btn(g, "이 이야기 지우기").click();
   await btn(g, "지울게요").click();
+  await g.getByText("남은 이야기가 없어요").waitFor();
+  await back.click();
   await g.getByText("아직 남긴 이야기가 없어요").waitFor();
+  // 여러 이야기는 한 화면에 이어서 나온다
+  const k = await open(1);
+  await k.goto("/book");
+  for (const name of ["어머니와 국제시장", "처음 받은 월급"]) await k.getByRole("heading", { name }).waitFor();
+  await shot(k, "book-two");
   ok("살아온 이야기를 확인하고 이야기책에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
 }
