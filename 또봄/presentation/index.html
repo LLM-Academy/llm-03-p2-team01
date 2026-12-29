@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>또봄 소개</title>
-<link rel="icon" href="/icon.svg">
+<link rel="icon" href="/icon.png">
 <style>
 @font-face { font-family: NS; font-weight: 400; src: url(fonts/NanumSquareR.woff2) format("woff2"); }
 @font-face { font-family: NS; font-weight: 700; src: url(fonts/NanumSquareB.woff2) format("woff2"); }
@@ -22,6 +22,7 @@ button { background: none; border: 0; cursor: pointer; text-align: left; }
 .slide.past { transform: translateX(-4%); }
 .slide.on { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
 h1 { font-weight: 800; font-size: calc(8.6 * var(--u)); line-height: 1.1; letter-spacing: -.03em; }
+h1 img { display: block; height: calc(15 * var(--u)); }
 h2 { font-weight: 800; font-size: calc(5 * var(--u)); line-height: 1.15; letter-spacing: -.03em; }
 .lead { font-weight: 700; font-size: calc(2.15 * var(--u)); line-height: 1.45; margin-top: calc(1.1 * var(--u)); text-wrap: balance; }
 
@@ -115,7 +116,7 @@ const QR = `<svg role="img" aria-label="데모 주소 QR 코드" xmlns="http://w
 const phone = (shots, steps = []) => `<div class="side"><div class="phone">${shots.map(([src, alt], i) => `<img src="images/${src}" alt="${alt}"${i ? "" : ' class="now"'}>`).join("")}${steps.map((t, i) => t[2] ? `<div class="tap" data-for="${i}" style="left:${t[2]}%;top:${t[3]}%"></div>` : "").join("")}</div><p class="sample">화면 속 회원, 이야기, AI 답은 예시입니다</p></div>`;
 document.getElementById("deck").innerHTML = `
 <section class="slide" id="start" style="--bg:#ffcc00" aria-label="또봄 소개">
-  <div><h1>또봄</h1><p class="lead">집에서 말 한마디로 마음 맞는 이웃을 만납니다.<br>부산의 만 65세 이상 어르신을 위한 음성 서비스입니다.</p>
+  <div><h1><img src="images/logo.svg" alt="또봄"></h1><p class="lead">집에서 말 한마디로 마음 맞는 이웃을 만납니다.<br>부산의 만 65세 이상 어르신을 위한 음성 서비스입니다.</p>
   <div class="menu">${F.map((f, i) => `<button data-go="${i + 1}">${f.name}</button>`).join("")}</div></div>
   ${phone([["home.jpg", "또봄 첫 화면"]])}
 </section>

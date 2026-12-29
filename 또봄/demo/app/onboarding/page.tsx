@@ -211,8 +211,9 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       {step === LAST ? null : (
         <div className="head flex-row! items-center justify-center gap-3!">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={56} height={56} className="rounded-full border-4 border-white" />
-          <p className="text-[1.4rem] font-extrabold">또봄</p>
+          <img src="/app-icon-192.png" alt="" width={56} height={56} className="rounded-full border-4 border-white" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="또봄" width={484} height={447} className="h-[3rem] w-auto" />
         </div>
       )}
       <form className={`page grow bg-white! ${step === LAST ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!speech.on && !sorting && (step === LAST || !saying)) next(); }}>
