@@ -40,11 +40,14 @@ h1{font:800 clamp(44px,13vw,60px)/1 "NanumSquare Web","Malgun Gothic",sans-serif
 #fg button{padding:0;background:#ffeaf0;border:3px solid #d79ab8;aspect-ratio:1;overflow:hidden}#fg button:disabled{color:inherit;cursor:default}#fg.ask button:enabled{background:#fff;border-color:var(--dp)}
 #fg canvas{position:static;display:block;width:100%;height:100%;touch-action:manipulation}#fg .hit{background:#fff3b8;border-color:var(--dp)}#fg .miss{border:3px dashed #8a6a8c}
 #fg.who{width:100%}#fg.who button{aspect-ratio:auto;padding-bottom:6px;font-size:23px}#fg.who canvas{height:auto;width:min(100%,var(--s)*.5);margin:auto}
+#fg.line{display:flex;flex-direction:column;justify-content:space-evenly;width:100%}#fg .row{display:grid;gap:3px;background:#fff0c9;border-radius:18px;padding:12px 6px}#fg .row{align-items:center}#fg .row>*{aspect-ratio:1;min-width:0}#fg .row>canvas{height:auto}
+#fg .row b{display:grid;place-items:center;border:3px dashed var(--dp);border-radius:14px;background:#fff;color:var(--dp);font-size:30px}#fg .row .hit{border-style:solid}
+#fg .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}#fg .pick button{aspect-ratio:auto;padding-bottom:6px;font-size:23px}#fg .pick canvas{height:auto;width:min(100%,var(--s)*.4);margin:auto}#fg .pick .no{opacity:.4}
 </style></head><body><canvas id="c" tabindex="0" aria-label="동물 퍼즐판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 자리를 바꿉니다."></canvas>
 <div id="hud" hidden><div id="row"><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div></div>
 <div class="pan" id="title"><div class="card"><h1>솜뭉치 톡톡</h1><p>같은 동물 셋을 맞춰<br>터트리는 놀이예요.</p><button class="go" id="go">시작하기</button></div></div>
 <div id="gd" hidden><div><b id="gn"></b><button id="skip">건너뛰기</button></div><p id="gm" aria-live="polite"></p></div>
-<div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>이제 2분 동안<br>마음껏 터뜨려 보세요.<br><span id="tg"></span></p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
+<div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>동물 <span id="tg"></span>마리를 터뜨려 보세요.</p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
 <div class="pan" id="bonus" hidden><div class="card" id="bs" role="status"><h1>보너스 게임!</h1></div><div class="card" id="bc" role="group" aria-label="카드 뒤집기"><p id="bm" aria-live="polite"></p><div id="mg"></div><button class="go" id="bg"></button></div><div class="card" id="fc" role="group" aria-label="번쩍 찾기"><p id="fm" aria-live="polite"></p><div id="fg"></div><button class="go" id="fn"></button><button class="sub" id="fs">건너뛰기</button></div></div>
 <div class="pan" id="end" hidden><div class="card"><h2 id="et"></h2><div id="big"></div><p id="info"></p><button class="go" id="re"></button><p id="tip">특수 솜뭉치 둘을 맞바꾸면<br>합체해서 크게 터져요.</p></div></div>
 <script>{
@@ -171,32 +174,32 @@ let ac,nb=0,bi=0;function beep(f,d,ty='sine',v=.08,to=0,w=0){if(!ac||!P.snd)retu
 let nz;function bang(v){if(!ac||!P.snd)return;const t=ac.currentTime;if(!nz){nz=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;f.type='lowpass';f.frequency.setValueAtTime(v>.5?2200:3800,t);f.frequency.exponentialRampToValueAtTime(300,t+.25);g.gain.value=v*.32;s.connect(f).connect(g).connect(ac.destination);s.start(t);if(v>.5)beep(170,.32,'triangle',.2*v,45);else beep(rnd(480,620),.08,'sine',.05,240)}
 const SCL=[0,2,4,7,9],note=n=>{const i=Math.min(n-1,17),f=392*2**((SCL[i%5]+12*(i/5|0))/12);beep(f,.18,'triangle',.13);beep(f*1.5,.14,'sine',.05,0,.05)};
 const TUNE=[0,4,7,4,9,7,4,2,0,4,7,12,9,7,4,7];function music(){if(!ac||!run||document.hidden)return;if(ac.currentTime>nb){nb=ac.currentTime+(fever>0||left<10?.15:.21);beep(262*2**(TUNE[bi%16]/12),.16,'sine',.045);if(bi%4===0)beep([131,110,175,196][(bi>>4)%4],.3,'triangle',.06);bi++}}
-// ---------- 보너스: 카드 뒤집기 ----------
-// 단계를 깨면 결과 화면 없이 '보너스 게임!'을 2초 보여주고 바로 시작한다. 카드 여덟 장을 보고 외운 뒤 뒤집어 같은 동물 두 장을 찾는다
-// 시간 제한과 실패가 없고 건너뛸 수 있다. 다 찾으면 다음 단계로 간다
-// 3단계 뒤는 카드 뒤집기, 6단계 뒤는 번쩍 찾기다. 9단계의 보너스를 만들면 여기에 넣는다
-const BONUS={3:memory,6:flashy},NAME=['토끼','곰','병아리','개구리','펭귄','고양이'];
+// ---------- 보너스 ----------
+// 단계를 깨면 결과 화면 없이 '보너스 게임!'을 2초 보여주고 바로 시작한다. 시간 제한과 실패가 없고 건너뛸 수 있다. 마치면 다음 단계로 간다
+// 3단계 뒤에는 카드 뒤집기, 6단계 뒤에는 번쩍 찾기, 9단계 뒤에는 다음은 누구가 나온다
+const BONUS={3:memory,6:flashy,9:lineup},NAME=['토끼','곰','병아리','개구리','펭귄','고양이'],mix=l=>l.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]),cheer=(w=0)=>[523,659,784,1046].forEach((f,j)=>beep(f,.25,'triangle',.1,0,w+j*.1));
+function intro(id,f){$('bs').hidden=false;$('bc').hidden=$('fc').hidden=true;$('bonus').hidden=false;$('bonus').scrollTop=0;[523,659,784,1046,1318].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.12));setTimeout(()=>{$('bs').hidden=true;$(id).hidden=false;f()},2000)}
+// ---------- 보너스: 카드 뒤집기. 카드 여덟 장을 보고 외운 뒤 뒤집어 같은 동물 두 장을 찾는다 ----------
 let mem=null;
 function card(k,i){const e=document.createElement('button');for(const front of[0,1]){const c=mk(180,216),g=c.getContext('2d');c.className=front?'f':'';
   if(front)g.drawImage(sprite(k,'','n',180),0,18);else{g.fillStyle='#ff7fa3';g.fillRect(0,0,180,216);for(let a=0;a<4;a++)for(let b=0;b<5;b++)el(g,a*60,b*60,7,7,'#ffffff80');for(let j=0;j<8;j++)el(g,90+Math.cos(j*TAU/8)*34,108+Math.sin(j*TAU/8)*34,24,24,'#fff');el(g,90,108,40,40,'#fff')}e.append(c)}
  e.onclick=()=>flip(i);return {k,e,up:true,ok:false}}
 function turn(c,up){c.up=up;c.e.className=(up?'up':'')+(c.ok?' ok':'');c.e.setAttribute('aria-label',`${mem.cards.indexOf(c)+1}번째 카드${up?', '+NAME[c.k]:''}`)}
-function memory(){const mix=l=>l.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]),ks=mix([0,1,2,3,4,5]).slice(0,4),m=mem={phase:'splash',first:null,busy:false,cards:[]};
+function memory(){const ks=mix([0,1,2,3,4,5]).slice(0,4),m=mem={phase:'splash',first:null,busy:false,cards:[]};
  m.cards=mix([...ks,...ks]).map(card);m.cards.forEach(c=>turn(c,true));const pn=document.createElement('p');pn.innerHTML='찾은 짝<b id="pn">0 / 4</b>';$('mg').replaceChildren(...m.cards.map(c=>c.e));$('mg').insertBefore(pn,m.cards[4].e);
  intro('bc',()=>phase('look','같은 동물을 찾아주세요.','다 봤어요'))}
-function intro(id,f){$('bs').hidden=false;$('bc').hidden=$('fc').hidden=true;$('bonus').hidden=false;$('bonus').scrollTop=0;[523,659,784,1046,1318].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.12));setTimeout(()=>{$('bs').hidden=true;$(id).hidden=false;f()},2000)}
 // 손떨림으로 두 번 눌러도 다음 버튼이 눌리지 않게 잠깐 막는다
 function phase(p,m,b){mem.phase=p;$('bm').textContent=m;const g=$('bg');g.textContent=b;g.className=p==='play'?'sub':'go';g.style.marginTop=0;g.disabled=true;setTimeout(()=>{g.disabled=false},700)}
 function flip(i){const m=mem,c=m?.cards[i];if(!c||m.phase!=='play'||m.busy||c.up)return;turn(c,true);beep(520,.06,'sine',.06);const a=m.first;if(!a){m.first=c;$('bm').textContent=`${NAME[c.k]}! 같은 카드를\n찾아보세요.`;return}
  m.first=null;if(a.k===c.k){a.ok=c.ok=true;turn(a,true);turn(c,true);$('pn').textContent=m.cards.filter(c=>c.ok).length/2+' / 4';[659,880].forEach((f,j)=>beep(f,.2,'triangle',.1,0,j*.1));
-  if(m.cards.every(c=>c.ok)){[523,659,784,1046].forEach((f,j)=>beep(f,.25,'triangle',.1,0,.25+j*.1));phase('done','다 찾았어요!\n참 잘하셨어요.',P.lv+'단계 시작하기')}else $('bm').textContent='맞았어요!\n다음 짝을 찾아보세요.';return}
+  if(m.cards.every(c=>c.ok)){cheer(.25);phase('done','다 찾았어요!\n참 잘하셨어요.',P.lv+'단계 시작하기')}else $('bm').textContent='맞았어요!\n다음 짝을 찾아보세요.';return}
  m.busy=true;$('bm').textContent='서로 달라요.\n자리를 기억해 두세요.';setTimeout(()=>{if(mem!==m)return;turn(a,false);turn(c,false);m.busy=false;$('bm').textContent='같은 동물을 찾아주세요.\n카드 두 장을 눌러 보세요.'},1800)}
 $('bg').onclick=()=>{if(mem.phase==='look'){mem.cards.forEach(c=>turn(c,false));phase('play','같은 동물을 찾아주세요.\n카드 두 장을 눌러 보세요.','건너뛰기')}else{mem=null;$('bonus').hidden=true;start()}};
 // ---------- 보너스: 번쩍 찾기 ----------
 // 가운데 동물과 가장자리의 병아리를 잠깐 보여준 뒤 누가 있었는지, 병아리가 어디 있었는지 차례로 묻는다. 세 번 한다
 // 둘 다 맞히면 보여주는 시간이 짧아지고 틀리면 길어진다. 답하는 시간은 제한하지 않고, 틀려도 정답을 보여주고 넘어간다
 const FN=3,CHICK=2;let fl=null;
-function flashy(){fl={n:0,win:0,ms:1500,step:'splash'};intro('fc',ready)}
+function flashy(){fl={n:0,win:0,ms:1500,step:'splash',next:blink};$('fc').setAttribute('aria-label','번쩍 찾기');intro('fc',ready)}
 function cells(show,on){const g=$('fg');g.className=on?'ask':'';g.replaceChildren(...Array.from({length:9},(_,i)=>{const b=document.createElement('button'),k=show?(i===4?fl.k:i===fl.at?CHICK:-1):-1;b.disabled=!on||i===4;b.setAttribute('aria-label',['왼쪽 위','위','오른쪽 위','왼쪽','가운데','오른쪽','왼쪽 아래','아래','오른쪽 아래'][i]+(k>=0?', '+NAME[k]:''));if(k>=0)b.append(pic(k));if(on)b.onclick=()=>spot(i);return b}))}
 const pic=k=>{const c=mk(180,180);c.getContext('2d').drawImage(sprite(k,'','n',180),0,0);return c};
 // 버튼은 한 자리에 하나만 둔다. 다음 버튼이 없는 동안에는 그 자리에 건너뛰기가 나온다. 손떨림으로 두 번 눌러도 넘어가지 않게 잠깐 막는다
@@ -207,15 +210,29 @@ function blink(){const m=fl,ks=[0,1,3,4,5].sort(()=>Math.random()-.5);let at;do 
 function who(){const g=$('fg');tell('who','누가 있었나요?\n가운데에 있던 동물을 누르세요.');g.className='who ask';g.replaceChildren(...fl.three.map(k=>{const b=document.createElement('button');b.append(pic(k),NAME[k]);b.onclick=()=>{if(fl.step!=='who')return;fl.a=k;beep(520,.06,'sine',.06);cells(false,true);tell('where','병아리는 어디 있었나요?\n있던 자리를 누르세요.');fl.t=performance.now()};return b}))}
 function spot(i){const m=fl;if(m.step!=='where'||performance.now()-m.t<400)return;const a=m.a===m.k,b=i===m.at,both=a&&b,end=m.n===FN;cells(true);const c=$('fg').children;c[m.at].classList.add('hit');c[4].classList.add('hit');if(!b)c[i].classList.add('miss');
  if(both){m.win++;[659,880].forEach((f,j)=>beep(f,.2,'triangle',.1,0,j*.1))}else beep(330,.2,'sine',.06);m.ms=clamp(m.ms*(both?.75:1.35),400,2500);
- tell('result',both?'맞았어요!\n둘 다 잘 보셨어요.':(a||b?'하나 맞았어요!':'괜찮아요!')+'\n노란 칸이 정답이에요.',end?'마치기':'다음 문제')}
-function closing(){cells();$('fg').children[4].replaceChildren(pic(CHICK));tell('done',(fl.win?`${FN}문제 중 ${fl.win}문제 맞혔어요!`:'끝까지 하셨어요!')+'\n참 잘하셨어요.',P.lv+'단계 시작하기');[523,659,784,1046].forEach((f,j)=>beep(f,.25,'triangle',.1,0,j*.1))}
+ // 마지막 문제를 마치면 정답과 결과를 함께 보여주고, 버튼을 누르면 다음 단계로 간다
+ if(end){tell('done',(m.win?`${FN}번 중 ${m.win}번 맞혔어요!`:'끝까지 하셨어요!')+'\n노란 칸이 정답이에요.',P.lv+'단계 시작하기');cheer(.25);return}
+ tell('result',both?'맞았어요!\n둘 다 잘 보셨어요.':(a||b?'하나 맞았어요!':'괜찮아요!')+'\n노란 칸이 정답이에요.','다음 문제')}
 const leave=()=>{fl=null;$('bonus').hidden=true;start()};
-$('fn').onclick=()=>fl.step==='done'?leave():fl.step==='result'&&fl.n===FN?closing():blink();$('fs').onclick=leave;
+$('fn').onclick=()=>fl.step==='done'?leave():fl.next();$('fs').onclick=leave;
+// ---------- 보너스: 다음은 누구? ----------
+// 규칙에 따라 줄 선 동물을 보고 다음에 올 동물을 고른다. 세 문제이고 뒤로 갈수록 규칙이 길어진다. 틀리면 그 답만 막고 다시 고른다
+const RULE=[['AB'],['AAB','ABB'],['ABC']];
+function lineup(){fl={n:0,step:'splash',next:line};$('fc').setAttribute('aria-label','다음은 누구?');intro('fc',line)}
+function line(){const m=fl,ks=mix([0,1,2,3,4,5]),r=RULE[m.n],u=[...r[Math.random()*r.length|0]].map(c=>ks['ABC'.indexOf(c)]),len=u.length*2-(u.length>2?1:0);
+ Object.assign(m,{n:m.n+1,u,k:u[len%u.length],row:Array.from({length:len},(_,i)=>u[i%u.length])});
+ const g=$('fg'),row=document.createElement('div'),pick=document.createElement('div'),q=document.createElement('b');q.textContent='?';row.className='row';pick.className='pick';
+ row.style.gridTemplateColumns=`repeat(${len+1},1fr)`;row.setAttribute('role','img');row.setAttribute('aria-label',m.row.map(k=>NAME[k]).join(', ')+', 물음표');row.append(...m.row.map(pic),q);
+ pick.append(...mix(ks.slice(0,3)).map(k=>{const b=document.createElement('button');b.append(pic(k),NAME[k]);b.onclick=()=>guess(b,k,q);return b}));
+ g.className='line ask';g.replaceChildren(row,pick);tell('line',`다음은 누구일까요?\n문제 ${m.n} / ${FN}`)}
+function guess(b,k,q){const m=fl;if(m.step!=='line'||b.disabled)return;b.disabled=true;if(k!==m.k){b.className='no';beep(330,.2,'sine',.08);$('fm').textContent='조금 달라요.\n처음부터 차례로 볼까요?';return}
+ b.className='hit';for(const e of b.parentNode.children)e.disabled=true;const c=mk(180,180);c.getContext('2d').drawImage(sprite(k,'','happy',180),0,0);q.replaceChildren(c);q.className='hit';cheer();
+ const end=m.n===FN;tell(end?'done':'result',(end?'다 맞혔어요!':'맞았어요!')+`\n${m.u.map(k=>NAME[k]).join(', ')} 순서예요.`,end?P.lv+'단계 시작하기':'다음 문제')}
 // ---------- 진행 ----------
 // 게임 중에는 시간만 보이므로 목표는 시작할 때 크게 알려 준다. 그동안 시간은 흐르지 않는다
 function start(){begin();wait=2.5;pops.push({c:MID,r:MID,t:2.5,s:`목표 ${goal()}마리!`,big:1})}
 function begin(){tut=null;$('gd').hidden=$('tend').hidden=true;try{ac=ac||new AudioContext();ac.resume()}catch{}$('title').hidden=$('end').hidden=true;$('hud').hidden=false;full=left=120;score=shown=combo=maxC=gauge=fever=idle=tick=cnt=0;sw=[];fx=[];pops=[];sel=hint=null;lastSwap=[];over=false;flash=burst=bT=said=pT=shake=0;fT=-9;deal();run=true;wait=1;cv.focus({preventScroll:true})}
-const label=()=>{$('go').textContent=$('real').textContent=P.lv+'단계 시작하기';$('tg').textContent=`${P.lv}단계 목표는 동물 ${goal()}마리예요.`};
+const label=()=>{$('real').textContent=P.lv+'단계 시작하기';$('tg').textContent=goal()};
 function finish(){const lv=P.lv,w=goal(),win=cnt>=w;if(win)P.lv++;$('tip').hidden=win;const nw=score>P.best;P.best=Math.max(P.best,score);save();$('et').textContent=win?lv+'단계 성공!':'조금만 더 하면 돼요!';$('re').textContent=P.lv+(win?'단계 시작하기':'단계 다시 하기');label();const bon=win&&BONUS[lv];if(bon){$('hud').hidden=true;return bon()}$('big').textContent=fmt(score);$('info').textContent=`동물 ${cnt} / ${w}마리\n${nw?'최고 점수예요!':'최고 점수 '+fmt(P.best)}`;setTimeout(()=>{$('end').hidden=false;$('end').scrollTop=0;$('hud').hidden=true;[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.1))},350)}
 $('re').onclick=$('real').onclick=start;label();$('go').onclick=()=>P.tut||P.lv>1?start():practice();$('again').onclick=practice;$('skip').onclick=()=>{P.tut=true;save();start()};$('snd').onclick=()=>{P.snd=!P.snd;$('snd').textContent=P.snd?'소리 켬':'소리 끔';save()};$('snd').textContent=P.snd?'소리 켬':'소리 끔';
 const at=e=>{const c=Math.floor((e.clientX-BX)/CS),r=Math.floor((e.clientY-BY)/CS);return inb(c,r)?G[c]?.[r]:null};
