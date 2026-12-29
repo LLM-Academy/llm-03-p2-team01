@@ -3,13 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
-import { GUEST_LIMIT, LOOKS } from "../lib/options.ts";
+import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { helpFor, mixHelp } from "../lib/buddy.ts";
-import { draftOf } from "../lib/book.ts";
+import { helpFor, joined, mixHelp } from "../lib/buddy.ts";
+import { BOOK_MAX, draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
@@ -721,42 +721,67 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("이야기책은 본인이 남긴 것만 있고 본인만 보고 고르고 지운다", () => {
-  const mine = () => call(1, "GET book") as { id: number; shared: boolean; sample: boolean }[];
-  assert.deepEqual(mine().map((p) => [p.shared, p.sample]), [[true, true], [false, true]]); // 가상 이야기
+test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
+  const page = (id: number) => call(id, "GET book").page;
+  assert.deepEqual([page(1).shared, page(1).sample], [true, true]); // 가상 이야기
+  assert.equal(page(2), null);
   status(401, () => call(999, "GET book"));
   status(403, () => call(9, "GET book")); // 운영자도 볼 수 없다
-  const page = { title: "영도다리", text: "아버지와 영도다리를 봤어요.", key: "책" };
-  const { id } = call(2, "POST book", page);
-  assert.equal(call(2, "POST book", page).id, id); // 두 번 눌러도 하나다
-  assert.deepEqual(call(2, "GET book").map((p: { title: string; shared: boolean }) => [p.title, p.shared]), [["영도다리", false]]); // 처음에는 나만 본다
-  for (const b of [{ title: "", text: "글" }, { title: "제목", text: " " }, { title: "제목", text: "가".repeat(801) }]) status(422, () => call(2, "POST book", b));
-  status(404, () => call(1, `PATCH book/${id}`, { shared: true }));
-  status(404, () => call(1, `DELETE book/${id}`));
-  status(422, () => call(2, `PATCH book/${id}`, {}));
-  call(2, `PATCH book/${id}`, { shared: true });
-  assert.equal(call(2, "GET book")[0].shared, true);
-  call(2, `DELETE book/${id}`);
-  assert.deepEqual(call(2, "GET book"), []);
+  status(404, () => call(2, "PATCH book", { shared: true }));
+  for (const text of ["", " ", "가".repeat(BOOK_MAX + 1)]) status(422, () => call(2, "POST book", { text }));
+  assert.equal(bookLeft(db, getUser(db, 2)!).length, THEMES_ALL.length);
+  call(2, "POST book", { text: "저는 약속을 지켜요.", covered: ["지키며 살아온 것", "없는 주제"] });
+  assert.deepEqual(page(2), { text: "저는 약속을 지켜요.", shared: false, sample: false }); // 처음에는 나만 본다
+  assert.deepEqual(bookLeft(db, getUser(db, 2)!), THEMES_ALL.filter((t) => t !== "지키며 살아온 것"));
+  status(422, () => call(2, "PATCH book", {}));
+  call(2, "PATCH book", { shared: true });
+  call(2, "POST book", { text: "저는 약속을 지켜요." }); // 두 번 눌러도 그대로다
+  assert.equal(page(2).shared, true);
+  call(2, "POST book", { text: "저는 약속을 지켜요. 산책을 좋아해요." });
+  assert.equal(page(2).shared, false); // 글이 바뀌면 다시 고른다
+  call(2, "DELETE book");
+  assert.deepEqual([page(2), !!page(1)], [null, true]);
   call(1, "DELETE me");
-  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book_pages")!.n, 0);
+  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book")!.n, 0);
 });
 
-test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보탠 글은 쓰지 않는다", () => {
+test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
   const said = [{ me: true, text: "어릴 때 영도에 살았어요" }, { me: false, text: "바다가 가까웠겠네요." }];
-  const ask = (lines: unknown = said) => bookInput(db, getUser(db, 1), { lines });
+  const ask = (lines: unknown = said, id = 2) => bookInput(db, getUser(db, id), { lines });
   status(401, () => bookInput(db, undefined, { lines: said }));
   status(403, () => ask());
-  call(1, "POST me/talk", { on: true });
-  assert.deepEqual(ask(), [said[0]]); // 마지막 봄이의 말은 뺀다
+  for (const id of [1, 2]) call(id, "POST me/talk", { on: true });
+  assert.deepEqual(ask(), { old: "", lines: [said[0]] }); // 마지막 봄이의 말은 뺀다
+  assert.match(ask(said, 1).old, /밥 한 끼/); // 지금까지의 글에 합친다
   for (const bad of [null, [], [null], [said[1]], [{ me: true, text: "죽고 싶어요" }]]) status(422, () => ask(bad));
-  assert.deepEqual(ask([{ me: true, text: "살기 싫어요" }, { me: false, text: "109에 전화하세요." }, ...said]), [said[0]]);
+  assert.deepEqual(ask([{ me: true, text: "살기 싫어요" }, { me: false, text: "109에 전화하세요." }, ...said]).lines, [said[0]]);
   for (let i = 2; i < BOOK_LIMIT; i++) ask();
   status(429, () => ask());
-  assert.equal(call(1, "GET book").length, 2); // 옮기기만 해서는 저장되지 않는다
-  assert.deepEqual(draftOf("영도에 살았어요", { title: "영도", text: "영도에 살았어요." }), { title: "영도", text: "영도에 살았어요." });
-  assert.equal(draftOf("영도에 살았어요", { title: "", text: "영도에 살았어요." })!.title, "내가 들려준 이야기");
-  for (const out of [null, {}, { title: "영도", text: "" }, { title: "영도", text: "가".repeat(200) }]) assert.equal(draftOf("영도에 살았어요", out), null);
+  assert.equal(call(2, "GET book").page, null); // 정리하기만 해서는 저장되지 않는다
+  const ok = { text: "영도에 살았어요.", covered: ["고마운 사람", "x"] };
+  assert.deepEqual(draftOf("", "영도에 살았어요", ok), { text: "영도에 살았어요.", covered: ["고마운 사람"] });
+  for (const out of [null, {}, { text: "" }, { text: "가".repeat(200) }]) assert.equal(draftOf("", "영도에 살았어요", out), null);
+  assert.equal(draftOf("가".repeat(100), "영도에 살았어요", ok), null); // 지금까지의 글이 빠졌다
+});
+
+test("여러 쪽이던 이야기책은 한 편으로 합치고 보여주기는 끈다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "book-")), "old.sqlite");
+  const old = openDb(file);
+  old.exec("DELETE FROM book; CREATE TABLE book_pages (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, text TEXT, shared INTEGER, sample INTEGER, req_key TEXT, created_at INTEGER); INSERT INTO book_pages VALUES (1,1,'ㄱ','가상',1,1,NULL,1),(2,2,'ㄴ','하나.',1,0,'a',2),(3,2,'ㄷ','둘.',0,0,'b',3)");
+  old.close();
+  const now = openDb(file);
+  assert.deepEqual(now.prepare("SELECT user_id, text, shared, sample FROM book WHERE user_id=2").all().map((r) => ({ ...r })), [{ user_id: 2, text: "하나. 둘.", shared: 0, sample: 0 }]);
+  assert.equal(one(now, "SELECT 1 FROM sqlite_master WHERE name='book_pages'"), undefined);
+  assert.ok(one(now, "SELECT 1 FROM book WHERE user_id=1 AND sample=1"));
+  now.close();
+  fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
+  assert.equal(joined("배를 타셨군요. ", " 무엇을 잡으셨어요?"), "배를 타셨군요. 무엇을 잡으셨어요?");
+  assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
+  assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
+  assert.equal(joined(null, "누구와 타셨어요?"), "");
 });
 
 test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
