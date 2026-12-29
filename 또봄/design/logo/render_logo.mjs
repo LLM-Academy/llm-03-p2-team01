@@ -22,6 +22,8 @@ const face = await sharp(cut.data, { raw: cut.info }).png().toBuffer();
 const save = (img, name) => img.png({ palette: true, quality: 90 }).toFile(path.join(demo, "public", name));
 // 대화 화면과 홈의 봄이
 await sharp(bomi).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi.webp"));
+// 가입 화면과 홈 버튼의 봄이 얼굴: 줄기 없이 투명 배경
+await sharp(face).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi-face.webp"));
 // 브라우저 탭: 투명 배경
 await save(sharp(face).resize(96, 96), "icon.png");
 // 휴대전화 앱 아이콘: 기기가 모서리를 둥글게 자르므로 배경을 채우고 둘레를 비운다

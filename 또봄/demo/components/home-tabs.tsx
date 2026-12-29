@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BUDDY } from "@/lib/options";
-import Buddy from "./buddy";
+import { BuddyFace } from "./buddy";
 import Portrait from "./portrait";
 
 const FACES = [{ id: 2, nick: "정호", admin: false }, { id: 5, nick: "순자", admin: false }];
@@ -23,7 +23,7 @@ export default function HomeTabs({ admin }: { admin: boolean }) {
       {admin ? null : (
         <>
           <Link href="/buddy" className={`${WIDE} bg-sun text-ink active:bg-gold`}>
-            <Buddy className="w-[min(140px,16svh,38%)] shrink-0" />
+            <BuddyFace className="w-[min(140px,16svh,38%)] shrink-0" />
             <Name label={`${BUDDY.name}와 이야기하기`} note="심심할 때 AI 말동무" />
           </Link>
           {/* 진한 바탕과 이웃 얼굴로 눈에 띄게 한다 */}
