@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS care_alerts (
 CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES users(id), news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, news));
 -- 알리미가 회원에게 보낸 정부24 혜택. 하루에 하나만 보낸다.
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
--- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
+-- 놀이방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
 -- 나의 인생 이야기. 회원마다 한 편이며 본인이 확인하고 남긴 글만 있다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지다.
 CREATE TABLE IF NOT EXISTS book (

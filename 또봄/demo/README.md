@@ -146,7 +146,8 @@ Vercel 프로젝트 설정에 환경변수 `OPEN_DEMO=1`을 넣고 `또봄/demo`
 | --- | --- |
 | `lib/api.ts` | 서버 규칙 전체. 권한과 상태를 여기서 검사한다 |
 | `lib/tidy.ts` | 말로 쓴 편지를 AI로 정리 |
-| `app/games/page.tsx`, `public/games/somtok.html` | 게임방 화면과 그 안에 띄우는 게임 `솜뭉치 톡톡` |
+| `app/games/page.tsx`, `public/games/somtok.html` | 놀이방 화면과 그 안에 띄우는 게임 `솜뭉치 톡톡` |
+| `components/card-maker.tsx`, `lib/card.ts` | 놀이방의 `사진 만들기` 화면과 카드 그림을 그리는 코드. 사진과 글은 기기에만 있다 |
 | `lib/care.ts` | 안부 알림 판단 |
 | `lib/book.ts`, `app/book/page.tsx` | 나의 인생 이야기의 글 정리와 화면 |
 | `lib/daily.ts`, `lib/scams.ts` | 오늘의 이야깃거리(옛 부산 이야기 포함), 복지 소식, 보이스피싱 수법 |
