@@ -38,17 +38,17 @@ export default function Post() {
   if (writing && target) return (
     <div className="page grow gap-3! pt-1! pb-0!">
       <h1 className="text-[1.2rem]!">{target.nick}{target.admin ? "에게" : " 님께"} 답하기</h1>
-      {(to ?? data).text ? <blockquote className="rounded-2xl bg-butter px-4 py-2 leading-snug"><b className="block text-[.95rem] text-umber">{target.nick}{target.admin ? "" : " 님"}의 {to ? "댓글" : "이야기"}</b><span className="line-clamp-2">{(to ?? data).text}</span></blockquote> : null}
+      {(to ?? data).text ? <blockquote className="rounded-2xl bg-butter px-4 py-1.5 leading-snug"><b className="block text-[.95rem] text-umber">{target.nick}{target.admin ? "" : " 님"}의 {to ? "댓글" : "이야기"}</b><span className="line-clamp-2 [@media(max-height:780px)]:line-clamp-1">{(to ?? data).text}</span></blockquote> : null}
       <Composer dictate side pin record={false} audience="사랑방 회원들이 볼 수 있어요." action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); close(true); }} />
     </div>
   );
   return (
     <div className={`page grow gap-4! pt-1! ${mine ? "" : "pb-0!"}`}>
       {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">이야기방 · {ROOMS[data.room]}</p> : null}
-      <article className="flex flex-col gap-4">
+      <article className="card gap-4! border border-line p-4!">
         {data.room ? <PersonLink who={data.author} at={data.at} me={me.id} /> : <Name who={data.author} at={data.at} />}
         <PostPhoto post={data} />
-        <Said text={data.text} voice={data.voice} read={false} />
+        <div className="flex flex-col gap-3 text-[1.25rem] leading-normal"><Said text={data.text} voice={data.voice} read={false} /></div>
         {data.room ? <Cheers post={data} onDone={reload} /> : null}
         <Befriend who={data.author} tie={data.tie} onDone={reload} />
         {mine ? <Confirm label="이 이야기 지우기" ask="지우면 되돌릴 수 없어요. 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `posts/${id}`); router.push(home); }} leaves /> : <Safety who={data.author} kind="post" target={data.id} onBlocked={() => router.push(home)} />}
@@ -60,7 +60,7 @@ export default function Post() {
             {r.author.id === me.id ? <p className="font-bold text-umber">내 댓글</p> : null}
             <Name who={r.author} at={r.at} />
             {r.to.id !== data.author.id ? <p className="font-semibold text-soft">{r.to.nick} 님께</p> : null}
-            <Said text={r.text} voice={r.voice} read={false} />
+            <div className="flex flex-col gap-3 text-[1.15rem] leading-normal"><Said text={r.text} voice={r.voice} read={false} /></div>
             <div className="flex flex-wrap items-center gap-2">
               {r.author.id === me.id ? <Confirm label="지우기" ask="이 댓글을 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `replies/${r.id}`); await reload(); }} /> : (
                 <>

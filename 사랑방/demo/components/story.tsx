@@ -6,11 +6,14 @@ import { House, Listen, Loading, Name, PostPhoto, Said, useApi, type Person, typ
 
 const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
+// 이름이 누르는 곳임을 알 수 있게 옆에 버튼 모양을 붙인다. 이 글이 아니라 그 이웃을 보는 곳이라 ‘글 보기’라고 쓰지 않는다.
+const See = ({ mine }: { mine: boolean }) => <span className="inline-flex min-h-12 shrink-0 items-center rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber">{mine ? "내 글 보기" : "이웃 보기"}</span>;
+
 // 누르면 그 사람이 올린 글과 친구 요청이 있는 화면으로 간다. 떠난 이웃과 운영자는 그 화면이 없다.
 export const PersonLink = ({ who, at, me }: { who: Person; at?: number; me: number }) => who.id && !who.admin ? (
   <Link href={`/people/${who.id}`} className="flex flex-wrap items-center justify-between gap-2" aria-label={who.id === me ? "내가 올린 글 모아 보기" : `${who.nick} 님이 올린 글과 친구 요청`}>
-    <Name who={who} at={at} />
-    <span className="rounded-full border-2 border-wheat bg-butter px-3 py-1 text-[.95rem] font-bold text-umber">글 보기</span>
+    <span className="min-w-[min(7rem,100%)] flex-1"><Name who={who} at={at} /></span>
+    <See mine={who.id === me} />
   </Link>
 ) : <Name who={who} at={at} />;
 
@@ -42,14 +45,15 @@ const ago = (at: number) => {
 export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
   const [open, setOpen] = useState(false);
   const mine = p.author.id === me;
-  const who = <><House who={p.author} size={52} /><span className="min-w-0"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block text-[.95rem] leading-snug text-soft">{ago(p.at)}</span></span></>;
+  // 종류는 누르는 것이 아니므로 버튼처럼 보이지 않게 때 옆에 글로 적는다.
+  const when = <>{ago(p.at)}{p.room ? <> · <b className="text-umber">{ROOMS[p.room]}</b></> : null}</>;
+  const who = <><House who={p.author} size={52} /><span className="min-w-0 flex-1"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block leading-snug text-soft">{when}</span></span></>;
   return (
     <article className="item border border-line p-4!">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {!named ? <p className="text-soft">{ago(p.at)}</p> : p.author.id && !p.author.admin ? (
-          <Link href={`/people/${p.author.id}`} className="flex items-center gap-2.5" aria-label={mine ? "내가 올린 글 모아 보기" : `${p.author.nick} 님이 올린 글과 친구 요청`}>{who}</Link>
+      <div>
+        {!named ? <p className="text-soft">{when}</p> : p.author.id && !p.author.admin ? (
+          <Link href={`/people/${p.author.id}`} className="flex flex-wrap items-center justify-between gap-2" aria-label={mine ? "내가 올린 글 모아 보기" : `${p.author.nick} 님이 올린 글과 친구 요청`}><span className="flex min-w-[min(7rem,100%)] flex-1 items-center gap-2.5">{who}</span><See mine={mine} /></Link>
         ) : <div className="flex items-center gap-2.5">{who}</div>}
-        {p.room ? <span className="rounded-full bg-butter px-2.5 py-1 font-bold text-bark">{ROOMS[p.room]}</span> : null}
       </div>
       {p.prompt ? <p className="text-soft">{p.prompt}</p> : null}
       <div className="flex flex-col gap-2 text-[1.25rem] leading-normal text-ink"><Said text={p.text} voice={p.voice} read={false} /></div>
@@ -57,8 +61,8 @@ export function Story({ post: p, me, onDone, named = false }: { post: PostView; 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <Cheers post={p} onDone={onDone}>
           <button type="button" className={`${TOOL} aria-expanded:border-bark aria-expanded:bg-butter aria-expanded:text-bark`} aria-expanded={open} onClick={() => setOpen(!open)}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.1rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1.5 0-3-.3-4.300-.9L3 20l1.400-3.700A7.300 7.300 0 0 1 3 12c0-4.400 4-8 9-8Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>
-            댓글{p.replies ? ` ${p.replies}` : ""}
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[1.4rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4c5 0 9 3.6 9 8s-4 8-9 8c-1.5 0-3-.3-4.300-.9L3 20l1.400-3.700A7.300 7.300 0 0 1 3 12c0-4.400 4-8 9-8Z" /><path d="M8 12h.01M12 12h.01M16 12h.01" /></svg>
+            댓글{p.replies ? ` ${p.replies}` : ""}{open ? " 접기" : ""}
           </button>
         </Cheers>
       </div>

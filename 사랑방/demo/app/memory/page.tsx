@@ -18,8 +18,28 @@ type Prompt = { id: number; topic: string; text: string };
 type Room = "free" | "hobby" | "old";
 type Data = { prompts: Prompt[]; posts: (PostView & { last: Last })[]; today: number; stories: Story[] };
 
-const STEPS = ["사진 고르기", "이야기 쓰기", "확인하고 올리기"];
-// 한 화면에 한 가지씩 세 단계로 올린다. 앞 단계로 돌아가도 고른 사진과 쓴 글이 남는다.
+const STEPS = [["사진", "사진을 골라 주세요"], ["이야기", "이야기를 써 주세요"], ["확인", "종류를 골라 올려 주세요"]];
+const Tick = ({ className }: { className: string }) => <svg aria-hidden="true" viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500" /></svg>;
+// 어디까지 왔는지 보여준다. 마친 단계는 체크, 지금 단계는 크고 노란 동그라미라 색을 구분하기 어려워도 알 수 있다. 누르는 버튼이 아니다.
+const Steps = ({ step }: { step: number }) => (
+  <div className="-mx-5 -mt-1 border-b border-line bg-white px-5 pt-1.5 pb-2.5">
+    <p className="sr-only">글쓰기 · {STEPS.length}단계 중 {step}단계</p>
+    <ol aria-label="글쓰기 단계" className="isolate flex">
+      {STEPS.map(([name], i) => {
+        const at = i + 1, done = at < step, now = at === step;
+        return (
+          <li key={name} aria-current={now ? "step" : undefined} className="relative flex min-w-0 flex-1 flex-col items-center gap-1">
+            {i ? <span aria-hidden="true" className={`absolute top-[calc(1.3rem-3px)] right-1/2 h-1.5 w-full ${at <= step ? "bg-bark" : "bg-line"}`} /> : null}
+            <span className="relative z-[1] flex h-[2.6rem] items-center"><span className={`flex items-center justify-center rounded-full font-extrabold ${now ? "size-[2.6rem] border-4 border-bark bg-sun text-[1.4rem] text-ink" : done ? "size-[2.1rem] bg-bark text-white" : "size-[2.1rem] border-2 border-wheat bg-white text-[1.1rem] text-soft"}`}>{done ? <Tick className="size-[1.5rem]" /> : at}</span></span>
+            <span className={`text-[max(19px,min(1.05rem,6vw))] leading-tight ${now ? "font-extrabold text-ink" : "text-soft"}`}>{name}{done ? <span className="sr-only"> 마침</span> : null}</span>
+          </li>
+        );
+      })}
+    </ol>
+  </div>
+);
+const BIG = "min-h-[clamp(6rem,calc((100svh-19.5rem)/2),9rem)]! flex-col gap-2! text-[max(19px,min(1.25rem,7vw))]"; // 첫 단계에서 고르는 두 칸
+// 한 화면에 한 가지씩 세 단계로 올린다. 보통 크기의 휴대폰에서는 단계마다 화면을 내리지 않아도 모두 보이게 한다. 앞 단계로 돌아가도 고른 사진과 쓴 글이 남는다.
 // 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
 function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: () => void }) {
   const { me, setStep: setHeader } = useMe();
@@ -33,6 +53,8 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   const [key] = useState(() => crypto.randomUUID()); // 두 번 눌러도 한 번만 올라간다
   // 첫 단계에서 나갈 때만 지워지므로 그때만 묻는다.
   useDraft(step === 1 && (!!pic || !!text.trim()));
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, [step]); // 화면을 읽어 주는 기기가 새 단계를 알린다
   const go = (n: number) => { setStep(n); scrollTo(0, 0); };
   // '뒤로'는 한 단계씩 돌아간다. 휴대폰의 뒤로 가기도 같다.
   const toPhoto = useBackClose(step > 1, () => go(1));
@@ -55,46 +77,47 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
   if (!me.verified) return <Gate />;
   const photo = (size: string) => pic ? <img src={pic.url} alt="고른 사진" className={`w-full rounded-2xl bg-white object-contain ${size}`} /> : null;
   return (
-    <section aria-label="올리기" className="flex grow flex-col gap-4">
-      <div>
-        <p className="font-bold text-soft">글쓰기 · 3단계 중 {step}단계</p>
-        <h1 className="text-[1.2rem]!">{STEPS[step - 1]}</h1>
+    <section aria-label="올리기" className="flex grow flex-col gap-3">
+      <Steps step={step} />
+      <div className="flex items-center justify-between gap-3">
+        <h1 ref={title} tabIndex={-1} className="min-w-0 outline-none!" style={{ boxShadow: "none" }}>{STEPS[step - 1][1]}</h1>
+        {step === 2 && pic ? <img src={pic.url} alt="고른 사진" className="h-9 max-w-[30%] shrink-0 rounded-lg object-contain" /> : null}
       </div>
       {step === 1 ? (
         <>
-          {photo("max-h-[13rem]")}
-          <label className={`btn ${pic ? "line" : "main"} cursor-pointer flex-wrap has-focus-visible:outline-4 has-focus-visible:outline-coral`}><Camera className="size-10 shrink-0" />{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
+          {photo("max-h-[clamp(6rem,calc(100svh-32rem),16rem)]")}
+          <div className={pic ? "grid grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))] gap-3" : "contents"}>
+          <label className={`btn ${pic ? "line px-2!" : `main ${BIG}`} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral`}>{pic ? null : <Camera className="size-[clamp(2.4rem,8svh,4rem)] shrink-0" />}{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
             <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
           </label>
+          {pic ? <button className="btn line px-2!" disabled={busy} onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button> : null}
+          </div>
           <Problem text={error} />
           {pic ? (
             <>
-              <button className="btn line" disabled={busy} onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button>
               {/* 사진을 고른 뒤에만 조심할 점을 알린다 */}
               <p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p>
-              <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => act(async () => go(2))}>다음</button></Pinned>
+              <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => act(async () => go(2))}>다음: 이야기 쓰기</button></Pinned>
             </>
-          ) : <button className="btn line" disabled={busy} onClick={() => act(async () => go(2))}>사진 없이 쓰기</button>}
+          ) : <button className={`btn line ${BIG}`} disabled={busy} onClick={() => act(async () => go(2))}><svg aria-hidden="true" viewBox="0 0 26 26" className="size-[clamp(2rem,6svh,3rem)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>사진 없이 쓰기</button>}
         </>
       ) : step === 2 ? (
-        <>
-          {/* 쓰는 칸이 첫 화면에 보이도록 사진보다 위에 둔다 */}
-          <Composer dictate side record={false} action="다음" draft={{ text, set: setText, next: () => go(3) }}>{photo("max-h-[13rem]")}</Composer>
-        </>
+          <Composer dictate side record={false} action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
       ) : (
         <>
           <div role="group" aria-label="이야기 종류" className="flex flex-col gap-2">
-            <p className="font-bold">이야기 종류를 골라 주세요</p>
             <Problem text={need && !topic ? "취미와 일상 중 하나를 먼저 골라 주세요." : error} />
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))] gap-3">
-              {(["hobby", "free"] as const).map((r) => <button key={r} className={`btn ${topic === r ? "border-2 border-bark bg-bark text-white" : "line"}`} aria-pressed={topic === r} disabled={busy} onClick={() => setTopic(r)}>{ROOMS[r]}</button>)}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3">
+              {(["hobby", "free"] as const).map((r) => <button key={r} className={`btn text-[1.15rem] ${topic === r ? "border-2 border-bark bg-bark text-white" : "line"}`} aria-pressed={topic === r} disabled={busy} onClick={() => setTopic(r)}>{topic === r ? <Tick className="size-[1.4rem]" /> : null}{ROOMS[r]}</button>)}
             </div>
           </div>
-          <div className="card">
-            <p className="text-[1.2rem] leading-normal font-bold">{text.trim()}</p>
-            {photo("max-h-[16rem]")}
+          <div className="card gap-2! px-4! py-3!">
+            <h2 className="text-[1rem]!">사랑방 회원들에게 이렇게 보여요</h2>
+            <div className="flex items-start gap-3">
+              <p className="min-w-0 flex-1 text-[1.1rem] leading-snug font-bold">{text.trim()}</p>
+              {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[clamp(3.5rem,calc(100svh-34rem),9rem)] max-w-[45%] shrink-0 rounded-xl object-contain" /> : null}
+            </div>
           </div>
-          <p className="font-semibold text-soft">사랑방 회원들이 볼 수 있어요.</p>
           <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => { if (!topic) { setNeed(true); return scrollTo(0, 0); } act(async () => { await api("POST", "posts", { text, mediaId: null, key, room: topic, photoId: await upload() }); await onDone(); }); }}>{busy ? "올리고 있어요…" : "이야기 올리기"}</button></Pinned>
         </>
       )}
@@ -119,8 +142,9 @@ function OldBusan({ data, onDone }: { data: Data; onDone: () => Promise<unknown>
       <Listen text={`${story} ${prompt.text}`} label="이야기 듣기" />
       {me.admin || telling ? null : <button className="btn main" onClick={() => setTelling(true)}>내 추억 말하기</button>}
       {telling ? <Composer dictate side record={false} key={prompt.id} audience="사랑방 회원들이 볼 수 있어요." action="내 추억 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: prompt.id }); await onDone(); setTelling(false); }} /> : null}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="다른 추억">
-        {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip" onClick={() => { setPick(p.id); setTelling(false); }}>{p.topic}</button>)}
+      <p className="border-t border-line pt-4 font-bold">다른 옛 이야기 고르기</p>
+      <div className="flex flex-wrap gap-3" role="group" aria-label="다른 추억">
+        {data.prompts.filter((p) => p.id !== prompt.id).map((p) => <button key={p.id} className="chip border-wheat!" onClick={() => { setPick(p.id); setTelling(false); }}>{p.topic}</button>)}
       </div>
     </section>
   );
@@ -143,14 +167,14 @@ export default function FreeRoom() {
   if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={async () => { await reload(); setKind("all"); setDone(true); setAdding(false); scrollTo(0, 0); }} /></div>;
   const posts = data.posts.filter((p) => kind === "all" || p.room === kind);
   return (
-    <div className="page grow gap-4! pt-0! pb-[12px]!">
+    <div className="page grow gap-4! pt-0! pb-0!">
       <div className="-mx-5 flex flex-col gap-3 border-b border-line bg-white px-5 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-butter text-bark"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="m3 12 9-9 9 9M5 10v10a1 1 0 0 0 1 1h3v-6h6v6h3a1 1 0 0 0 1-1V10" /></svg></span>
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-butter text-bark">{/* 홈에서 누른 찻잔 그림과 같다 */}<svg aria-hidden="true" viewBox="0 0 28 28" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 11h15v6a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM20 12h1.5a3 3 0 0 1 0 6H20M10 4v3M15 4v3" /></svg></span>
           <h1 className="text-[1.3rem]!">이야기방</h1>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="종류">
-          {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} className="chip border-line! px-5! text-[1.05rem] font-bold! not-aria-pressed:bg-cream aria-pressed:border-bark! aria-pressed:bg-bark" aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k]}</button>)}
+          {(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} className="chip gap-1.5 border-wheat! px-4! text-[1.05rem] font-bold! aria-pressed:border-bark! aria-pressed:bg-bark" aria-pressed={kind === k} onClick={() => setKind(k)}>{kind === k ? <Tick className="size-[1.2rem]" /> : null}{KINDS[k]}</button>)}
         </div>
       </div>
       {done ? <p role="status" className="rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">이야기를 올렸어요.</p> : null}
@@ -161,12 +185,12 @@ export default function FreeRoom() {
       <button className="btn line" aria-expanded={old} onClick={() => setOld(!old)}>{old ? "옛 부산 이야기 접기" : "옛 부산 이야기 보기"}</button>
       {old ? <OldBusan data={data} onDone={reload} /> : null}
       {me.admin ? null : (
-        // 화면을 내려도 하단 메뉴 위 오른쪽에 늘 떠 있다
-        <div className="pointer-events-none sticky bottom-[calc(6rem+14px+env(safe-area-inset-bottom))] z-[5] mt-auto flex justify-end">
-          <button className="btn main pointer-events-auto min-h-[60px]! rounded-full! border-2 border-white text-[min(1.15rem,8vw)] shadow-lg" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
+        // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
+        <Pinned>
+          <button className="btn main w-full border-2 border-bark text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5M17.600 3.600a2 2 0 1 1 2.800 2.800L11.800 15H9v-2.800z" /></svg>글쓰기
           </button>
-        </div>
+        </Pinned>
       )}
     </div>
   );

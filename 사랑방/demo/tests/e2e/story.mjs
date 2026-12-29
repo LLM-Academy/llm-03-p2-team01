@@ -62,6 +62,8 @@ export async function voice(s) {
   await b.getByRole("textbox").fill("저희도 그래요. 먼저 전화해 보셨어요?");
   // 쓰고 나면 올리기 버튼이 화면을 내리지 않아도 하단 메뉴 위에 보인다
   assert.ok(await btn(b, "댓글 올리기").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= document.querySelector("nav").getBoundingClientRect().top; }));
+  // 쓰는 화면은 내리지 않아도 모두 보인다
+  for (const height of [740, 844]) { await b.setViewportSize({ width: 390, height }); assert.ok(await b.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `댓글 쓰기: 높이 ${height}에서 넘친다`); }
   await shot(b, "reply-write");
   await btn(b, "댓글 올리기").click();
   // 올린 뒤에는 내 답장과 올렸다는 말이 함께 보인다
@@ -102,6 +104,9 @@ export async function daily() {
   await d.locator("header").getByText("뒤로").click();
   await d.waitForURL(/memory$/);
   await d.locator("main article").first().waitFor();
+  // 종류는 버튼처럼 보이지 않고, 이웃을 보는 곳은 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
+  await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().getByText("이웃 보기", { exact: true }).waitFor();
+  assert.ok((await btn(d, "글쓰기").boundingBox()).width > 300);
   const names = () => d.locator("main article").allTextContents();
   const newest = await names();
   assert.equal(await d.getByRole("button", { name: /순$/ }).count(), 0);
@@ -118,7 +123,7 @@ export async function daily() {
   await btn(d, "사진 없이 쓰기").click();
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("오늘 하늘이 참 곱네요.");
-  await btn(d, "다음", true).click();
+  await btn(d, "다음: 확인하기", true).click();
   await btn(d, "일상", true).click();
   await d.getByRole("button", { name: "일상", pressed: true }).waitFor();
   await btn(d, "이야기 올리기", true).click();
@@ -147,6 +152,7 @@ export async function daily() {
   await btn(d, "글쓰기").click();
   assert.equal(await d.getByRole("group", { name: "종류" }).count(), 0);
   await d.getByText("3단계 중 1단계").waitFor();
+  assert.match(await d.locator("[aria-current=step]").textContent(), /사진/);
   assert.equal(await d.getByText("이야기를 올렸어요.").count(), 0);
   assert.equal(await d.getByText(/손주 자랑|사진은 없어도/).count(), 0);
   assert.equal(await d.getByRole("article").count(), 0); // 올리는 동안에는 목록을 숨긴다
@@ -155,20 +161,26 @@ export async function daily() {
   await d.getByAltText("고른 사진").waitFor();
   // 다음 단계로 가는 버튼은 화면을 내리지 않아도 하단 메뉴 위에 보인다
   const seenNow = (name) => btn(d, name, true).evaluate((e) => { const y = e.getBoundingClientRect(); return scrollY === 0 && y.top > 0 && y.bottom <= document.querySelector("nav").getBoundingClientRect().top; });
-  assert.ok(await seenNow("다음"));
-  await btn(d, "다음", true).click();
+  // 단계마다 화면을 내리지 않아도 모두 보인다
+  const fits = async (name) => { for (const height of [740, 844]) { await d.setViewportSize({ width: 390, height }); const over = await d.evaluate(() => document.documentElement.scrollHeight - innerHeight); assert.ok(over <= 0, `${name}: 높이 ${height}에서 ${over}px 넘친다`); } };
+  await fits("사진"); await shot(d, "memory-picked");
+  assert.ok(await seenNow("다음: 이야기 쓰기"));
+  await btn(d, "다음: 이야기 쓰기", true).click();
+  await fits("이야기 고르기");
+  await shot(d, "memory-write");
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("결혼하고 처음 살던 집이에요.");
+  await fits("이야기 쓰기");
   await shot(d, "memory-photo");
-  await btn(d, "다음", true).click();
+  await btn(d, "다음: 확인하기", true).click();
   // 앞 단계로 돌아가도 묻지 않으며 사진과 글이 남는다
   await d.locator("header").getByText("뒤로").click();
   assert.equal(await d.getByRole("textbox").inputValue(), "결혼하고 처음 살던 집이에요.");
   await d.goBack();
   await d.getByText("3단계 중 1단계").waitFor();
   await d.getByAltText("고른 사진").waitFor();
-  await btn(d, "다음", true).click();
-  await btn(d, "다음", true).click();
+  await btn(d, "다음: 이야기 쓰기", true).click();
+  await btn(d, "다음: 확인하기", true).click();
   // 종류를 고르지 않으면 올라가지 않고, 골라 달라고 알린다
   assert.equal(await d.getByRole("button", { pressed: true }).count(), 0);
   await btn(d, "이야기 올리기", true).click();
@@ -177,6 +189,9 @@ export async function daily() {
   assert.equal(await d.getByText("하나를 먼저 골라 주세요.").count(), 0);
   await d.getByText("결혼하고 처음 살던 집이에요.").waitFor();
   assert.ok(await seenNow("이야기 올리기"));
+  assert.match(await d.locator("[aria-current=step]").textContent(), /확인/);
+  assert.equal(await d.getByRole("list", { name: "글쓰기 단계" }).getByText("마침").count(), 2);
+  await fits("확인");
   await shot(d, "memory-check");
   await btn(d, "이야기 올리기", true).dblclick();
   const mine = d.getByRole("article").filter({ hasText: "결혼하고 처음 살던 집이에요." });
@@ -254,7 +269,7 @@ export async function dictation() {
   await v.getByText("이렇게 적었어요").waitFor();
   assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요 낮잠은 안 자요"); // 처음 말씀에 이어 붙인다
   await shot(v, "speech-done");
-  await btn(v, "다음", true).click();
+  await btn(v, "다음: 확인하기", true).click();
   await btn(v, "일상", true).click();
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "낮잠은 안 자요" }).waitFor();
@@ -291,7 +306,7 @@ export async function dictation() {
   await btn(v, "직접 작성할게요").click();
   assert.equal(await box.inputValue(), "먼저 전화해요");
   await box.fill("먼저 전화해요. 그러면 풀려요.");
-  await btn(v, "다음", true).click();
+  await btn(v, "다음: 확인하기", true).click();
   await btn(v, "일상", true).click();
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "그러면 풀려요." }).waitFor();
