@@ -1,4 +1,4 @@
-// 글자 로고와 character/bomi.png로 로고와 데모의 아이콘, 발표자료 표지의 로고를 만든다. 그림이나 글자를 바꾸면 다시 실행한다.
+// 글자 로고와 character/bomi.png로 로고와 데모의 아이콘, 봄이 그림, 발표자료 표지의 로고를 만든다. 그림이나 글자를 바꾸면 다시 실행한다.
 // 실행: node design/logo/render_logo.mjs (또봄 폴더에서. demo의 패키지와 Chrome을 쓴다)
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -20,6 +20,8 @@ for (let i = 0; i < cut.data.length; i += 4) if (cut.data[i + 1] > cut.data[i]) 
 const face = await sharp(cut.data, { raw: cut.info }).png().toBuffer();
 
 const save = (img, name) => img.png({ palette: true, quality: 90 }).toFile(path.join(demo, "public", name));
+// 대화 화면과 홈의 봄이
+await sharp(bomi).resize(480, 480).webp({ quality: 88 }).toFile(path.join(demo, "public", "character", "bomi.webp"));
 // 브라우저 탭: 투명 배경
 await save(sharp(face).resize(96, 96), "icon.png");
 // 휴대전화 앱 아이콘: 기기가 모서리를 둥글게 자르므로 배경을 채우고 둘레를 비운다
