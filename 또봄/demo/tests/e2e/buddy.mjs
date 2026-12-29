@@ -182,12 +182,16 @@ async function book() {
   await btn(g, "동의하고 이야기하기").click();
   await g.getByText("어릴 때 영도에 살았어요", { exact: true }).waitFor();
   await btn(g, "다 말했어요").click();
-  await g.getByText("이야기책에 남길까요?").waitFor();
-  await g.waitForFunction(() => /그러셨군요\. 들려주신 이야기는 .*드려요\. 조금 더 들려주시겠어요\?$/.test(window.read.find((t) => t.includes("이야기책")) ?? ""));
+  await g.getByText("인생 이야기’에 남길까요?").waitFor();
+  await g.waitForFunction(() => /그러셨군요\. 들려주신 말씀은 .*드려요\. 조금 더 들려주시겠어요\?$/.test(window.read.find((t) => t.includes("인생 이야기")) ?? ""));
   await shot(g, "book-offer");
   await g.getByText("지금 말씀하세요").waitFor(); // 여쭤보는 동안에도 대화를 이어 갈 수 있다
+  await g.waitForTimeout(300);
+  const [up, name] = await Promise.all([g.locator("header").getByText("뒤로"), g.getByText("AI 말동무 봄이")].map((x) => x.boundingBox()));
+  assert.ok(name.y >= up.y + up.height, `AI 말동무 ${name.y}, 뒤로 ${up.y + up.height}`); // AI라는 표시가 가리지 않는다
+  if (shots) await g.screenshot({ path: `${shots}/book-offer-view.png` });
   assert.equal((await (await g.request.get("/api/book")).json()).page, null);
-  await btn(g, "이야기책에 남기기").click();
+  await btn(g, "인생 이야기에 남기기").click();
   await g.getByText("아직 남기지 않았어요").waitFor();
   await shot(g, "book-draft");
   assert.match(ai.books.at(-1).contents[0].parts[0].text, /어르신: 어릴 때 영도에 살았어요/);
@@ -195,13 +199,13 @@ async function book() {
   await g.evaluate(() => { window.say.push("바다에서 놀았어요"); }); // 마이크가 꺼져 있을 때 넣어, 남긴 뒤에 켜진 마이크가 듣는다
   await btn(g, "이대로 남기기").click();
   // 남긴 뒤에는 봄이가 알려 주고 대화를 이어 간다
-  await g.waitForFunction(() => window.read.at(-1).startsWith("이야기책에 남겼어요"));
+  await g.waitForFunction(() => window.read.at(-1).startsWith("인생 이야기에 남겼어요"));
   await g.getByText("바다에서 놀았어요", { exact: true }).waitFor();
-  assert.equal(await g.getByText("이야기책에 남길까요?").count(), 0);
+  assert.equal(await g.getByText("인생 이야기’에 남길까요?").count(), 0);
   await btn(g, "다 말했어요").click();
   await g.getByText("바다에서 놀았어요 그러셨군요.").waitFor();
   await g.goto("/settings");
-  await g.getByRole("link", { name: "내 이야기책" }).click();
+  await g.getByRole("link", { name: "나의 인생 이야기" }).click();
   // 누르면 뒤로 버튼과 제목 없이 정리한 글이 바로 나온다
   const text = g.getByText("저는 바다를 보면 마음이 놓여요.");
   await text.waitFor();
@@ -226,12 +230,12 @@ async function book() {
   await text.waitFor();
   await back.click();
   await manage();
-  await btn(g, "이야기책 지우기").click();
+  await btn(g, "인생 이야기 지우기").click();
   await btn(g, "지울게요").click();
   await g.getByText("아직 정리한 이야기가 없어요").waitFor();
   const k = await open(1);
   await k.goto("/book");
   await k.getByText("밥 한 끼 같이 먹는 일").waitFor();
   await shot(k, "book-sample");
-  ok("살아온 이야기를 확인하고 이야기책에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
+  ok("살아온 이야기를 확인하고 인생 이야기에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
 }

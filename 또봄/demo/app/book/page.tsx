@@ -21,13 +21,13 @@ export default function Book() {
   const { busy, error: problem, act } = useAction();
   const [view, setView] = useState<"manage" | "child" | null>(null);
   const close = useBack(view !== null, () => setView(null));
-  if (me.admin) return <div className="page"><h1>내 이야기책</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
+  if (me.admin) return <div className="page"><h1>나의 인생 이야기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
   if (!data) return <Loading error={error} reload={reload} />;
   const { page } = data;
   if (page && view === "child") return (
     <div className="page">
       <p className="rounded-2xl bg-honey p-4 font-bold text-umber">미리보기예요. 자녀에게 실제로 보내지 않아요.</p>
-      <h1>{me.nick} 님의 이야기</h1>
+      <h1>{me.nick} 님의 인생 이야기</h1>
       {page.shared ? <Sheet page={page} /> : <p>아직 자녀에게 보여주기를 고르지 않으셨어요.</p>}
     </div>
   );
@@ -40,12 +40,12 @@ export default function Book() {
         <button className="btn line" onClick={() => setView("child")}>자녀가 볼 화면 미리보기</button>
         <Problem text={problem} />
       </section>
-      <Confirm label="이야기책 지우기" ask="지금까지 정리한 글이 모두 지워지고 되돌릴 수 없어요. 지울까요?" yes="지울게요" leaves onYes={async () => { await api("DELETE", "book"); await reload(); close(); }} />
+      <Confirm label="인생 이야기 지우기" ask="지금까지 정리한 글이 모두 지워지고 되돌릴 수 없어요. 지울까요?" yes="지울게요" leaves onYes={async () => { await api("DELETE", "book"); await reload(); close(); }} />
     </div>
   );
   return (
     <div className="page">
-      <h1 className="sr-only">내 이야기책</h1>
+      <h1 className="sr-only">나의 인생 이야기</h1>
       {page ? (
         <>
           <Sheet page={page} />

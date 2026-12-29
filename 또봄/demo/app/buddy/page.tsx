@@ -18,11 +18,11 @@ const SCENE = "[--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.84)] [--t:m
 // 말씀이 없으면 차례로 다시 말을 걸고, 끝까지 없으면 마이크를 끈다. TV 소리를 계속 듣거나 하루 횟수를 쓰지 않게 하려는 것이다. AI를 부르지 않는 정해진 말이다.
 const NUDGES = [(says: string) => `다시 말씀드릴게요. ${says}`, () => "천천히 생각하셔도 돼요. 듣고 있을게요."];
 const REST = "지금은 쉬고 계신가 봐요. 마이크를 끌게요. 또 이야기하고 싶으시면 다시 듣기를 눌러 주세요.";
-const OFFER = "들려주신 이야기는 화면에서 이야기책에 남기기를 누르시면 정리해 드려요.";
+const OFFER = "들려주신 말씀은 화면에서 인생 이야기에 남기기를 누르시면 정리해 드려요.";
 const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
 // 들어오면 봄이가 먼저 소리로 인사한다. 봄이가 말을 마치면 마이크가 저절로 켜져 통화하듯 누르지 않고 말로만 주고받는다. 가장 최근에 주고받은 말만 보여준다.
-// 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다. 회원이 이야기책에 남기기를 누르고 적은 글을 확인한 것만 저장한다.
+// 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다. 회원이 인생 이야기에 남기기를 누르고 적은 글을 확인한 것만 저장한다.
 export default function BuddyTalk() {
   const { me, guest, refresh } = useMe();
   // 손님은 회원 정보가 없어 동의를 저장하지 못한다. 이 화면에 있는 동안만 기억한다.
@@ -39,7 +39,7 @@ export default function BuddyTalk() {
   const [redo, setRedo] = useState(false); // 마지막 말을 다시 말하는 중
   const replay = useRef(false); // 듣던 것을 멈추고 봄이의 말을 다시 들려주는 중
   const now = useRef<Line[]>([]);
-  // 이야기책: 생각이나 살아온 이야기를 들려주시면 남길지 여쭤본다. 거절하시면 이 화면에서는 다시 여쭤보지 않는다.
+  // 인생 이야기: 생각이나 살아온 이야기를 들려주시면 남길지 여쭤본다. 거절하시면 이 화면에서는 다시 여쭤보지 않는다.
   const [offer, setOffer] = useState(false);
   const [page, setPage] = useState<{ text: string; covered: string[] } | null>(null);
   const [writing, setWriting] = useState(false);
@@ -177,7 +177,7 @@ export default function BuddyTalk() {
       await api("POST", "book", page!);
       if (!alive.current) return;
       from.current = now.current.length;
-      resume("이야기책에 남겼어요. 설정에 있는 내 이야기책에서 다시 보실 수 있어요. 또 들려주세요.");
+      resume("인생 이야기에 남겼어요. 설정에 있는 나의 인생 이야기에서 다시 보실 수 있어요. 또 들려주세요.");
     } catch (e) {
       if (alive.current) setBookError(message(e));
     }
@@ -204,7 +204,7 @@ export default function BuddyTalk() {
         <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)] gap-3! p-4! leading-snug">
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
-          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 {guest ? "" : "‘이야기책에 남기기’를 누르신 이야기만 남고, 나머지는 "}남기지 않아요.</p>
+          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 {guest ? "" : "‘인생 이야기에 남기기’를 누르신 이야기만 남고, 나머지는 "}남기지 않아요.</p>
           <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
           {guest ? <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p> : null}
           <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
@@ -248,10 +248,9 @@ export default function BuddyTalk() {
           {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
           {offer && !waiting && !speech.live ? (
             <div className="flex flex-col gap-3 rounded-2xl bg-white p-4">
-              <p className="font-bold">들려주신 이야기를 이야기책에 남길까요?</p>
-              <p>지금까지 적은 글에 합쳐 정리해 드려요.</p>
+              <p className="font-bold">들려주신 말씀을 ‘나의 인생 이야기’에 남길까요?</p>
               <Problem text={bookError} />
-              <button className="btn main" onClick={write}>이야기책에 남기기</button>
+              <button className="btn main" onClick={write}>인생 이야기에 남기기</button>
               <button className="btn line" onClick={refuse}>괜찮아요</button>
             </div>
           ) : null}
