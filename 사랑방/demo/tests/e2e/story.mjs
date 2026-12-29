@@ -84,7 +84,7 @@ export async function daily() {
   // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
   assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
   await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
-  // 카드에서 바로 누르는 것은 좋아요, 댓글, 공유다. 친구 요청은 이름을 눌러 들어간 화면에서 한다
+  // 카드에서 바로 누르는 것은 좋아요와 댓글이다. 친구 요청은 이름을 눌러 들어간 화면에서 한다
   assert.equal(await d.locator("main article").getByText(/친구 요청/).count(), 0);
   // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
   await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().click();
@@ -133,15 +133,12 @@ export async function daily() {
   await btn(d, "내 추억 올리기").click();
   await d.getByText("그 시절이 그립네요.").first().waitFor();
   await shot(d, "memory-old");
-  // 목록에서 좋아요를 누르고 거둔다. 내 글에는 누르는 버튼이 없다. 공유는 주소를 복사한다
+  // 목록에서 좋아요를 누르고 거둔다. 내 글에는 누르는 버튼이 없다. 공유 버튼은 없다
   const cheered = d.getByRole("article").filter({ hasText: "베란다 화분" });
   await cheered.getByRole("button", { name: "좋아요", exact: true, pressed: false }).click();
   await cheered.getByRole("button", { name: "좋아요 1", exact: true, pressed: true }).click();
   await cheered.getByRole("button", { name: "좋아요", exact: true, pressed: false }).waitFor();
-  await d.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.copied = t; } }, configurable: true }); });
-  await btn(cheered, "공유").click();
-  await cheered.getByText("주소를 복사했어요.").waitFor();
-  assert.match(await d.evaluate(() => window.copied), /\/posts\/\d+$/);
+  assert.equal(await btn(cheered, "공유").count(), 0);
   await shot(d, "memory-cheer");
   assert.equal(new URL(d.url()).pathname, "/memory");
   assert.equal(await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByRole("button", { name: /좋아요/ }).count(), 0);
@@ -226,7 +223,7 @@ export async function daily() {
   await btn(d, "이 이야기 지우기").click();
   await btn(d, "지울게요", true).click();
   await d.waitForURL(/memory/);
-  ok("취미 이야기방에 이야기와 사진 올리고 지우기, 그때 그 부산");
+  ok("이야기방에 이야기와 사진 올리고 지우기, 그때 그 부산");
 }
 
 // 실제 인식 서버 대신, 정해진 말을 돌려주는 가짜 인식기로 화면 흐름을 확인한다.

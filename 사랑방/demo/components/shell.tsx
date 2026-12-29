@@ -34,7 +34,7 @@ export function useDraft(on: boolean) {
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
 const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, look: null, deco: [] };
-// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 취미 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
+// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/games", "/welfare", "/scam", "/onboarding"];
 
 const NAV = [

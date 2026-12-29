@@ -88,7 +88,3 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   @keyframes flap { from { transform: scaleY(-1); } }
   @keyframes unfold { from { opacity: 0; transform: perspective(900px) rotateX(-90deg); } }
 }
-
-/* 이야기방만 초록색으로 바꾼다. 같은 이름의 색을 이 안에서만 다른 값으로 쓴다. */
-.leaf { --color-sun: #15803d; --color-bark: #15803d; --color-umber: #1f2937; --color-ink: #111827; --color-soft: #4b5563; --color-wheat: #6b7280; --color-line: #d1d5db; --color-butter: #dcfce7; --color-cream: #f3f4f6; }
-.leaf :is(.main, .bg-sun) { color: #fff; }

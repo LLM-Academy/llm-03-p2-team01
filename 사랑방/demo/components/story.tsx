@@ -38,7 +38,7 @@ const ago = (at: number) => {
   return m < 1 ? "방금 전" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : day.format(at);
 };
 
-// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(좋아요, 댓글, 공유) 순서다. 댓글을 누르면 그 자리에서 모두 펼친다. named: 글쓴이의 이름을 함께 보여준다.
+// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(좋아요, 댓글) 순서다. 댓글을 누르면 그 자리에서 모두 펼친다. named: 글쓴이의 이름을 함께 보여준다.
 export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
   const [open, setOpen] = useState(false);
   const mine = p.author.id === me;

@@ -140,10 +140,10 @@ export default function FreeRoom() {
   const close = useBackClose(adding, () => { setAdding(false); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
   // 올리는 동안에는 올리기만 보여준다.
-  if (adding) return <div className="page leaf grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={async () => { await reload(); setKind("all"); setDone(true); setAdding(false); scrollTo(0, 0); }} /></div>;
+  if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={async () => { await reload(); setKind("all"); setDone(true); setAdding(false); scrollTo(0, 0); }} /></div>;
   const posts = data.posts.filter((p) => kind === "all" || p.room === kind);
   return (
-    <div className="page leaf grow gap-4! pt-0! pb-[12px]!">
+    <div className="page grow gap-4! pt-0! pb-[12px]!">
       <div className="-mx-5 flex flex-col gap-3 border-b border-line bg-white px-5 py-3">
         <div className="flex items-center gap-2">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-butter text-bark"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="m3 12 9-9 9 9M5 10v10a1 1 0 0 0 1 1h3v-6h6v6h3a1 1 0 0 0 1-1V10" /></svg></span>

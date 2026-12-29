@@ -36,14 +36,14 @@ export default function Post() {
   const target = to?.author ?? (mine ? undefined : data.author);
   // 쓰는 동안에는 받은 글과 쓰는 칸만 맨 위에 보여준다. 그만두려면 위의 '뒤로'를 누른다.
   if (writing && target) return (
-    <div className="page leaf grow gap-3! pt-1! pb-0!">
+    <div className="page grow gap-3! pt-1! pb-0!">
       <h1 className="text-[1.2rem]!">{target.nick}{target.admin ? "에게" : " 님께"} 답하기</h1>
       {(to ?? data).text ? <blockquote className="rounded-2xl bg-butter px-4 py-2 leading-snug"><b className="block text-[.95rem] text-umber">{target.nick}{target.admin ? "" : " 님"}의 {to ? "댓글" : "이야기"}</b><span className="line-clamp-2">{(to ?? data).text}</span></blockquote> : null}
       <Composer dictate side pin record={false} audience="사랑방 회원들이 볼 수 있어요." action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); close(true); }} />
     </div>
   );
   return (
-    <div className={`page leaf grow gap-4! pt-1! ${mine ? "" : "pb-0!"}`}>
+    <div className={`page grow gap-4! pt-1! ${mine ? "" : "pb-0!"}`}>
       {data.question ? <p className="font-bold text-bark">{data.question}</p> : data.room ? <p className="font-bold text-bark">이야기방 · {ROOMS[data.room]}</p> : null}
       <article className="flex flex-col gap-4">
         {data.room ? <PersonLink who={data.author} at={data.at} me={me.id} /> : <Name who={data.author} at={data.at} />}
