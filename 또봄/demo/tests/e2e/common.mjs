@@ -8,7 +8,7 @@ export async function backward() {
   const back = k.locator("header").getByText("뒤로");
   const at = (u) => k.waitForURL((x) => x.pathname === u);
   await k.goto("/memory");
-  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("link", { name: /^댓글/ }).click();
+  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^꽃 / }) }).last().getByRole("link", { name: /^댓글/ }).click();
   await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
   const box = k.locator("main textarea");
   const asks = k.getByText("그만 쓰실까요?");
@@ -23,7 +23,7 @@ export async function backward() {
   await back.click();
   await btn(k, "그만 쓸게요").click();
   await at("/memory");
-  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^좋아요/ }) }).last().getByRole("link", { name: /^댓글/ }).click();
+  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^꽃 / }) }).last().getByRole("link", { name: /^댓글/ }).click();
   await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
   await btn(k, "직접 작성할게요").click();
   await back.click();
@@ -59,6 +59,8 @@ export async function backward() {
   await k.locator("header").getByRole("link", { name: /내 소식/ }).click();
   await at("/inbox");
   await k.getByRole("heading", { name: "내 소식" }).waitFor();
+  await k.getByText(/님( 외 \d+분)?이 꽃 (한 송이|\d+송이)를 보냈어요\./).first().waitFor(); // 받은 꽃
+  await shot(k, "inbox-flowers");
   await back.click();
   await at("/");
   await k.goto("/care");

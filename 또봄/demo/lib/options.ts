@@ -29,7 +29,7 @@ export type Help = "109" | "119" | "both" | null;
 // 취미 이야기방의 갈래. 글을 올릴 때 취미와 일상 중에서 고른다. 옛 부산 이야기는 그때 그 부산에 답한 글이다.
 export const ROOMS: Record<string, string> = { hobby: "취미", free: "일상", old: "옛 부산 이야기" };
 // 이야기에 한 번 눌러 보내는 마음. 그림만으로는 뜻을 알기 어려워 늘 말을 함께 쓴다.
-export const CHEERS = { like: { face: "😊", label: "좋아요" }, sad: { face: "😢", label: "슬퍼요" }, angry: { face: "😠", label: "화나요" }, wow: { face: "😮", label: "신기해요" } } as const;
+export const CHEERS = { like: { face: "🌼", label: "꽃 한 송이" }, sad: { face: "😢", label: "슬퍼요" }, angry: { face: "😠", label: "화나요" }, wow: { face: "😮", label: "신기해요" } } as const;
 export type Cheer = keyof typeof CHEERS;
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];
 export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "잘못된 정보 같아요", "정치 이야기예요", "그 밖의 이유"];

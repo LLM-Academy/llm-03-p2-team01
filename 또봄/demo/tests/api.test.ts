@@ -655,7 +655,7 @@ test("이야기방 사진은 하루 스무 장까지다", () => {
   status(409, () => addSnap(db, getUser(db, 1)!, "none"));
 });
 
-test("예시 이야기마다 이웃의 댓글과 좋아요가 있고, 다시 열어도 늘지 않으며 새 소식으로 뜨지 않는다", () => {
+test("예시 이야기마다 이웃의 댓글과 꽃이 있고, 다시 열어도 늘지 않으며 새 소식으로 뜨지 않는다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-")), "talked.sqlite");
   let seen = "";
   for (let k = 0; k < 2; k++) {
