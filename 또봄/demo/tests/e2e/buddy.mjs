@@ -1,6 +1,6 @@
 // [봄이와이야기하기]
 import assert from "node:assert/strict";
-import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
+import { open, btn, shot, shots, listen, ok, ai } from "./kit.mjs";
 
 export async function buddy() {
   const g = await open(3);
@@ -148,6 +148,21 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   assert.equal(await v.evaluate(() => window.mics), 0);
+  // 안내의 제목이 '뒤로' 버튼에 가리지 않고, 보통 크기의 화면에서는 버튼까지 한 번에 보인다
+  const seen = () => Promise.all([v.getByRole("link", { name: "뒤로" }), v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+  const [back, title, later, menu] = await seen();
+  assert.ok(title.y >= back.y + back.height, `제목 ${title.y}, 뒤로 ${back.y + back.height}`);
+  assert.ok(later.y + later.height <= menu.y, `버튼 ${later.y + later.height}, 메뉴 ${menu.y}`);
+  await shot(v, "buddy-guest-consent");
+  if (shots) await v.screenshot({ path: `${shots}/guest-844.png` });
+  await v.setViewportSize({ width: 360, height: 640 });
+  await v.goto("/");
+  await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await v.getByText("AI 회사(미국 구글)").waitFor();
+  await v.waitForTimeout(300);
+  const [back2, title2] = await seen();
+  assert.ok(title2.y >= back2.y + back2.height && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
+  if (shots) await v.screenshot({ path: `${shots}/guest-640.png` });
   await btn(v, "동의하고 이야기하기").click();
   await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
