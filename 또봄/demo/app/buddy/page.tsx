@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Buddy from "@/components/buddy";
 import { HelpCard } from "@/components/buddy-note";
 import { useMe } from "@/components/shell";
-import { useDictation } from "@/components/speech";
-import { api, Listen, message, Problem, readAloud, stopSound } from "@/components/ui";
+import { NOT_HEARD, useDictation } from "@/components/speech";
+import { api, message, Problem, readAloud, stopSound, wakeVoice } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
@@ -13,12 +12,15 @@ const PAUSE = 6000;
 // 한 번에 보내는 글자 수. 인식기는 480자가 넘으면 스스로 마친다(components/speech.ts).
 const [LONG, MAX] = [480, 500];
 
-// 봄이의 말: 왼쪽에 봄이 그림과 듣기 버튼, 오른쪽에 말풍선
-const ROW = "flex w-full flex-wrap items-start gap-2";
-const SAYS = "min-w-[min(8.5rem,100%)] flex-1 rounded-3xl rounded-tl-sm bg-white p-4"; // 큰 글자에서는 그림 아래로 내려간다
-const FACE = "w-[min(3.5rem,20vw)]";
+// 배경 그림(864×2472)은 봄이가 잘리지 않게 크기와 자리를 정한다. --d는 꽃의 지름, --t는 꽃 위쪽 끝의 자리다.
+// 대화 칸 위에 남는 높이(100cqh)에 줄기까지(지름의 1.32배) 들어가게 하고, 자리가 좁으면 줄기만 대화 칸 뒤로 들어간다.
+const SCENE = "[--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.84)] [--t:max(min(3.4rem,100cqh-var(--d)),(100cqh-var(--d)*1.32)*.7)] top-[calc(var(--t)-var(--d)*1.128)] w-[calc(var(--d)*1.671)]";
+// 말씀이 없으면 차례로 다시 말을 걸고, 끝까지 없으면 마이크를 끈다. TV 소리를 계속 듣거나 하루 횟수를 쓰지 않게 하려는 것이다. AI를 부르지 않는 정해진 말이다.
+const NUDGES = [(says: string) => `다시 말씀드릴게요. ${says}`, () => "천천히 생각하셔도 돼요. 듣고 있을게요."];
+const REST = "지금은 쉬고 계신가 봐요. 마이크를 끌게요. 또 이야기하고 싶으시면 다시 듣기를 눌러 주세요.";
+const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
-// 말로만 주고받는다. 눌러서 말하면 봄이가 글과 소리로 대답한다.
+// 들어오면 봄이가 먼저 소리로 인사한다. 봄이가 말을 마치면 마이크가 저절로 켜져 통화하듯 누르지 않고 말로만 주고받는다. 가장 최근에 주고받은 말만 보여준다.
 // 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다.
 export default function BuddyTalk() {
   const { me, guest, refresh } = useMe();
@@ -30,11 +32,39 @@ export default function BuddyTalk() {
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
   const [long, setLong] = useState(false);
-  const redo = useRef(false);
+  const [talking, setTalking] = useState(!me.admin); // 봄이가 소리로 말하는 중
+  const quiet = useRef(0); // 말씀이 없어 다시 말을 건 횟수
+  const [resting, setResting] = useState(false);
+  const [redo, setRedo] = useState(false); // 마지막 말을 다시 말하는 중
+  const replay = useRef(false); // 듣던 것을 멈추고 봄이의 말을 다시 들려주는 중
   const now = useRef<Line[]>([]);
   const alive = useRef(true);
   const foot = useRef<HTMLDivElement>(null);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; stopSound(); }; }, []);
+  // 주소로 바로 열거나 새로 고치면 화면을 누르기 전까지 브라우저가 소리를 막는다. 그때는 처음 누르실 때 인사한다.
+  const [muted, setMuted] = useState(false);
+  const tapped = useRef((e: MouseEvent) => {
+    if ((e.target as Element).closest("a, button")) return;
+    document.removeEventListener("click", tapped.current);
+    setMuted(false);
+    sayNow.current(BUDDY.hello);
+  });
+  const hello = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    alive.current = true;
+    if (!me.admin) hello.current = setTimeout(() => {
+      if (navigator.userActivation?.hasBeenActive ?? true) return sayNow.current(BUDDY.hello);
+      setMuted(true);
+      document.addEventListener("click", tapped.current);
+    }, HELLO_WAIT);
+    const tap = tapped.current;
+    return () => { alive.current = false; clearTimeout(hello.current); document.removeEventListener("click", tap); stopSound(); };
+  }, [me.admin]);
+  // 읽는 사이에 동의나 도움 안내가 바뀔 수 있어, 다 읽었을 때의 최신 상태로 이어 간다.
+  // 도움 전화를 보여줄 때는 전화하시는 말이 들어가지 않게 마이크를 저절로 켜지 않는다. '다시 듣기'를 누르셨을 때(asked)는 켠다.
+  const next = useRef((asked: boolean) => { void asked; });
+  const say = (text: string, asked = false) => { setTalking(true); readAloud(text, () => { setTalking(false); next.current(asked); }); };
+  const sayNow = useRef(say);
+  const says = lines.findLast((l) => !l.me)?.text ?? BUDDY.hello;
   const put = (l: Line[]) => { now.current = l; setLines(l); };
 
   const ask = async () => {
@@ -46,7 +76,7 @@ export default function BuddyTalk() {
       if (r.help) setHelp(r.help);
       if (r.text) {
         put([...now.current, { me: false, text: r.text }]);
-        readAloud(r.text);
+        say(r.text);
       } else setError(`지금은 ${BUDDY.name}가 쉬고 있어요. 조금 뒤에 다시 물어봐 주세요.`);
     } catch (e) {
       if (alive.current) setError(message(e));
@@ -55,24 +85,49 @@ export default function BuddyTalk() {
   };
   const speech = useDictation((said) => {
     // 다시 말하기는 새 말씀이 들어온 뒤에야 마지막 말과 그 대답을 바꾼다. 말씀을 못 들었으면 그대로 남는다.
-    const before = redo.current ? now.current.slice(0, now.current.findLastIndex((l) => l.me)) : now.current;
+    const before = redo ? now.current.slice(0, now.current.findLastIndex((l) => l.me)) : now.current;
+    quiet.current = 0;
     setLong(said.length >= LONG);
     put([...before, { me: true, text: said.slice(0, MAX) }]);
     ask();
-  }, setError, { typing: false, pause: PAUSE });
+  }, (text) => {
+    const again = replay.current;
+    replay.current = false;
+    const last = now.current.findLast((l) => !l.me)?.text ?? BUDDY.hello;
+    if (again && text) say(last, true);
+    else if (text !== NOT_HEARD) setError(text);
+    else if (quiet.current < NUDGES.length) say(NUDGES[quiet.current++](last), true);
+    else { setResting(true); readAloud(REST); }
+  }, { typing: false, pause: PAUSE });
   // 새 말이나 칸이 하단 메뉴에 가리지 않게 따라 내려간다.
   useEffect(() => { if (lines.length || error || asking || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, speech.on]);
   const listen = (again = false) => {
-    redo.current = again;
+    setRedo(again);
+    setTalking(false);
     setError("");
     setLong(false);
     // 아이폰은 누를 때 소리를 한 번 열어 두어야 나중에 대답을 읽을 수 있다.
-    readAloud(" ");
-    stopSound();
+    wakeVoice();
     speech.start();
   };
   // 처음 한 번 AI로 보내는 것과 음성 인식에 함께 동의를 받는다.
-  const go = () => { if (guest ? agreed || me.idOff : me.talk && me.speech) listen(); else { setError(""); setAsking(true); } };
+  const go = () => {
+    // 인사가 마이크로 들어가거나 안내를 읽는 데 방해되지 않게 멈춘다.
+    clearTimeout(hello.current);
+    stopSound();
+    setTalking(false);
+    if (guest ? agreed || me.idOff : me.talk && me.speech) listen(); else { setError(""); setAsking(true); }
+  };
+  useEffect(() => { next.current = (asked) => { if (asked || !help) go(); }; });
+  // 봄이의 말을 다시 듣는다. 마이크가 켜져 있으면 끄고 들려준 뒤 다시 켠다.
+  const hear = () => {
+    clearTimeout(hello.current);
+    document.removeEventListener("click", tapped.current);
+    setMuted(false);
+    quiet.current = 0;
+    setResting(false);
+    if (speech.on) { replay.current = true; speech.stop(); } else say(says, true);
+  };
   const agree = () => {
     setAsking(false);
     listen();
@@ -81,63 +136,66 @@ export default function BuddyTalk() {
   };
 
   if (me.admin) return <div className="page"><h1>{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
-  const last = lines.findLastIndex((l) => l.me);
+  const said = lines.findLast((l) => l.me)?.text;
   const retry = !!error && !!lines.at(-1)?.me;
   return (
-    <div className="page grow">
-      <div className="flex flex-col items-center text-center">
-        <h1>{BUDDY.name}와 이야기하기</h1>
-        <p className="text-soft">{BUDDY.name}는 사람이 아니라 AI예요. 화면을 나가면 나눈 이야기를 기억하지 못해요.</p>
-      </div>
-      <ol className="flex flex-col gap-4">
-        {[{ me: false, text: BUDDY.hello }, ...lines].map((l, i) => l.me ? (
-          <li key={i} className="flex max-w-[92%] flex-col items-end gap-2 self-end">
-            <div className="rounded-3xl rounded-tr-sm bg-bark p-4 text-white"><span className="sr-only">나</span><p>{l.text}</p></div>
-            {/* 잘못 알아들은 말을 고친다. 맨 위에 봄이의 인사가 하나 더 있어 번호가 하나 밀린다. */}
-            {i === last + 1 && !waiting && !speech.on && !asking ? <button className="btn line w-auto!" onClick={() => listen(true)}>다시 말하기</button> : null}
-          </li>
-        ) : (
-          <li key={i} className={ROW}>
-            {/* 듣는 동안에는 봄이의 목소리가 마이크로 들어가지 않게 듣기를 막는다. */}
-            <div className="flex flex-col items-center gap-1"><Buddy className={FACE} /><div inert={speech.on} className={speech.on ? "opacity-50" : ""}><Listen speaker text={l.text} /></div></div>
-            <div className={`${SAYS} text-[1.1rem]`}><span className="sr-only">{BUDDY.name}</span><p>{l.text}</p></div>
-          </li>
-        ))}
-        {waiting ? <li role="status" className={ROW}><Buddy className={FACE} /><p className={`flex items-center gap-3 font-bold ${SAYS}`}><span className="pulse size-4 shrink-0 rounded-full bg-bark" />{BUDDY.name}가 생각하고 있어요</p></li> : null}
-      </ol>
-      {help ? (
-        <HelpCard help={help} />
-      ) : null}
-      {long && !speech.on ? <p role="status" className="rounded-xl bg-cream px-4 py-3">말씀이 길어 여기까지만 전했어요. 나머지는 이어서 말씀해 주세요.</p> : null}
-      <Problem text={error} />
-      {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
-      {speech.on ? (
-        <div className="card">
-          <p role="status" className="flex items-center justify-center gap-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 rounded-full bg-coral" />{speech.ready ? "지금 말씀하세요" : "마이크를 켜고 있어요"}</p>
-          <p className="min-h-16 rounded-xl bg-cream px-4 py-3">{speech.live || <span className="text-soft">천천히 말씀하세요.</span>}</p>
-          <p className="text-center text-soft">말씀을 마치고 잠시 계시면 {BUDDY.name}가 대답해요.</p>
-          <button className="btn main" onClick={speech.stop}>다 말했어요</button>
+    <div className="page relative isolate grow gap-4! overflow-clip bg-[#7d9c48] pt-0! pb-4! [--w:min(100vw,30rem)]">
+      <h1 className="sr-only">{BUDDY.name}와 이야기하기</h1>
+      <div className="relative -z-10 -mx-5 min-h-[calc(var(--w)*.64)] grow" aria-hidden="true">
+        {/* 늘어나는 칸을 바로 재면 크롬에서 높이가 0으로 나와, 그 안을 채운 칸으로 잰다 */}
+        <div className="@container-size absolute inset-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/character/bomi-scene.webp" alt="" width={864} height={2472} className={`absolute left-1/2 max-w-none -translate-x-1/2 ${SCENE}`} />
         </div>
-      ) : asking ? (
+      </div>
+      {help ? <HelpCard help={help} /> : null}
+      {asking ? (
         <div className="card">
           <h2>이야기하기 전에 알려 드려요</h2>
+          <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
           <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 남기지 않아요.</p>
           <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
           {guest ? <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p> : null}
           <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
         </div>
-      ) : waiting ? null : (
-        <button className="btn main min-h-20! text-[1.2rem]" onClick={retry ? ask : go}>
-          {retry ? "다시 물어보기" : (
+      ) : (
+        // 대화 칸. 풀밭이 살짝 비치는 연노란 바탕에 봄이의 말과 내 말을 함께 놓는다. 듣는 동안에도 봄이가 물은 말이 그대로 보인다.
+        <section aria-label="대화" className="flex flex-col gap-2 rounded-3xl border-3 border-sun bg-butter/94 px-5 pt-2 pb-4 shadow-[0_4px_14px_rgb(42_38_32/.25)]">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="font-bold text-umber">AI 말동무 {BUDDY.name}</p>
+            {waiting || speech.live ? null : (
+              <button className="btn flex-col gap-0! px-1! py-1! text-[.95rem] leading-tight text-umber" onClick={hear}>
+                <svg width="30" height="30" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M4 11h5l6-5v16l-6-5H4z" fill="currentColor" /><path d="M19 10.5a5 5 0 0 1 0 7M22 7a10 10 0 0 1 0 14" /></svg>
+                다시 듣기
+              </button>
+            )}
+          </div>
+          {waiting ? <p role="status" className="flex items-center gap-3 text-[1.2rem] font-bold"><span className="pulse size-4 shrink-0 rounded-full bg-bark" />{BUDDY.name}가 생각하고 있어요</p> : <p className="text-[1.2rem] leading-snug font-bold">{says}</p>}
+          {said || speech.live ? (
+            <div className="flex flex-col gap-2 border-t-2 border-sun pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="font-bold text-umber">내 말씀</p>
+                {/* 잘못 알아들은 말을 고친다. 이미 듣고 있으면 다음 말씀이 마지막 말을 대신한다. */}
+                {waiting || speech.live || (speech.on && redo) ? null : <button className="btn line w-auto!" onClick={() => { if (speech.on) setRedo(true); else listen(true); }}>다시 말하기</button>}
+              </div>
+              <p>{speech.live || said}</p>
+            </div>
+          ) : null}
+          {long && !speech.on ? <p role="status" className="rounded-xl bg-white px-4 py-3">말씀이 길어 여기까지만 전했어요. 나머지는 이어서 말씀해 주세요.</p> : null}
+          {error ? <div className="rounded-xl bg-white"><Problem text={error} /></div> : null}
+          {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
+          {speech.on ? (
             <>
-              <svg width="32" height="32" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>
-              눌러서 말하기
+              <p role="status" className="flex items-center gap-3 border-t-2 border-sun pt-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 shrink-0 rounded-full bg-coral" />{!speech.ready ? "마이크를 켜고 있어요" : redo ? "다시 말씀하세요" : "지금 말씀하세요"}</p>
+              {speech.live ? <button className="btn main border-2 border-bark" onClick={speech.stop}>다 말했어요</button> : null}
             </>
-          )}
-        </button>
+          ) : muted ? <p role="status" className="border-t-2 border-sun pt-3 font-bold">화면을 한 번 누르시면 {BUDDY.name}가 인사해요.</p>
+            : waiting || talking ? null : retry ? <button className="btn main border-2 border-bark" onClick={ask}>다시 물어보기</button>
+            : <p role="status" className="border-t-2 border-sun pt-3 font-bold">{resting ? REST : `이어서 이야기하시려면 ‘다시 듣기’를 눌러 주세요.`}</p>}
+        </section>
       )}
-      <div ref={foot} className="scroll-mb-32" />
+      <div ref={foot} className="-mt-4 scroll-mb-36" />
     </div>
   );
 }

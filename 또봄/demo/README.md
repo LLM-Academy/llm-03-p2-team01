@@ -70,7 +70,8 @@ AI는 모두 Gemini(`gemini-3.5-flash-lite`)를 쓴다: 봄이와 이야기하�
 - 봄이와 나눈 이야기는 서버에 저장하지 않고 화면을 나가면 지워진다. 따로 동의를 받으며 한 사람이 하루 50번까지 쓴다. 대답을 받은 것만 세고, 보낸 횟수는 하루 100번에서 따로 막는다(가정, `lib/api.ts`의 `TALK_LIMIT`). 급한 말씀에는 AI와 상관없이 109나 119 전화 버튼을 보여주고, 둘 다 해당하면 119를 위에 두고 함께 보여준다(`lib/buddy.ts`).
 - 마지막으로 한 말은 `다시 말하기`로 바꿀 수 있다. 480자가 넘는 말씀은 거기까지만 보내고 화면에 알린다.
 - 말씀하신 뒤 6초 조용하면 봄이가 저절로 대답한다. 시간은 `app/buddy/page.tsx`의 `PAUSE`에서 바꾼다. 실제 어르신과는 맞춰 보지 않은 가정이다.
-- 봄이 그림은 `public/character/bomi.webp`(원본은 `../character/bomi.png`, `../design/logo/render_logo.mjs`로 만든다), 모양은 `components/buddy.tsx`, 이름과 첫인사는 `lib/options.ts`의 `BUDDY`에서 바꾼다.
+- 봄이 화면에 들어가면 첫인사를 바로 소리로 읽고, 봄이가 말을 마치면 마이크를 저절로 켠다. 말씀이 없으면 두 번까지 다시 말을 걸고, 그래도 없으면 마이크를 끈다. `다시 듣기`를 누르면 이어 간다. 도움 전화를 보여줄 때는 마이크를 저절로 켜지 않는다. 주소를 직접 열거나 새로 고치면 브라우저가 소리를 막으므로 화면을 처음 누를 때 인사한다. 화면에는 가장 최근에 주고받은 말만 보인다.
+- 봄이 그림은 `public/character/`의 `bomi-scene.webp`(대화 화면 배경, 원본 `../character/bomi_background.png`)와 `bomi-face.webp`(가입 화면·홈 버튼, 원본 `../character/bomi.png`)이며 `../design/logo/render_logo.mjs`로 만든다. 이름과 첫인사는 `lib/options.ts`의 `BUDDY`에서 바꾼다.
 - 자동 검사는 가짜 AI 서버를 쓴다. 실제 모델이 부산 사투리와 어르신 말씀을 얼마나 잘 정리하는지는 미확인이다.
 
 ## 복지 소식 받기 (선택)
