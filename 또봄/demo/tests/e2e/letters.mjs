@@ -69,20 +69,19 @@ export async function letters({ a, b, box }) {
   // 누르면 편지지가 펼쳐지고 읽어 준다. 끝까지 읽으면 다음 편지가 저절로 열린다
   const sheet = r.getByRole("heading", { name: "정호 님이 보낸 편지" });
   await seal.click();
+  await r.locator(".opening").waitFor();
+  assert.ok(await r.evaluate(() => { // 접힌 편지지는 넓은 화면에서도 봉투보다 좁다
+    const [slip, box] = [".slip", ".cover"].map((q) => document.querySelector(q).getBoundingClientRect());
+    return slip.width < box.width;
+  }));
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.filter((t) => t.includes("저는 어묵 가게요.")).length === 1);
-  await shot(r, "letter");
   // 편지는 '뒤로' 줄과 하단 메뉴 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
   const middle = () => r.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const paper = document.querySelector("article").parentElement.getBoundingClientRect();
     return (paper.top + paper.bottom) / 2 - (box("header").bottom + box("nav").top) / 2;
   });
-  await r.waitForFunction(() => { // 다 펼쳐진 편지지는 봉투의 정가운데에 있다
-    const [paper, cover] = [document.querySelector("article"), document.querySelector("article").previousElementSibling].map((e) => e.getBoundingClientRect());
-    return Math.abs(paper.top + paper.bottom - cover.top - cover.bottom) < 2 && Math.abs(paper.left + paper.right - cover.left - cover.right) < 2 && paper.height > 100 && cover.width < paper.width;
-  });
-  await r.waitForTimeout(1200);
   await shot(r, "letter");
   assert.ok(Math.abs(await middle()) <= 4, `편지가 가운데에서 ${await middle()}px 벗어났다`);
   await r.evaluate(() => window.now.onend());
@@ -158,6 +157,11 @@ export async function letters({ a, b, box }) {
   const [wipe, keep] = await Promise.all(["지우기", "아니요"].map((name) => own.getByRole("group").getByRole("button", { name }).boundingBox()));
   assert.ok(wipe.y === keep.y && wipe.width === keep.width && wipe.height === keep.height && wipe.height >= 80, "지우기와 아니요는 차단하기와 같은 크기로 나란히");
   assert.equal(await erase.count(), 1); // 눌러도 버튼은 그대로 있다
+  // 듣기는 받은 편지에만 있다
+  const mine = r.getByRole("listitem").filter({ hasText: "내가 보낸 편지" }), got = r.getByRole("listitem").filter({ has: r.getByRole("button", { name: "신고", exact: true }) });
+  assert.ok(await mine.count() && await got.count());
+  assert.equal(await mine.getByRole("button", { name: "듣기" }).count(), 0);
+  assert.equal(await got.getByRole("button", { name: "듣기" }).count(), await got.count());
   await shot(r, "letters-erase");
   await own.getByRole("group").getByRole("button", { name: "지우기" }).click();
   await own.waitFor({ state: "detached" });
@@ -194,6 +198,10 @@ export async function letters({ a, b, box }) {
   for (const [who, text, key] of [[r, "몇 시에 갈까요?", "ask"], [b, "장바구니 챙길게요.", "later"]]) assert.ok((await who.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text, key } })).ok());
   await r.goto("/letters");
   await row.click();
+  await r.locator(".cover").waitFor();
+  const closed = await r.locator(".cover").boundingBox();
+  await r.locator(".opening").waitFor();
+  assert.deepEqual(await r.locator(".cover").boundingBox(), closed); // 큰 봉투가 있던 자리에서 그대로 열린다
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.some((t) => t.includes("장바구니 챙길게요.")));
   await shot(r, "letter-auto");
