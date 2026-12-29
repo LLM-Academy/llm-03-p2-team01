@@ -30,7 +30,7 @@ export default function Settings() {
       <h1>설정</h1>
       {me.admin ? <p>운영자 계정에는 회원 설정이 없어요.</p> : (
         <>
-          {/* 내 정보와 자녀 연락처 등록까지 한 화면에 보이게, 남는 높이를 자녀 연락처 칸이 채운다. 11.9rem은 제목과 하단 메뉴의 높이다. */}
+          {/* 내 정보와 자녀 연락처 등록까지 한 화면에 보이게, 남는 높이를 자녀 연락처 칸이 채운다. 10.9rem은 제목과 하단 메뉴의 높이다. */}
           <div className="-mt-2 flex min-h-[calc(100svh-10.9rem-env(safe-area-inset-bottom))] flex-col gap-3">
           <section aria-label="내 정보" className="card gap-3!">
             <div className="flex items-center gap-4">
