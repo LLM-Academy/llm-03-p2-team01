@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BUDDY } from "@/lib/options";
-import Buddy from "./buddy";
+import { BuddyFace } from "./buddy";
 import Portrait from "./portrait";
+import { wakeVoice } from "./ui";
 
 const FACES = [{ id: 2, nick: "정호", admin: false }, { id: 5, nick: "순자", admin: false }];
 
@@ -16,14 +17,15 @@ const Name = ({ label, note }: { label: string; note: string }) => (
 );
 
 // 홈 맨 위의 한 칸, 한 칸, 두 칸. 운영자에게는 봄이와 이웃 만나기가 빠진다.
-// 높이는 화면에서 윗줄과 하단 메뉴(합쳐서 10.6rem)를 뺀 만큼이라, 첫 화면이 네 칸으로 가득 찬다. 낮은 화면에서는 그림이 작아진다.
+// 높이는 화면에서 윗줄과 하단 메뉴(합쳐서 9.1rem)를 뺀 만큼이라, 첫 화면이 네 칸으로 가득 찬다. 낮은 화면에서는 그림이 작아진다.
 export default function HomeTabs({ admin }: { admin: boolean }) {
   return (
-    <nav aria-label="오늘의 이야기" className={`grid auto-rows-fr grid-cols-2 gap-3 ${admin ? "min-h-48" : "min-h-[calc(100svh-10.6rem-env(safe-area-inset-bottom))]"}`}>
+    <nav aria-label="오늘의 이야기" className={`grid auto-rows-fr grid-cols-2 gap-3 ${admin ? "min-h-48" : "min-h-[calc(100svh-9.1rem-env(safe-area-inset-bottom))]"}`}>
       {admin ? null : (
         <>
-          <Link href="/buddy" className={`${WIDE} bg-sun text-ink active:bg-gold`}>
-            <Buddy className="w-[min(140px,16svh,38%)] shrink-0" />
+          {/* 들어가자마자 봄이가 소리로 인사할 수 있게, 누른 순간에 소리를 열어 둔다 */}
+          <Link href="/buddy" onClick={wakeVoice} className={`${WIDE} bg-sun text-ink active:bg-gold`}>
+            <BuddyFace className="w-[min(140px,16svh,38%)] shrink-0" />
             <Name label={`${BUDDY.name}와 이야기하기`} note="심심할 때 AI 말동무" />
           </Link>
           {/* 진한 바탕과 이웃 얼굴로 눈에 띄게 한다 */}

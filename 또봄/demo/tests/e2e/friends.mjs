@@ -12,8 +12,8 @@ export async function friends(s) {
   await a.goto("/friends");
   await a.locator("[aria-controls=finder]").filter({ hasText: "받은 요청 1개" }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
-  const sizeOf = (name) => a.getByRole("heading", { name, exact: true }).evaluate((e) => getComputedStyle(e).fontSize);
-  assert.equal(await sizeOf("내 친구"), await sizeOf("친구"));
+  // 제목은 맨 위의 '내 친구' 하나다
+  assert.deepEqual(await a.getByRole("heading", { name: /^(내 )?친구$/ }).allTextContents(), ["내 친구"]);
   await shot(a, "friends-folded");
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");
@@ -34,6 +34,9 @@ export async function friends(s) {
   await a.goto("/friends");
   await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
   assert.equal(await a.locator("[aria-controls=finder]").count(), 0); // 받은 요청이 없으면 친구 요청 상자도 없다
+  // 받은 요청이 없으면 제목 바로 아래에 친구 목록이 온다
+  const title = await a.getByRole("heading", { name: "내 친구", exact: true }).boundingBox(), first = await a.locator("main li").first().boundingBox();
+  assert.ok(first.y - title.y - title.height < 60, "친구 목록이 제목 바로 아래에 있어야 한다");
   await shot(a, "friends-none");
   await b.goto("/friends");
   await b.locator("[aria-controls=finder]").click();

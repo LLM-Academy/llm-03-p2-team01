@@ -13,6 +13,12 @@ export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
 export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [] };
 const fake = http.createServer((req, res) => {
+  // 정부24 혜택
+  if (req.method === "GET") {
+    const row = req.url.includes("supportConditions") ? { JA0110: 65, JA0111: 120 } : { 서비스명: "가짜 보행기 지원", 서비스목적요약: "어르신께 보행기를 드려요", 지원대상: "만 65세 이상", 소관기관명: "보건복지부", 소관기관유형: "중앙행정기관", 사용자구분: "개인", 서비스분야: "보건·의료", 상세조회URL: "https://plus.gov.kr/test", 전화문의: "보건복지상담센터/129", 신청기한: "상시신청", 수정일시: "20261201000000" };
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ totalCount: 1, data: [{ 서비스ID: "1", ...row }] }));
+  }
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
     const asked = JSON.parse(body);
@@ -48,7 +54,7 @@ export const ok = (t) => console.log("✔", t);
 
 export async function start() {
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (out += d));
   server.stderr.on("data", (d) => (out += d));
   for (let i = 0; ; i++) {

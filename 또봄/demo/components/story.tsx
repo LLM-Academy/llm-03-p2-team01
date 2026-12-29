@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { useState } from "react";
+import { fold } from "@/lib/fold";
 import { ROOMS } from "@/lib/options";
 import { Cheers, TOOL } from "./cheers";
 import { House, Listen, Loading, Name, PostPhoto, Said, useApi, type Person, type PostView, type Voice } from "./ui";
@@ -44,6 +45,8 @@ const ago = (at: number) => {
 // 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(좋아요, 댓글) 순서다. 댓글을 누르면 그 자리에서 모두 펼친다. named: 글쓴이의 이름을 함께 보여준다.
 export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const short = p.text ? fold(p.text) : null;
   const mine = p.author.id === me;
   // 종류는 누르는 것이 아니므로 버튼처럼 보이지 않게 때 옆에 글로 적는다.
   const when = <>{ago(p.at)}{p.room ? <> · <b className="text-umber">{ROOMS[p.room]}</b></> : null}</>;
@@ -55,8 +58,13 @@ export function Story({ post: p, me, onDone, named = false }: { post: PostView; 
           <Link href={`/people/${p.author.id}`} className="flex flex-wrap items-center justify-between gap-2" aria-label={mine ? "내가 올린 글 모아 보기" : `${p.author.nick} 님이 올린 글과 친구 요청`}><span className="flex min-w-[min(7rem,100%)] flex-1 items-center gap-2.5">{who}</span><See mine={mine} /></Link>
         ) : <div className="flex items-center gap-2.5">{who}</div>}
       </div>
-      {p.prompt ? <p className="text-soft">{p.prompt}</p> : null}
-      <div className="flex flex-col gap-2 text-[1.25rem] leading-normal text-ink"><Said text={p.text} voice={p.voice} read={false} /></div>
+      {p.prompt ? <p className="text-soft">이야깃거리 · {p.prompt}</p> : null}
+      <div className="flex flex-col gap-2 text-[1.25rem] leading-normal text-ink">
+        {/* 이야기를 누르면 글을 연 화면으로 간다 */}
+        {p.text ? <Link href={`/posts/${p.id}`} className="block rounded-xl whitespace-pre-line active:bg-butter">{more ? p.text : (short ?? p.text)}</Link> : null}
+        {short ? <button type="button" className="btn line self-start text-[1rem]" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "접기" : "더보기"}</button> : null}
+        <Said text={null} voice={p.voice} read={false} />
+      </div>
       <PostPhoto post={p} />
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <Cheers post={p} onDone={onDone}>

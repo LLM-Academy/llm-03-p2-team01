@@ -31,7 +31,7 @@ export async function meet() {
   // 차단한 이웃은 친구 탭 오른쪽 위에서 보고 푼다
   assert.equal((await m.request.post("/api/blocks", { data: { userId: 5 } })).status(), 200);
   await m.goto("/friends");
-  const [top, list] = [await m.getByRole("heading", { name: "친구", exact: true }).boundingBox(), await btn(m, "차단한 이웃").boundingBox()];
+  const [top, list] = [await m.getByRole("heading", { name: "내 친구", exact: true }).boundingBox(), await btn(m, "차단한 이웃").boundingBox()];
   assert.ok(list.x > top.x + top.width && Math.abs(list.y + list.height / 2 - top.y - top.height / 2) < 12, "차단한 이웃 자리");
   await shot(m, "friends-top");
   await btn(m, "차단한 이웃").click();
