@@ -105,13 +105,22 @@ export async function letters({ a, b, box }) {
   }));
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.filter((t) => t.includes("저는 어묵 가게요.")).length === 1);
-  // 편지는 '뒤로' 줄과 하단 메뉴 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
+  // 편지는 '뒤로' 줄과 버튼 줄 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
   const middle = () => r.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const paper = document.querySelector("article").parentElement.getBoundingClientRect();
-    return (paper.top + paper.bottom) / 2 - (box("header").bottom + box("nav").top) / 2;
+    return (paper.top + paper.bottom) / 2 - (box("header").bottom + document.querySelector("main .sticky.mt-auto").getBoundingClientRect().top) / 2;
   });
   await shot(r, "letter");
+  // 편지와 버튼이 화면을 내리지 않아도 모두 보인다. 길면 글자를 줄이되 22px보다 작게 하지 않는다
+  for (const [width, height] of [[390, 844], [390, 740], [360, 740]]) {
+    await r.setViewportSize({ width, height });
+    await r.waitForTimeout(100);
+    assert.ok(await r.evaluate(() => document.body.offsetHeight <= innerHeight), `${width}x${height}에서 새 편지가 넘친다`);
+    const row = await Promise.all(["다시 듣기", "멈추기", "천천히 듣기", "다 봤어요"].map((n) => btn(r, n, true)).map(async (x) => (await x.count()) ? x.boundingBox() : null));
+    assert.equal(new Set(row.filter(Boolean).map((x) => x.y)).size, 1, "듣기와 다 봤어요는 한 줄");
+  }
+  await r.setViewportSize({ width: 390, height: 844 });
   assert.ok(Math.abs(await middle()) <= 4, `편지가 가운데에서 ${await middle()}px 벗어났다`);
   await r.evaluate(() => window.now.onend());
   await r.getByText("다음 편지를 보여 드릴게요.").waitFor();
