@@ -10,7 +10,7 @@ import { games } from "./e2e/games.mjs";
 import { home, news } from "./e2e/home.mjs";
 import { join } from "./e2e/join.mjs";
 import { open, problems, report, start, stop } from "./e2e/kit.mjs";
-import { letters } from "./e2e/letters.mjs";
+import { letters, welfare } from "./e2e/letters.mjs";
 import { meet } from "./e2e/meet.mjs";
 import { admin, care } from "./e2e/settings.mjs";
 import { daily, dictation, voice } from "./e2e/story.mjs";
@@ -20,7 +20,7 @@ const features = {
   게임방: [games],
   취미이야기방: [voice, daily, dictation],
   친구: [friends],
-  편지함: [letters],
+  편지함: [welfare, letters],
   새이웃만나기: [meet],
   노래잔치: [festival],
   봄이와이야기하기: [buddy],
@@ -29,7 +29,7 @@ const features = {
   공통: [backward, narrow],
 };
 // 앞 검사가 만든 글이나 편지함을 이어서 쓰는 검사
-const needs = new Map([[letters, [friends]], [narrow, [voice, friends, letters]]]);
+const needs = new Map([[letters, [friends, welfare]], [narrow, [voice, friends, welfare, letters]]]);
 
 const names = process.argv.slice(2).map((n) => n.normalize("NFC"));
 const wrong = names.filter((n) => !Object.hasOwn(features, n));
@@ -44,7 +44,7 @@ try {
   const [a, b, op] = await Promise.all([open(1), open(2), open(9)]);
   const s = { a, b, op };
   const inOrder = async (list) => { for (const f of list) if (picked.has(f)) await f(s); };
-  await inOrder([home, games, voice, friends, letters]);
+  await inOrder([home, games, voice, friends, welfare, letters]);
   // 서로 다른 회원으로 하는 검사는 한꺼번에 한다. 잔치와 안부 알림은 같은 화면을 이어 쓴다
   await Promise.all([[festival, care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet]].map(inOrder));
   await inOrder([narrow]);

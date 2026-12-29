@@ -49,7 +49,7 @@ export default function FriendsPage() {
   return (
     <div className="page">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h1>친구</h1>
+        <h1>내 친구</h1>
         {me.admin ? null : <button className="btn plain ml-auto" aria-expanded={blocked} aria-controls="blocked" onClick={() => setBlocked(!blocked)}>{blocked ? "차단한 이웃 접기" : "차단한 이웃"}</button>}
       </div>
       <section id="blocked" aria-label="차단한 이웃" hidden={!blocked}>{blocked ? <Blocked onFree={reload} /> : null}</section>
@@ -61,7 +61,7 @@ export default function FriendsPage() {
       {data.requests.map((r) => (
         <article key={r.id} className="card">
           <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
-          <p>“{r.greeting}”</p>
+          {r.greeting ? <p>“{r.greeting}”</p> : null}
           <button className="btn main" disabled={busy} onClick={() => (me.verified ? answer(r.id, r.user.nick, "accept") : router.push("/verify?back=/friends"))}>친구 할래요</button>
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, r.user.nick, "reject")}>다음에요</button>
         </article>
@@ -70,13 +70,12 @@ export default function FriendsPage() {
       </div>
       ) : null}
       <Problem text={problem} />
-      <section>
-        <h2 className="text-[1.5rem]!">내 친구</h2>
+      <section aria-label="친구 목록" className="-mt-3">
         {data.friends.length ? (
-          // 메신저의 친구 목록처럼 상자와 간격 없이 한 줄에 한 사람씩 붙여 놓는다. 누르면 바로 대화방으로 간다.
-          <ul className="-mx-5 mt-3 bg-white py-2">
+          // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 편지함과 같은 선으로 나눈다. 누르면 바로 대화방으로 간다.
+          <ul className="-mx-5 border-y border-line bg-white">
             {data.friends.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-3 px-5">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 border-b border-line px-5 py-1 last:border-0">
                 <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
                   <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
                   <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
@@ -85,7 +84,7 @@ export default function FriendsPage() {
               </li>
             ))}
           </ul>
-        ) : <p className="pt-2 text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
+        ) : <p className="text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
       {data.sent.length ? <section><h2>보낸 요청</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
     </div>

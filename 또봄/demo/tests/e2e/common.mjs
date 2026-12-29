@@ -53,16 +53,7 @@ export async function backward() {
   await back.click();
   await at("/");
   await k.getByRole("link", { name: /새 이웃 만나기/ }).click();
-  await btn(k, "친구 요청").click();
-  await k.getByText("님께 보낼 인사").waitFor();
-  await back.click();
-  await btn(k, "다음 이웃").waitFor();
   // 휴대폰 뒤로 가기도 열린 칸만 닫고, 한 번 더 누르면 앞 화면으로 간다
-  await btn(k, "친구 요청").click();
-  await k.getByText("님께 보낼 인사").waitFor();
-  await k.evaluate(() => history.back());
-  await btn(k, "다음 이웃").waitFor();
-  assert.equal(new URL(k.url()).pathname, "/meet");
   await btn(k, "신고·차단").click();
   await btn(k, "닫기").waitFor();
   await k.evaluate(() => history.back());
@@ -98,7 +89,7 @@ export async function narrow({ postId, box }) {
       await pg.locator("h1, article, ol").first().waitFor();
       // 친구 요청 상자는 받은 요청이 있을 때만 있다
       if (url === "/friends") for (const c of ["blocked", "finder"]) { const box = pg.locator(`[aria-controls=${c}]`); if (c === "blocked" || await box.count()) await box.click(); }
-      if (url === "/memory") { await btn(pg, "옛 부산 이야기 보기").click(); if (i) await btn(pg, "글쓰기").click(); }
+      if (url === "/memory") { await btn(pg, "이 주제로 이야기하기").waitFor(); if (i) await btn(pg, "글쓰기").click(); }
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
       assert.equal(await pg.locator("header").count(), ["/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
       const inner = !["/", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding"].includes(url);

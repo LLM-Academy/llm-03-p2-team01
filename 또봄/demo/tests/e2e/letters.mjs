@@ -2,6 +2,35 @@
 import assert from "node:assert/strict";
 import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
 
+// 편지함 맨 위의 복지 소식 알리미. 읽기만 하고, 편지 봉투 없이 내용이 바로 보인다
+export async function welfare() {
+  const w = await open(1);
+  await w.goto("/letters");
+  const row = w.locator("main").getByRole("listitem").first();
+  await row.getByText("복지 소식 알리미").waitFor();
+  await row.getByText("개의 새 소식").waitFor();
+  await shot(w, "mailbox-welfare");
+  await row.getByRole("link").click();
+  await w.waitForURL(/letters\/welfare$/);
+  await w.getByRole("heading", { name: "복지 소식 알리미" }).waitFor();
+  await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
+  // 정부24에서 받은 혜택은 맨 아래에 하나 온다
+  await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
+  const news = await w.getByRole("article").count();
+  const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
+  assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");
+  assert.equal(await w.getByRole("textbox").count() + await w.getByRole("button", { name: /편지|쓰기|말로|차단|신고|나가기/ }).count(), 0);
+  await shot(w, "welfare");
+  await w.locator("header").getByRole("link", { name: "뒤로" }).click();
+  await w.waitForURL(/letters$/);
+  await row.getByText("복지 소식 알리미").waitFor();
+  await row.getByText("개의 새 소식").waitFor({ state: "detached" });
+  await w.goto("/welfare"); // 예전 주소도 대화방으로 간다
+  await w.waitForURL(/letters\/welfare$/);
+  await w.context().close();
+  ok("복지 소식 알리미");
+}
+
 export async function letters({ a, b, box }) {
   await btn(b, "편지 쓰기").click();
   await btn(b, "눌러서 말로 쓰기").waitFor();
@@ -69,20 +98,19 @@ export async function letters({ a, b, box }) {
   // 누르면 편지지가 펼쳐지고 읽어 준다. 끝까지 읽으면 다음 편지가 저절로 열린다
   const sheet = r.getByRole("heading", { name: "정호 님이 보낸 편지" });
   await seal.click();
+  await r.locator(".opening").waitFor();
+  assert.ok(await r.evaluate(() => { // 접힌 편지지는 넓은 화면에서도 봉투보다 좁다
+    const [slip, box] = [".slip", ".cover"].map((q) => document.querySelector(q).getBoundingClientRect());
+    return slip.width < box.width;
+  }));
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.filter((t) => t.includes("저는 어묵 가게요.")).length === 1);
-  await shot(r, "letter");
   // 편지는 '뒤로' 줄과 하단 메뉴 사이의 가운데에 오고, 다 읽었다는 안내가 나와도 움직이지 않는다
   const middle = () => r.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const paper = document.querySelector("article").parentElement.getBoundingClientRect();
     return (paper.top + paper.bottom) / 2 - (box("header").bottom + box("nav").top) / 2;
   });
-  await r.waitForFunction(() => { // 다 펼쳐진 편지지는 봉투의 정가운데에 있다
-    const [paper, cover] = [document.querySelector("article"), document.querySelector("article").previousElementSibling].map((e) => e.getBoundingClientRect());
-    return Math.abs(paper.top + paper.bottom - cover.top - cover.bottom) < 2 && Math.abs(paper.left + paper.right - cover.left - cover.right) < 2 && paper.height > 100 && cover.width < paper.width;
-  });
-  await r.waitForTimeout(1200);
   await shot(r, "letter");
   assert.ok(Math.abs(await middle()) <= 4, `편지가 가운데에서 ${await middle()}px 벗어났다`);
   await r.evaluate(() => window.now.onend());
@@ -158,6 +186,11 @@ export async function letters({ a, b, box }) {
   const [wipe, keep] = await Promise.all(["지우기", "아니요"].map((name) => own.getByRole("group").getByRole("button", { name }).boundingBox()));
   assert.ok(wipe.y === keep.y && wipe.width === keep.width && wipe.height === keep.height && wipe.height >= 80, "지우기와 아니요는 차단하기와 같은 크기로 나란히");
   assert.equal(await erase.count(), 1); // 눌러도 버튼은 그대로 있다
+  // 듣기는 받은 편지에만 있다
+  const mine = r.getByRole("listitem").filter({ hasText: "내가 보낸 편지" }), got = r.getByRole("listitem").filter({ has: r.getByRole("button", { name: "신고", exact: true }) });
+  assert.ok(await mine.count() && await got.count());
+  assert.equal(await mine.getByRole("button", { name: "듣기" }).count(), 0);
+  assert.equal(await got.getByRole("button", { name: "듣기" }).count(), await got.count());
   await shot(r, "letters-erase");
   await own.getByRole("group").getByRole("button", { name: "지우기" }).click();
   await own.waitFor({ state: "detached" });
@@ -195,6 +228,10 @@ export async function letters({ a, b, box }) {
   for (const [who, text, key] of [[r, "몇 시에 갈까요?", "ask"], [b, "장바구니 챙길게요.", "later"]]) assert.ok((await who.request.post(`/api/mailbox/${box.split("/").at(-1)}/letters`, { data: { text, key } })).ok());
   await r.goto("/letters");
   await row.click();
+  await r.locator(".cover").waitFor();
+  const closed = await r.locator(".cover").boundingBox();
+  await r.locator(".opening").waitFor();
+  assert.deepEqual(await r.locator(".cover").boundingBox(), closed); // 큰 봉투가 있던 자리에서 그대로 열린다
   await sheet.waitFor();
   await r.waitForFunction(() => window.read.some((t) => t.includes("장바구니 챙길게요.")));
   await shot(r, "letter-auto");

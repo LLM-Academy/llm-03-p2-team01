@@ -14,8 +14,7 @@ export async function voice(s) {
     const up = await btn(a, "글쓰기").boundingBox();
     assert.ok(up.height < 70 && up.y + up.height <= lowerMenu.y && lowerMenu.y - up.y - up.height < 20, `올리기 버튼 자리 ${to}: ${up.y}`);
   }
-  await btn(a, "옛 부산 이야기 보기").click();
-  await btn(a, "내 추억 말하기").click();
+  await btn(a, "이 주제로 이야기하기").click();
   // 말로 쓰기와 직접 작성은 좌우로 나란히 있고, 목소리를 그대로 올리는 버튼은 없다
   const [say, type] = [await btn(a, "눌러서 말로 쓰기").boundingBox(), await btn(a, "직접 작성할게요").boundingBox()];
   assert.ok(say.y === type.y && say.height === type.height && say.x + say.width < type.x, "말로 쓰기와 직접 작성 자리");
@@ -31,7 +30,7 @@ export async function voice(s) {
     await new Promise((done) => { r.onstop = done; r.stop(); });
     stream.getTracks().forEach((t) => t.stop());
     const mediaId = (await (await fetch("/api/media?purpose=talk&ms=1600", { method: "POST", body: new Blob(parts, { type: r.mimeType }) })).json()).id;
-    const promptId = (await (await fetch("/api/memory")).json()).today;
+    const promptId = (await (await fetch("/api/memory")).json()).topic.id;
     const body = JSON.stringify({ text: "", mediaId, promptId, key: crypto.randomUUID() });
     return Promise.all([1, 2].map(() => fetch("/api/posts", { method: "POST", headers: { "content-type": "application/json" }, body }).then((x) => x.status)));
   });
@@ -56,9 +55,16 @@ export async function voice(s) {
   await b.goto(`/posts/${postId}`);
   // 답장 쓰기는 글을 내리지 않아도 보이고, 누르면 쓰는 칸이 첫 화면에 열린다
   assert.ok(await btn(b, "댓글 쓰기").evaluate((e) => { const r = e.getBoundingClientRect(); return scrollY === 0 && r.top > 0 && r.bottom < innerHeight; }));
+  // 좋아요, 댓글 쓰기, 친구 버튼은 세로형 칸으로 한 줄에 있다
+  const tiles = await Promise.all([b.getByRole("button", { name: /^좋아요/ }).first(), btn(b, "댓글 쓰기")].map((x) => x.boundingBox()));
+  assert.ok(tiles[0].y === tiles[1].y && tiles.every((t) => t.height >= 110), "세로형 버튼 자리");
   await btn(b, "댓글 쓰기").click();
   assert.ok(await btn(b, "눌러서 말로 쓰기").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight / 2 + 100));
   await btn(b, "직접 작성할게요").click();
+  // 올리기 버튼은 쓰기 전부터 쓰는 칸 바로 밑에 있어 글자판(약 340px)에 가리지 않는다
+  assert.ok(await btn(b, "댓글 올리기").evaluate((e) => { const r = e.getBoundingClientRect(), t = document.querySelector("textarea").getBoundingClientRect(); return r.top >= t.bottom && r.top - t.bottom < 30 && r.bottom < 500; }));
+  await btn(b, "댓글 올리기").click();
+  await b.getByText("하고 싶은 말을 먼저 써 주세요.").waitFor();
   await b.getByRole("textbox").fill("저희도 그래요. 먼저 전화해 보셨어요?");
   // 쓰고 나면 올리기 버튼이 화면을 내리지 않아도 하단 메뉴 위에 보인다
   assert.ok(await btn(b, "댓글 올리기").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= document.querySelector("nav").getBoundingClientRect().top; }));
@@ -130,14 +136,48 @@ export async function daily() {
   await d.getByRole("status").getByText("이야기를 올렸어요.").waitFor();
   await d.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." }).getByText("일상", { exact: true }).waitFor();
   assert.equal(await d.getByRole("group").count(), 1); // 위에서 고르는 것은 종류 하나다
-  await btn(d, "옛 부산 이야기 보기").click();
-  await d.getByText("실제 사진이 아니에요").waitFor();
-  await btn(d, "내 추억 말하기").click();
+  // 오늘의 이야깃거리는 목록 맨 위에 있고, 누르면 사진과 종류를 고르지 않고 바로 쓴다
+  const { topic } = await (await d.request.get("/api/memory")).json();
+  const today = d.getByRole("region", { name: "오늘의 이야깃거리" });
+  await today.getByRole("heading", { name: topic.text }).waitFor();
+  assert.ok((await today.boundingBox()).y < (await d.getByRole("article").first().boundingBox()).y);
+  // 이웃의 글이 밀리지 않게 작게 둔다
+  assert.ok((await today.boundingBox()).height < 150);
+  // 옛 부산 이야기는 누른 뒤에 보이고, 쓰는 칸이 열리면 감춘다
+  const old = { id: 101, topic: "영도다리", room: "old", text: "영도다리가 들리는 모습을 보신 적 있으세요?", story: "1934년에 놓인 영도다리는 배가 지나가도록 다리 한쪽을 들어 올렸어요. 1966년에 멈췄다가 2013년, 47년 만에 다시 움직였어요." };
+  const p = await d.context().newPage();
+  await p.route("**/api/room", async (r) => { const response = await r.fetch(); await r.fulfill({ response, json: { ...(await response.json()), topic: old } }); });
+  await p.goto("/memory");
+  await btn(p, "이 주제로 이야기하기").waitFor();
+  assert.equal(await p.getByText(old.story).count(), 0);
+  await btn(p, "이 주제로 이야기하기").click();
+  await p.getByText("실제 사진이 아닌 그림이에요.").waitFor();
+  for (const height of [740, 844]) { await p.setViewportSize({ width: 390, height }); assert.ok(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `옛 부산 이야기: 높이 ${height}에서 넘친다`); }
+  await shot(p, "topic-old");
+  await btn(p, "직접 작성할게요").click();
+  await p.getByText(old.story).waitFor({ state: "hidden" });
+  // 닫으면 그날은 다시 열어도 보이지 않고, 다음 날 다시 나온다
+  const strip = p.getByRole("region", { name: "오늘의 이야깃거리" });
+  await p.goto("/memory");
+  await btn(strip, "닫기").click();
+  assert.equal(await strip.count(), 0);
+  await p.reload();
+  await p.getByRole("article").first().waitFor();
+  assert.equal(await strip.count(), 0);
+  await p.evaluate(() => localStorage.setItem("ttobom-topic-closed", "2020-01-01"));
+  await p.reload();
+  await strip.waitFor();
+  await p.close();
+  await btn(today, "이 주제로 이야기하기").click();
+  await d.getByRole("heading", { name: topic.text }).waitFor();
+  assert.equal(await d.getByRole("article").count(), 0);
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("그 시절이 그립네요.");
-  await btn(d, "내 추억 올리기").click();
-  await d.getByText("그 시절이 그립네요.").first().waitFor();
-  await shot(d, "memory-old");
+  for (const height of [740, 844]) { await d.setViewportSize({ width: 390, height }); assert.ok(await d.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `이야깃거리 쓰기: 높이 ${height}에서 넘친다`); }
+  await shot(d, "memory-topic");
+  await btn(d, "이야기 올리기", true).click();
+  await d.getByRole("article").filter({ hasText: "그 시절이 그립네요." }).getByText(`이야깃거리 · ${topic.topic}`).waitFor();
+  await shot(d, "memory-told");
   // 목록에서 좋아요를 누르고 거둔다. 내 글에는 누르는 버튼이 없다. 공유 버튼은 없다
   const cheered = d.getByRole("article").filter({ hasText: "베란다 화분" });
   await cheered.getByRole("button", { name: "좋아요", exact: true, pressed: false }).click();
@@ -169,6 +209,8 @@ export async function daily() {
   await fits("이야기 고르기");
   await shot(d, "memory-write");
   await btn(d, "직접 작성할게요").click();
+  assert.ok(await btn(d, "다음: 확인하기").evaluate((e) => { const r = e.getBoundingClientRect(), t = document.querySelector("textarea").getBoundingClientRect(); return r.top >= t.bottom && r.top - t.bottom < 30 && r.bottom < 500; }));
+  await shot(d, "memory-empty");
   await d.getByRole("textbox").fill("결혼하고 처음 살던 집이에요.");
   await fits("이야기 쓰기");
   await shot(d, "memory-photo");
@@ -206,6 +248,21 @@ export async function daily() {
   const sky = (await (await peer.request.get("/api/room")).json()).posts.find((p) => p.text === "오늘 하늘이 참 곱네요.").id;
   for (const text of ["여기도 구름이 예뻐요.", "산책 다녀오셨어요?"]) assert.equal((await peer.request.post(`/api/posts/${sky}/replies`, { data: { text, key: text } })).status(), 200);
   const talk = peer.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." });
+  // 세 문장이 넘는 이야기는 접어 두고 더보기로 펼친다. 이야기를 누르면 그 글로 들어간다
+  assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요.", key: "long-story" } })).status(), 200);
+  const long = peer.getByRole("article").filter({ hasText: "아침에 시장에 갔어요." });
+  await btn(long, "더보기").waitFor();
+  assert.equal(await long.getByText("저녁에 조려").count(), 0);
+  await shot(peer, "memory-fold");
+  await btn(long, "더보기").click();
+  await long.getByText("저녁에 조려").waitFor();
+  await btn(long, "접기", true).click();
+  assert.equal(await btn(talk, "더보기").count(), 0);
+  await long.getByText("아침에 시장에 갔어요.").click();
+  await peer.waitForURL(/posts\/\d+$/);
+  await peer.getByText("저녁에 조려").waitFor();
+  await peer.locator("header").getByText("뒤로").click();
+  await peer.waitForURL(/memory$/);
   await btn(talk, "댓글 2").waitFor();
   assert.equal(await talk.getByText("여기도 구름이 예뻐요.").count(), 0);
   await btn(talk, "댓글 2").click();
@@ -238,7 +295,7 @@ export async function daily() {
   await btn(d, "이 이야기 지우기").click();
   await btn(d, "지울게요", true).click();
   await d.waitForURL(/memory/);
-  ok("이야기방에 이야기와 사진 올리고 지우기, 그때 그 부산");
+  ok("이야기방에 이야기와 사진 올리고 지우기, 오늘의 이야깃거리");
 }
 
 // 실제 인식 서버 대신, 정해진 말을 돌려주는 가짜 인식기로 화면 흐름을 확인한다.
@@ -278,7 +335,16 @@ export async function dictation() {
   const flower = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.text?.includes("베란다 화분")).id;
   await v.goto(`/posts/${flower}`);
   const post = v.getByRole("article").filter({ hasText: "베란다 화분" });
-  await post.getByRole("button", { name: "친구 요청하기" }).click();
+  const befriend = post.getByRole("button", { name: "친구 요청하기" });
+  // 뒤로와 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
+  for (const leave of [() => v.locator("header").getByText("뒤로").click(), () => v.evaluate(() => history.back())]) {
+    await befriend.click();
+    await post.getByText("님께 보낼 인사").waitFor();
+    await leave();
+    await befriend.waitFor();
+    assert.equal(new URL(v.url()).pathname, `/posts/${flower}`);
+  }
+  await befriend.click();
   // 인사도 말로 쓸 수 있고, 글로 바꾸기만 하며 AI에는 보내지 않는다
   await v.evaluate(() => window.say.splice(0, 9, "반갑습니다"));
   await post.getByRole("button", { name: "눌러서 말하기" }).click();

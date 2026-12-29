@@ -1,4 +1,4 @@
-// [친구] 받은 요청 수락, 인사 보내기
+// [친구] 받은 요청 수락, 친구 요청 보내기
 import assert from "node:assert/strict";
 import { btn, shot, ok } from "./kit.mjs";
 
@@ -12,8 +12,8 @@ export async function friends(s) {
   await a.goto("/friends");
   await a.locator("[aria-controls=finder]").filter({ hasText: "받은 요청 1개" }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
-  const sizeOf = (name) => a.getByRole("heading", { name, exact: true }).evaluate((e) => getComputedStyle(e).fontSize);
-  assert.equal(await sizeOf("내 친구"), await sizeOf("친구"));
+  // 제목은 맨 위의 '내 친구' 하나다
+  assert.deepEqual(await a.getByRole("heading", { name: /^(내 )?친구$/ }).allTextContents(), ["내 친구"]);
   await shot(a, "friends-folded");
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");
@@ -30,17 +30,18 @@ export async function friends(s) {
   await a.getByRole("article").filter({ hasText: "정호 님" }).filter({ hasText: "나와 같은 점 3개" }).waitFor();
   await btn(a, "친구 요청").click();
   assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
-  await btn(a, "직접 작성할게요").click();
-  await a.getByRole("textbox").fill("시장에 가시면 꼭 들르는 가게가 있으세요? 저는 두부 가게요.");
-  await shot(a, "greeting");
-  await btn(a, "친구 요청 보내기").click();
   await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
   await a.goto("/friends");
   await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
   assert.equal(await a.locator("[aria-controls=finder]").count(), 0); // 받은 요청이 없으면 친구 요청 상자도 없다
+  // 받은 요청이 없으면 제목 바로 아래에 친구 목록이 온다
+  const title = await a.getByRole("heading", { name: "내 친구", exact: true }).boundingBox(), first = await a.locator("main li").first().boundingBox();
+  assert.ok(first.y - title.y - title.height < 60, "친구 목록이 제목 바로 아래에 있어야 한다");
   await shot(a, "friends-none");
   await b.goto("/friends");
   await b.locator("[aria-controls=finder]").click();
+  assert.equal(await b.locator("#finder article p").count(), 0); // 인사말 없이 온 요청에는 빈 따옴표를 보이지 않는다
+  await shot(b, "friends-plain");
   await btn(b, "친구 할래요").click();
   await b.getByText("박금자 님과 친구가 됐어요.").waitFor();
   await shot(b, "friends-list");
@@ -67,5 +68,5 @@ export async function friends(s) {
   await at("/friends");
   await row.click();
   await at(s.box);
-  ok("인사 제안을 고쳐 보내고 수락, 편지함을 열고 온 탭으로 돌아가기");
+  ok("인사말 없이 보낸 요청을 수락, 편지함을 열고 온 탭으로 돌아가기");
 }

@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { MEMORIES } from "./daily.ts";
+import { TOPICS } from "./daily.ts";
 
 export type DB = DatabaseSync;
 export const DAY = 86_400_000;
@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "game_best"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -74,6 +74,10 @@ CREATE TABLE IF NOT EXISTS steps (user_id INTEGER NOT NULL REFERENCES users(id),
 CREATE TABLE IF NOT EXISTS care_alerts (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, steps INTEGER NOT NULL, status TEXT NOT NULL,
   asked_at INTEGER NOT NULL, sent_at INTEGER, message TEXT, UNIQUE (user_id, day));
+-- 편지함의 복지 소식 알리미에서 이미 본 소식. news는 lib/daily.ts의 id다.
+CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES users(id), news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, news));
+-- 알리미가 회원에게 보낸 정부24 혜택. 하루에 하나만 보낸다.
+CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
 -- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
 `;
@@ -175,7 +179,7 @@ export function resetDb(db: DB) {
   seed(db);
 }
 
-const addMemories = (db: DB) => MEMORIES.forEach((m) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,'memory',?)", m.id, m.topic, m.text, Date.now()));
+const addMemories = (db: DB) => TOPICS.forEach((t) => run(db, "INSERT OR IGNORE INTO prompts (id, topic, text, kind, created_at) VALUES (?,?,?,?,?)", t.id, t.topic, t.text, t.room === "old" ? "memory" : "daily", Date.now()));
 
 // 예시 이웃의 취미 이야기방 이야기. art는 직접 그린 그림의 이름이다.
 const addHobbies = (db: DB) => {
