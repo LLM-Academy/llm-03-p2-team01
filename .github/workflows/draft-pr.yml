@@ -1,0 +1,18 @@
+# 새 PR을 Open으로 올리면 Draft로 바꾼다. 작업이 끝난 뒤 'Ready for review'를 누르면 다시 바꾸지 않는다.
+name: 새 PR은 Draft로
+on:
+  pull_request:
+    types: [opened]
+permissions:
+  pull-requests: write
+jobs:
+  draft:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: gh pr ready "$NUMBER" --undo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
