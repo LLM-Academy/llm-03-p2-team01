@@ -30,7 +30,7 @@ export default function Settings() {
       <h1>설정</h1>
       {me.admin ? <p>운영자 계정에는 회원 설정이 없어요.</p> : (
         <>
-          {/* 내 정보, 자녀 연락처 등록, 내 이야기책까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 10.4rem은 제목과 하단 메뉴의 높이다. */}
+          {/* 내 정보, 자녀 연락처 등록, 나의 인생 이야기까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 10.4rem은 제목과 하단 메뉴의 높이다. */}
           <div className="-mt-2 flex min-h-[calc(100svh-10.4rem-env(safe-area-inset-bottom))] flex-col gap-3">
           <section aria-label="내 정보" className="card gap-3!">
             <div className="flex items-center gap-4">
@@ -48,7 +48,7 @@ export default function Settings() {
           </Link>
           <Link href="/book" className="btn main min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! text-[max(19px,min(1.35rem,7vw))] shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-gold">
             <span className="grid size-[min(3.6rem,18vw)] shrink-0 place-items-center rounded-full bg-white text-umber"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 7c-3-2-6-2.500-10-2.500V21c4 0 7 .5 10 2.500 3-2 6-2.500 10-2.500V4.500C20 4.500 17 5 14 7zM14 7v16.500" /></svg></span>
-            내 이야기책
+            나의 인생 이야기
           </Link>
           </div>
           <div className="flex flex-col gap-4">
@@ -56,7 +56,7 @@ export default function Settings() {
           {!me.idOff && (me.speech || me.tidyLetter || me.talk) ? <Fold title="말로 쓰기와 AI"><p>{[me.speech && "말씀을 글로 바꿀 때 목소리를 브라우저 회사의 서버로 보내는 데 동의하셨어요.", me.tidyLetter && "말로 쓰신 편지는 AI 회사에 보내 정리해요.", !me.idOff && me.talk && `${BUDDY.name}와 나눈 이야기를 AI 회사(구글)에 보내는 데 동의하셨어요.`].filter(Boolean).join(" ")}</p><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("POST", "me/speech", { on: false }); refresh(); })}>동의 거두기</button></Fold> : null}
           <Problem text={error} />
           {/* 맨 아래에 둔다. 누르면 한 번 더 여쭤본 뒤에 지운다. */}
-          <Confirm label="또봄 떠나기" ask="내 이야기, 목소리, 사진, 편지, 이야기책, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); location.assign("/"); }} leaves />
+          <Confirm label="또봄 떠나기" ask="내 이야기, 목소리, 사진, 편지, 인생 이야기, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); location.assign("/"); }} leaves />
           </div>
         </>
       )}
