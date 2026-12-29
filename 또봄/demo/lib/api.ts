@@ -589,7 +589,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     const u = peer(db, me, Number(b.userId) || 0);
     if (u.id === me.id || u.role !== "member") fail(422, "인사할 이웃을 다시 골라 주세요.");
-    const greeting = str(b.greeting, 200) || fail(422, "인사말을 적어 주세요.");
+    const greeting = str(b.greeting, 200) || ""; // 새 이웃 만나기에서는 인사말 없이 요청만 보낸다
     // 화면에서는 묻지 않는다. 답이 없으면 unknown이고, 지표에서 새 이웃으로 세지 않는다.
     const known = ["new", "known"].includes(b.known as string) ? (b.known as string) : "unknown";
     const old = conn(db, me.id, u.id);
@@ -618,8 +618,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (c.status !== "pending") fail(409, "이미 답한 요청이에요.");
     peer(db, me, other(c, me.id));
     set(b.action === "accept" ? "accepted" : "rejected");
-    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다.
-    if (b.action === "accept") insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
+    // 수락하면 상대가 보낸 인사가 첫 편지가 된다. 요청에서 이미 읽었으므로 연 편지로 둔다. 인사 없이 온 요청이면 편지를 만들지 않는다.
+    if (b.action === "accept" && c.greeting) insert(db, "messages", { connection_id: id, user_id: c.requester, to_id: me.id, text: c.greeting, read_at: Date.now(), created_at: Date.now() });
     return { ok: true };
   },
 

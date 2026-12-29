@@ -246,6 +246,18 @@ test("거절은 신청자에게 알리지 않고 30일간 다시 추천하지 �
   call(1, "POST connections", { userId: 2, greeting: "다시" });
 });
 
+test("인사말 없이 요청하면 수락해도 첫 편지가 없고, 바로 편지를 쓸 수 있다", () => {
+  call(1, "POST connections", { userId: 2 });
+  const [r] = call(2, "GET friends").requests;
+  assert.equal(r.greeting, "");
+  call(2, `PATCH connections/${r.id}`, { action: "accept" });
+  assert.equal(one(db, "SELECT 1 FROM messages WHERE connection_id=?", r.id), undefined);
+  for (const id of [1, 2]) {
+    assert.ok(call(id, "GET mailbox").boxes.some((x: { id: number }) => x.id === r.id));
+    call(id, `GET mailbox/${r.id}`);
+  }
+});
+
 test("인사는 하루 세 번까지", () => {
   const extra = join(db, { nick: "새이웃", interests: ["노래"], recommend: true, over65: true });
   verify(extra);
