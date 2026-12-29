@@ -1,13 +1,18 @@
-// [게임방] 들어오면 바로 솜뭉치 톡톡이 뜬다. 처음 시작하면 시간 없는 연습 세 단계를 하고, 마치면 판과 남은 시간이 나온다. 연습은 건너뛸 수 있고 다음부터는 바로 시작한다. 맨 위 '뒤로'로 홈에 돌아간다
+// [게임방] 들어오면 솜뭉치 톡톡과 사진 만들기 중 하나를 고른다. 솜뭉치 톡톡은 처음 시작하면 시간 없는 연습 세 단계를 하고, 마치면 판과 남은 시간이 나온다. 연습은 건너뛸 수 있고 다음부터는 바로 시작한다. 맨 위 '뒤로'로 고르는 화면에, 한 번 더 누르면 홈에 돌아간다
 import assert from "node:assert/strict";
 import { btn, ok } from "./kit.mjs";
+import { photo } from "./photo.mjs";
 
 export async function games({ a: p }) {
   await p.goto("/");
-  await p.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link").filter({ hasText: "게임방" }).click();
+  await p.getByRole("navigation", { name: "오늘의 이야기" }).getByRole("link").filter({ hasText: "놀이방" }).click();
   await p.waitForURL(/games/);
-  await p.getByRole("heading", { name: "게임방" }).waitFor();
+  await p.getByRole("heading", { name: "놀이방" }).waitFor();
   assert.equal(await btn(p, "다른 게임 고르기").count(), 0);
+  const back = p.locator("header").getByText("뒤로");
+  const play = () => btn(p, "솜뭉치 톡톡").click();
+  await photo(p);
+  await play();
   const g = p.frameLocator('iframe[title="솜뭉치 톡톡"]');
   await g.getByRole("heading", { name: "솜뭉치 톡톡" }).waitFor();
   await g.getByRole("button", { name: "시작하기" }).click();
@@ -44,14 +49,19 @@ export async function games({ a: p }) {
   // 처음 하는 사람은 연습을 건너뛸 수 있고, 다시 들어오면 바로 시작한다
   await frame.evaluate(() => localStorage.removeItem("somtok-1"));
   await p.reload();
+  await play();
   assert.equal(await g.getByRole("button", { name: "연습하기" }).count(), 0);
   await g.getByRole("button", { name: "시작하기" }).click();
   await g.getByRole("button", { name: "건너뛰기" }).click();
   await g.getByText(/^\d+초$/).waitFor();
   await p.reload();
+  await play();
   await g.getByRole("button", { name: "시작하기" }).click();
   await g.getByText(/^\d+초$/).waitFor();
-  await p.locator("header").getByText("뒤로").click();
+  await back.click();
+  await p.getByRole("heading", { name: "놀이방" }).waitFor();
+  assert.equal(new URL(p.url()).pathname, "/games");
+  await back.click();
   await p.waitForURL((u) => u.pathname === "/");
   ok("게임방 열기, 연습, 단계 넘어가기, 건너뛰기, 시작, 뒤로");
 }
