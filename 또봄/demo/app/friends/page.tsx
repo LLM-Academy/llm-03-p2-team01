@@ -23,7 +23,7 @@ function Fold({ id, title, note, d, open, onClick }: { id: string; title: string
   );
 }
 
-// 차단한 이웃. 오른쪽 위의 글자를 누르면 열린다.
+// 차단한 이웃. 맨 아래 가운데의 글자를 누르면 열린다.
 function Blocked({ onFree }: { onFree: () => Promise<unknown> }) {
   const { data, error, reload } = useApi<Person[]>("blocks");
   const { busy, error: problem, act } = useAction();
@@ -46,13 +46,11 @@ export default function FriendsPage() {
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1) setOpen(false); refresh(); await reload(); });
+  const top = !data.requests.length && !made && !problem; // 위에 아무것도 없으면 편지함과 같은 여백을 두고 목록이 바로 나온다
   return (
     <div className="page">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h1>내 친구</h1>
-        {me.admin ? null : <button className="btn plain ml-auto" aria-expanded={blocked} aria-controls="blocked" onClick={() => setBlocked(!blocked)}>{blocked ? "차단한 이웃 접기" : "차단한 이웃"}</button>}
-      </div>
-      <section id="blocked" aria-label="차단한 이웃" hidden={!blocked}>{blocked ? <Blocked onFree={reload} /> : null}</section>
+      {/* 제목은 화면에 보이지 않고 화면 읽기 프로그램에만 들린다 */}
+      <h1 className="sr-only">내 친구</h1>
       {data.requests.length ? <Fold id="finder" title="친구 요청" note={`받은 요청 ${data.requests.length}개`} d={ASK} open={open} onClick={() => setOpen(!open)} /> : null}
       {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
       {data.requests.length ? (
@@ -70,7 +68,7 @@ export default function FriendsPage() {
       </div>
       ) : null}
       <Problem text={problem} />
-      <section aria-label="친구 목록" className="-mt-3">
+      <section aria-label="친구 목록" className={top ? undefined : "-mt-3"}>
         {data.friends.length ? (
           // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 편지함과 같은 선으로 나눈다. 누르면 바로 대화방으로 간다.
           <ul className="-mx-5 border-y border-line bg-white">
@@ -87,6 +85,8 @@ export default function FriendsPage() {
         ) : <p className="text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
       {data.sent.length ? <section><h2>보낸 요청</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
+      {me.admin ? null : <button className="btn plain self-center" aria-expanded={blocked} aria-controls="blocked" onClick={() => setBlocked(!blocked)}>{blocked ? "차단한 이웃 접기" : "차단한 이웃"}</button>}
+      <section id="blocked" aria-label="차단한 이웃" hidden={!blocked}>{blocked ? <Blocked onFree={reload} /> : null}</section>
     </div>
   );
 }

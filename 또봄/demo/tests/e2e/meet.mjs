@@ -28,11 +28,12 @@ export async function meet() {
   const name = w.getByRole("article").getByRole("heading");
   await w.getByAltText("기장댁 님이 올린 사진").waitFor();
   await shot(w, "meet-photo");
-  // 차단한 이웃은 친구 탭 오른쪽 위에서 보고 푼다
+  // 차단한 이웃은 친구 탭 맨 아래 가운데에서 보고 푼다
   assert.equal((await m.request.post("/api/blocks", { data: { userId: 5 } })).status(), 200);
   await m.goto("/friends");
-  const [top, list] = [await m.getByRole("heading", { name: "내 친구", exact: true }).boundingBox(), await btn(m, "차단한 이웃").boundingBox()];
-  assert.ok(list.x > top.x + top.width && Math.abs(list.y + list.height / 2 - top.y - top.height / 2) < 12, "차단한 이웃 자리");
+  await btn(m, "차단한 이웃").waitFor();
+  const [list, off] = [await m.getByRole("region", { name: "친구 목록" }).boundingBox(), await btn(m, "차단한 이웃").boundingBox()];
+  assert.ok(off.y >= list.y + list.height && Math.abs(off.x + off.width / 2 - 195) < 2, "차단한 이웃 자리");
   await shot(m, "friends-top");
   await btn(m, "차단한 이웃").click();
   await shot(m, "friends-blocked");
