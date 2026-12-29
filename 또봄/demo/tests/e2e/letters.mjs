@@ -16,7 +16,6 @@ export async function welfare() {
   await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
   // 정부24에서 받은 혜택은 맨 아래에 하나 온다
   await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
-  assert.equal(await w.getByText(/어르신께 보행기를 드려요|신분증을 가지고/).count(), 0); // 제목만 보이고 설명은 링크에서 본다
   const news = await w.getByRole("article").count();
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
   assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");

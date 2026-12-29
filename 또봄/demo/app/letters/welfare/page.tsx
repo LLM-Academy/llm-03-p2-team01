@@ -7,7 +7,7 @@ import type { News } from "@/lib/welfare";
 
 type Item = News & { at: number; unread: boolean };
 
-// 복지 소식 알리미의 대화방. 소식은 봉투 없이 제목만 바로 보이고, 자세한 내용은 링크에서 본다. 답장이나 말하기는 없다.
+// 복지 소식 알리미의 대화방. 소식은 봉투 없이 바로 보이고, 답장이나 말하기는 없다.
 export default function WelfareRoom() {
   const { refresh } = useMe();
   const { data, error, reload } = useApi<{ items: Item[] }>("welfare", 5000);
@@ -37,9 +37,11 @@ export default function WelfareRoom() {
               <div className="flex items-center gap-2"><WelfareFace className="size-12" /><b>복지 소식 알리미</b></div>
               <article className="flex flex-col gap-3 rounded-2xl rounded-tl-sm border border-line bg-white px-4 py-4">
                 <h2>{w.title}</h2>
+                <p className="font-bold text-bark">{w.who}</p>
+                <p>{w.body}</p>
                 <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
                 {w.tel ? <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a> : null}
-                <Listen text={w.title} label="소리로 듣기" />
+                <Listen text={`${w.title}. ${w.who}. ${w.body}`} label="소리로 듣기" />
                 <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}<br />{w.checked}에 확인</p>
               </article>
             </li>
