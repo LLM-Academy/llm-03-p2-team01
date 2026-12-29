@@ -24,7 +24,8 @@ export const RELATIONS = ["말벗", "취미 친구", "동네 친구", "산책 �
 export const GUEST_LIMIT = { each: 20, all: 500 };
 export const BUDDY = { name: "봄이", hello: "반가워요, 봄이예요! 오늘은 어떻게 지내셨어요?" };
 export type Line = { me: boolean; text: string };
-export type Help = "109" | "119" | null;
+// both: 119와 109를 함께 보여준다. 몸이 급한 말씀과 죽고 싶다는 말씀이 같이 있을 때다.
+export type Help = "109" | "119" | "both" | null;
 // 취미 이야기방의 갈래. 글을 올릴 때 취미와 일상 중에서 고른다. 옛 부산 이야기는 그때 그 부산에 답한 글이다.
 export const ROOMS: Record<string, string> = { hobby: "취미", free: "일상", old: "옛 부산 이야기" };
 // 이야기에 한 번 눌러 보내는 마음. 그림만으로는 뜻을 알기 어려워 늘 말을 함께 쓴다.

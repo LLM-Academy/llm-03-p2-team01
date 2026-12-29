@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 type Result = { isFinal: boolean; 0: { transcript: string } };
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; abort(): void;
-  onresult: ((e: { results: ArrayLike<Result> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
+  onstart: (() => void) | null; onresult: ((e: { results: ArrayLike<Result> }) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
 };
 type Maker = new () => Recognition;
 const maker = () => {
@@ -29,6 +29,7 @@ const join = (a: string, b: string) => [a.trim(), b.trim()].filter(Boolean).join
 export function useDictation(onText: (text: string) => void, onProblem: (text: string) => void, { typing = true, pause = 0 } = {}) {
   const fail: Record<string, string> = typing ? FAIL : { ...FAIL, ...VOICE_ONLY };
   const [on, setOn] = useState(false);
+  const [ready, setReady] = useState(false); // 마이크가 실제로 열렸는지. 허락을 묻는 동안에는 false다.
   const [live, setLive] = useState("");
   const rec = useRef<Recognition | undefined>(undefined);
   const wanted = useRef(false);
@@ -39,7 +40,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
   useEffect(() => () => {
     clearTimeout(hush.current);
     wanted.current = false;
-    if (rec.current) rec.current.onend = rec.current.onresult = rec.current.onerror = null;
+    if (rec.current) rec.current.onstart = rec.current.onend = rec.current.onresult = rec.current.onerror = null;
     rec.current?.abort();
   }, []);
 
@@ -59,6 +60,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
     r.continuous = false;
     r.interimResults = true;
     let heard = "";
+    r.onstart = () => setReady(true);
     r.onresult = (e) => {
       heard = Array.from(e.results, (x) => x[0].transcript).join(" ");
       quiet = 0;
@@ -94,6 +96,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
     wanted.current = true;
     rec.current = r;
     setLive("");
+    setReady(false);
     try {
       r.start();
       setOn(true);
@@ -102,5 +105,5 @@ export function useDictation(onText: (text: string) => void, onProblem: (text: s
       onProblem(FAIL.network);
     }
   };
-  return { on, live, start, stop };
+  return { on, ready, live, start, stop };
 }
