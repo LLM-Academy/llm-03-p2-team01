@@ -17,6 +17,7 @@ import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "..
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
 import { pick, welfareFor } from "../lib/welfare.ts";
+import { SHORT_TITLES, shortTitle } from "../lib/welfare-titles.ts";
 
 let db: DB;
 let n = 0;
@@ -495,6 +496,14 @@ test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대�
   assert.deepEqual([call(1, "GET mailbox").welfare.unread, letters(1), letters(2)], [0, one1 - sent.length, two]);
   status(404, () => call(1, "POST welfare", { text: "안녕하세요" })); // 답장은 보낼 수 없다
   assert.deepEqual(welfareNow(Date.parse("2026-12-24T08:59:59+09:00")), []); // 보낼 때가 되기 전에는 없다
+});
+
+test("복지 소식의 제목은 내용을 한 문장으로 요약한다", () => {
+  assert.equal(shortTitle("gov24-SSE000000170", "기초연금"), "소득 하위 70%면 기초연금을 드려요");
+  assert.equal(shortTitle("gov24-SSE000000170", "기초연금 개편"), "기초연금 개편"); // 정부24의 제목이 바뀌면 요약한 제목을 쓰지 않는다
+  assert.equal(shortTitle("gov24-new", "새 혜택 (시범사업)"), "새 혜택");
+  assert.equal(shortTitle("gov24-new", "부산에 사는 어르신을 위한 겨울철 난방비 지원 사업"), "부산에 사는 어르신을 위한 겨울철…");
+  assert.ok(SHORT_TITLES.every((t) => t.length <= 26 && t.endsWith("요")));
 });
 
 test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하나씩 보낸다", () => {

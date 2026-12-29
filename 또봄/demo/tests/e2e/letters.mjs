@@ -1,6 +1,7 @@
 // [편지함] 편지 쓰기와 읽기. friends.mjs가 b에 열어 둔 편지함에서 이어진다
 import assert from "node:assert/strict";
 import { open, btn, shot, listen, ok, ai } from "./kit.mjs";
+import { SHORT_TITLES } from "../../lib/welfare-titles.ts";
 
 // 편지함 맨 위의 복지 소식 알리미. 읽기만 하고, 편지 봉투 없이 내용이 바로 보인다
 export async function welfare() {
@@ -21,6 +22,14 @@ export async function welfare() {
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
   assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");
   assert.equal(await w.getByRole("textbox").count() + await w.getByRole("button", { name: /편지|쓰기|말로|차단|신고|나가기/ }).count(), 0);
+  // 제목은 줄여 둔 것까지 모두 두 줄 안에 들어간다
+  const tall = await w.getByRole("article").first().getByRole("heading").evaluate((h, titles) => {
+    const [text, line] = [h.textContent, parseFloat(getComputedStyle(h).lineHeight)];
+    const over = titles.filter((t) => { h.textContent = t; return h.offsetHeight > line * 2 + 2; });
+    h.textContent = text;
+    return over;
+  }, [...SHORT_TITLES, ...(await w.getByRole("article").getByRole("heading").allTextContents())]);
+  assert.deepEqual(tall, []);
   await shot(w, "welfare");
   await w.locator("header").getByRole("link", { name: "뒤로" }).click();
   await w.waitForURL(/letters$/);

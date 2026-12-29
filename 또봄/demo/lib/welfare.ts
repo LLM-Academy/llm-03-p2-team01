@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Welfare } from "./daily.ts";
 import { all, DATA_DIR, DAY, kstDay, run, type DB } from "./db.ts";
 import { GUS } from "./options.ts";
+import { shortTitle } from "./welfare-titles.ts";
 
 // 편지함의 복지 소식 알리미. 정부24의 공공서비스(혜택) 정보를 하루에 한 번 받아, 회원마다 하루 하나씩 보낸다.
 // 명세: https://www.data.go.kr/data/15113968/openapi.do  키가 없거나 받지 못하면 전에 받은 것과 lib/daily.ts의 소식만 보인다.
@@ -103,6 +104,6 @@ export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: 
     run(db, "INSERT OR IGNORE INTO welfare_sent (user_id, day, news, at) VALUES (?,?,?,?)", me.id, today, next.id, now);
     sent.set(next.id, now);
   }
-  const got = mine.filter((b) => sent.has(b.id)).map((b) => ({ ...b, at: sent.get(b.id)! }));
+  const got = mine.filter((b) => sent.has(b.id)).map((b) => ({ ...b, title: shortTitle(b.id, b.title), at: sent.get(b.id)! }));
   return [...base, ...got].sort((x, y) => x.at - y.at);
 }
