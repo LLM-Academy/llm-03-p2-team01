@@ -123,7 +123,7 @@ function Erase({ id, nick, onDone }: { id: number; nick: string; onDone: () => v
 function Ask({ title, yes, onYes, onNo }: { title: string; yes: string; onYes: () => Promise<unknown>; onNo: () => void }) {
   const { busy, error, act } = useAction();
   return (
-    <div role="group" aria-label={title} className="flex w-full flex-col gap-3 rounded-2xl bg-sun p-4">
+    <div role="group" aria-label={title} className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
       <p role="status" className="text-[1.2rem] font-bold">{title}</p>
       <div className={WIDE}>
         <button className="btn" disabled={busy} onClick={() => act(onYes)}>{yes}</button>

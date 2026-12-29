@@ -30,7 +30,7 @@ function SendAsk({ onYes, onClose }: { onYes: () => void; onClose: () => void })
   const dismiss = useBackClose(true, onClose);
   useEffect(() => { const d = box.current; d?.showModal(); return () => d?.close(); }, []);
   return (
-    <dialog ref={box} aria-labelledby="send-title" onCancel={(e) => { e.preventDefault(); dismiss(); }} className="m-auto max-h-[92svh] w-[calc(100%-2.5rem)] max-w-md overflow-y-auto rounded-3xl bg-sun p-5 text-ink backdrop:bg-black/60">
+    <dialog ref={box} aria-labelledby="send-title" onCancel={(e) => { e.preventDefault(); dismiss(); }} className="m-auto max-h-[92svh] w-[calc(100%-2.5rem)] max-w-md overflow-y-auto rounded-3xl bg-butter p-5 text-ink backdrop:bg-black/60">
       <p id="send-title" className="mb-5 text-center text-[1.3rem] font-bold">답장은 한 번만 보낼 수 있어요. 이대로 보낼까요?</p>
       <div className={WIDE}>
         <button className="btn" onClick={() => { dismiss(); onYes(); }}>네, 보낼게요</button>
