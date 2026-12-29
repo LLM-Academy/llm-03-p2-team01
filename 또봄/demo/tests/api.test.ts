@@ -730,7 +730,7 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
+test("인생 이야기는 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
   const page = (id: number) => call(id, "GET book").page;
   assert.deepEqual([page(1).shared, page(1).sample], [true, true]); // 가상 이야기
   assert.equal(page(2), null);
@@ -754,7 +754,7 @@ test("이야기책은 한 사람에 한 편이고 본인만 보고 남기고 지
   assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book")!.n, 0);
 });
 
-test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
+test("인생 이야기 글은 동의한 회원의 말씀으로만 만들고, 급한 말씀과 보태거나 빠뜨린 글은 쓰지 않는다", () => {
   const said = [{ me: true, text: "어릴 때 영도에 살았어요" }, { me: false, text: "바다가 가까웠겠네요." }];
   const ask = (lines: unknown = said, id = 2) => bookInput(db, getUser(db, id), { lines });
   status(401, () => bookInput(db, undefined, { lines: said }));
@@ -773,7 +773,7 @@ test("이야기책 글은 동의한 회원의 말씀으로만 만들고, 급한 
   assert.equal(draftOf("가".repeat(100), "영도에 살았어요", ok), null); // 지금까지의 글이 빠졌다
 });
 
-test("여러 쪽이던 이야기책은 한 편으로 합치고 보여주기는 끈다", () => {
+test("여러 쪽이던 인생 이야기는 한 편으로 합치고 보여주기는 끈다", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "book-")), "old.sqlite");
   const old = openDb(file);
   old.exec("DELETE FROM book; CREATE TABLE book_pages (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, text TEXT, shared INTEGER, sample INTEGER, req_key TEXT, created_at INTEGER); INSERT INTO book_pages VALUES (1,1,'ㄱ','가상',1,1,NULL,1),(2,2,'ㄴ','하나.',1,0,'a',2),(3,2,'ㄷ','둘.',0,0,'b',3)");

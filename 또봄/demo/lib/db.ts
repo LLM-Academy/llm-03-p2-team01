@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES us
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news));
 -- 게임방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
--- 내 이야기책. 회원마다 한 편이며 본인이 확인하고 남긴 글만 있다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지다.
+-- 나의 인생 이야기. 회원마다 한 편이며 본인이 확인하고 남긴 글만 있다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지다.
 CREATE TABLE IF NOT EXISTS book (
   user_id INTEGER PRIMARY KEY REFERENCES users(id), text TEXT NOT NULL, covered TEXT NOT NULL DEFAULT '[]', shared INTEGER NOT NULL DEFAULT 0,
   sample INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
@@ -128,7 +128,7 @@ export function openDb(file: string): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
-  // 이야기책이 여러 쪽이던 때의 글을 한 편으로 합친다. 자녀에게 보여주기는 다시 고르시게 한다.
+  // 인생 이야기가 여러 쪽이던 때의 글을 한 편으로 합친다. 자녀에게 보여주기는 다시 고르시게 한다.
   if (one(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_pages'")) {
     db.exec("BEGIN; INSERT OR IGNORE INTO book (user_id, text, updated_at) SELECT user_id, substr(group_concat(text, ' '), 1, 900), max(created_at) FROM book_pages WHERE sample=0 GROUP BY user_id; DROP TABLE book_pages; COMMIT");
     if (one(db, "SELECT 1 FROM users WHERE id=1 AND cohort='demo' AND status='active'")) addBook(db);
@@ -190,7 +190,7 @@ export function resetDb(db: DB) {
   seed(db);
 }
 
-// 박금자의 가상 이야기책
+// 박금자의 가상 인생 이야기
 const addBook = (db: DB) => run(db, "INSERT OR IGNORE INTO book (user_id, text, covered, shared, sample, updated_at) VALUES (1,?,?,1,1,?)",
   "저는 밥 한 끼 같이 먹는 일을 제일 소중하게 여겨요. 어릴 때 어머니가 국제시장에서 장을 보고 나면 꼭 단팥죽을 한 그릇 사 주셨어요. 없는 살림에도 챙겨 주신 그 마음이 지금도 고마워요. 스무 살에 신발 공장에 다닐 때는 손이 부르터도 동생 운동화 사 줄 생각에 버텼지요. 첫 월급으로 산 그 신을 동생이 머리맡에 두고 잤어요. 남한테 빌린 것은 꼭 갚고, 받은 것은 잊지 않으려고 하며 살았어요.",
   JSON.stringify(["소중히 여기는 것", "지키며 살아온 것", "고마운 사람", "힘들 때 버틴 힘"]), Date.now() - 3 * DAY);

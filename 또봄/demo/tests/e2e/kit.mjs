@@ -41,7 +41,7 @@ const fake = http.createServer((req, res) => {
       ai.asked.push(asked);
       return send(ai.broken ? 400 : 200, { text: ai.asked.length > 1 ? "요즘 잠이 잘 안 와요. 낮잠은 안 자요. 다들 어떻게 하세요?" : "요즘 잠이 잘 안 와요. 다들 어떻게 하세요?" }, 300);
     }
-    if (rule.includes("받아 적는 도우미") && rule.includes("이야기책")) {
+    if (rule.includes("받아 적는 도우미") && rule.includes("인생 이야기")) {
       ai.books.push(asked);
       return send(200, { text: "저는 바다를 보면 마음이 놓여요. 어릴 때 영도에 살았어요.", covered: ["소중히 여기는 것"] }, 300);
     }
