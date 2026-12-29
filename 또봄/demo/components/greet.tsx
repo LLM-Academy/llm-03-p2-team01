@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Composer from "./composer";
-import { useBack } from "./shell";
-import { api, Envelope, wakeVoice, type Person, type Tie } from "./ui";
+import { useBack, useMe } from "./shell";
+import { api, Envelope, Problem, useAction, wakeVoice, type Person, type Tie } from "./ui";
 
 // 친구 요청에 담을 인사. 말로 쓰거나 직접 쓴다. 글로 바꾸기만 하고 AI에는 보내지 않는다.
 export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: () => void; onCancel: () => void }) {
@@ -29,4 +30,29 @@ export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: 
   if (tie.state === "friend") return <Link className="btn line" href={`/letters/${tie.box}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>;
   if (open) return <Greet who={who} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onDone(); }} />;
   return <button className="btn line" onClick={() => setOpen(true)}><Friend />친구 요청하기</button>;
+}
+
+// 이야기방에서는 인사말을 쓰지 않고 한 번에 요청한다. 받는 분이 어디서 보고 요청했는지 알 수 있게 정해 둔 인사가 함께 간다.
+const HELLO = "이야기방에서 글을 보고 반가워서 이웃 요청을 드려요.";
+const CHIP = "inline-flex min-h-12 shrink-0 items-center gap-1 rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber active:bg-butter";
+// 목록에서 이름 옆에 붙는 작은 버튼이라, 이름이 줄지 않게 그림을 뺀다.
+export function AddNeighbor({ who, tie, onDone }: { who: Person; tie: Tie; onDone: () => Promise<unknown> }) {
+  const { me } = useMe();
+  const router = useRouter();
+  const path = usePathname();
+  const { busy, error, act } = useAction();
+  if (tie.state === "off" || me.admin || !who.id || who.admin || who.id === me.id) return null;
+  if (tie.state === "sent") return <p className="shrink-0 font-bold text-bark">요청 보냄</p>;
+  if (tie.state === "received") return <Link className={CHIP} href="/friends">요청 확인</Link>;
+  if (tie.state === "friend") return <Link className={CHIP} href={`/letters/${tie.box}`} onClick={wakeVoice}>편지함</Link>;
+  const add = () => {
+    if (!me.verified) return router.push(`/verify?back=${encodeURIComponent(path)}`);
+    act(async () => { await api("POST", "connections", { userId: who.id, greeting: HELLO }); await onDone(); });
+  };
+  return (
+    <>
+      <button type="button" className={CHIP} aria-label={`${who.nick} 님 이웃 추가`} disabled={busy} onClick={add}>이웃 추가</button>
+      {error ? <div className="w-full"><Problem text={error} /></div> : null}
+    </>
+  );
 }

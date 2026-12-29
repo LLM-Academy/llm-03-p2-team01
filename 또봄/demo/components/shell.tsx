@@ -46,7 +46,7 @@ const LINES = "M5 8h18M5 14h18M5 20h18M10 5.5v5M18 11.5v5M12 17.5v5";
 const LAST = { member: { href: "/settings", label: "설정", d: LINES }, admin: { href: "/admin", label: "운영", d: LINES } };
 
 // 안쪽 화면에서 '뒤로'를 누르면 가는 곳. 글, 이웃, 편지는 바로 앞에 보던 화면으로 간다.
-const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/scam": "/", "/inbox": "/", "/care": "/settings" };
+const UP: Record<string, string> = { "/buddy": "/", "/meet": "/", "/games": "/", "/memory": "/", "/festival": "/", "/scam": "/", "/inbox": "/", "/care": "/settings", "/book": "/settings" };
 const upFrom = (path: string, before?: string) => UP[path] ?? (path.startsWith("/posts/") ? (before ?? "/memory") : path.startsWith("/people/") ? (before ?? "/memory") : path.startsWith("/letters/") ? (before ?? "/letters") : path === "/verify" ? (before ?? "/") : undefined);
 
 // 홈 오른쪽 위의 알림. 새 답장이 오면 숫자가 뜬다.
@@ -89,8 +89,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const arrow = <><svg width="14" height="24" viewBox="0 0 16 28" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 4 3 14l10 10" /></svg>뒤로</>;
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
-      {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다. */}
-      {up ? (
+      {/* 서비스 이름은 홈에만, '뒤로'는 안쪽 화면에만 둔다. 하단 메뉴의 탭은 화면 제목이 바로 나온다.
+          이야기방 목록도 맨 윗줄 없이 시작하고, 글을 쓰는 동안에만 '뒤로'가 나온다. */}
+      {up && !(path === "/memory" && !step && !drafts) ? (
         // 게임방과 봄이 화면은 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
         <header className={`${["/games", "/buddy"].includes(path) ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
           {leaving ? (
@@ -103,7 +104,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           ) : step || drafts ? <button className="btn line" onClick={() => { if (drafts) setLeaving(true); else step?.close(); }}>{arrow}</button> : <Link className="btn line" href={up}>{arrow}</Link>}
         </header>
-      ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin"].includes(path)) ? null : (
+      ) : joining || (me && ["/friends", "/letters", "/settings", "/demo", "/admin", "/memory"].includes(path)) ? null : (
         <header className="flex flex-wrap items-center justify-between gap-x-2 bg-cream px-5 text-umber">
           <Link href="/" className="flex min-h-14 items-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -120,7 +121,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
           {/* 손님에게는 설정이 없다. 친구와 편지함을 누르면 가입 화면으로 간다. */}
           {(me ? [...NAV, last] : NAV).map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/book", "/meds", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
               <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`relative flex min-h-18 flex-col items-center justify-center gap-0.5 py-1 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>

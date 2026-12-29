@@ -50,38 +50,43 @@ export async function meet() {
   assert.equal(await w.getByText("옆으로 밀어도").count(), 0);
   await btn(w, "다음 이웃").click();
   await w.getByText("2 / 3").waitFor();
-  await w.getByText("시연용 그림").waitFor();
+  await w.getByText("시연용", { exact: true }).waitFor();
   for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
   const under = async () => (await btn(w, "친구 요청").boundingBox()).y + 56 - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y;
   const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
   assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 250, `사진은 정사각형 ${photo.width}x${photo.height}`);
   assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
-  // 모든 내용이 한 화면에 들어온다
-  const fits = () => w.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
-  assert.ok(await fits(), "새 이웃 만나기는 한 화면");
-  for (const height of [740, 700, 660]) {
+  // 낮은 화면에서도 사진은 200px보다 작아지지 않는다. 별명과 같은 점, 버튼은 내리지 않아도 보이고 나머지는 내려서 본다
+  for (const height of [844, 740, 700, 660]) {
     await w.setViewportSize({ width: 390, height });
     await w.waitForTimeout(100);
-    const side = (await w.getByRole("article").locator(".aspect-square").boundingBox()).width;
-    assert.ok(await fits(), `높이 ${height}에서도 한 화면 (사진 ${side})`);
+    const [face, same, next, nav] = await Promise.all([w.getByRole("article").locator(".aspect-square"), w.getByText("나와 같은 점"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(face.width >= 200, `높이 ${height}에서 사진 ${face.width}`);
+    assert.ok(same.y + same.height <= next.y - 12 && next.y + next.height <= nav.y, `높이 ${height}에서 같은 점과 버튼이 바로 보인다`);
     if (height === 700) await shot(w, "meet-low");
   }
-  // 낮은 화면에서도 별명은 바로 보이고, 버튼이 카드 내용을 덮지 않는다
-  await w.setViewportSize({ width: 390, height: 660 });
-  const [nick, card, next, nav] = await Promise.all([name, w.getByRole("article"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  assert.ok(nick.y + nick.height <= nav.y && next.y >= card.y + card.height, "낮은 화면");
+  // 끝까지 내리면 숨기기가 버튼에 가리지 않는다
+  await w.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const [hide, bar] = await Promise.all([btn(w, "숨기기"), btn(w, "다음 이웃")].map((x) => x.boundingBox()));
+  assert.ok(hide.y + hide.height <= bar.y, "숨기기가 버튼에 가림");
+  await w.evaluate(() => scrollTo(0, 0));
+  // 글자를 두 배로 키우면 버튼을 아래에 붙이지 않아 카드를 덮지 않고, 버튼 글자도 세로로 쪼개지지 않는다
+  await w.evaluate(() => { document.documentElement.style.fontSize = "250%"; });
+  await w.waitForTimeout(100);
+  const [big, wide] = await Promise.all([w.getByRole("article"), btn(w, "친구 요청")].map((x) => x.boundingBox()));
+  assert.ok(wide.y >= big.y + big.height && wide.width > wide.height, "큰 글자에서 버튼 자리");
+  await shot(w, "meet-big");
+  await w.evaluate(() => { document.documentElement.style.fontSize = ""; });
   await w.setViewportSize({ width: 390, height: 844 });
   await shot(w, "meet");
   await btn(w, "이전 이웃").click();
   await w.getByText("1 / 3").waitFor();
   await btn(w, "친구 요청").click();
-  await w.getByText("기장댁 님께 보낼 인사").waitFor();
-  assert.equal((await (await w.request.get("/api/friends")).json()).sent.length, 0); // 인사말을 확인하기 전에는 보내지 않는다
-  await shot(w, "meet-ask");
-  await btn(w, "직접 작성할게요").click();
-  await w.getByRole("textbox").fill("저도 화초를 키워요. 반갑습니다.");
-  await btn(w, "친구 요청 보내기").click();
+  // 인사말을 묻지 않고 바로 보낸다. 다음 이웃이 같은 자리에 와도 잇따라 눌러 또 보내지 않는다
   await w.getByText("기장댁 님께 친구 요청을 보냈어요").waitFor();
+  assert.ok(await btn(w, "친구 요청").isDisabled(), "보낸 직후에는 버튼을 쉰다");
+  assert.equal(await w.getByRole("textbox").count(), 0);
+  await shot(w, "meet-sent");
   await w.getByText("1 / 2").waitFor();
   await btn(w, "다음 이웃").click();
   await w.getByText("2 / 2").waitFor();
@@ -94,6 +99,7 @@ export async function meet() {
   await btn(w, `${gone} 숨기기`).click();
   await w.getByText("1 / 1").waitFor();
   assert.notEqual(await name.textContent(), gone);
-  assert.equal((await (await m.request.get("/api/friends")).json()).requests[0].user.nick, "대변항");
-  ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 확인 후 친구 요청");
+  const [got] = (await (await m.request.get("/api/friends")).json()).requests;
+  assert.deepEqual([got.user.nick, got.greeting], ["대변항", ""]);
+  ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 없이 바로 친구 요청");
 }
