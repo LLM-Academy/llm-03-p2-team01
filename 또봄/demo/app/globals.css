@@ -54,6 +54,11 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 }
+/* 이야기방: 꽃을 보내면 한 번 피어난다. */
+@media (prefers-reduced-motion: no-preference) {
+  .blossom { animation: blossom .45s ease-out; }
+  @keyframes blossom { from { transform: scale(.3) rotate(-60deg); } 70% { transform: scale(1.15); } }
+}
 /* 노래잔치: 무대로 걸어 올라오고, 노래하는 동안 천천히 흔들리고, 박수를 치면 객석에서 들썩이고 무대에 색종이와 불꽃이 솟는다. 노래가 끝나면 꽃가루가 날리고 관객이 손뼉을 친다. 번쩍이는 효과는 쓰지 않는다. */
 @media (prefers-reduced-motion: no-preference) {
   .climb { animation: climb 1.4s ease-out both; }
@@ -79,8 +84,6 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   @keyframes bloom { from { opacity: 0; transform: scale(.1); } 35% { opacity: .95; } to { opacity: 0; transform: scale(1.1); } }
 }
 @media (prefers-reduced-motion: reduce) { .petal, .bloom { display: none; } }
-/* 편지지: 줄 간격에 맞춰 밑줄을 긋는다. */
-.paper { line-height: 2.2em; background: repeating-linear-gradient(transparent 0 calc(2.2em - 2px), var(--color-line) calc(2.2em - 2px) 2.2em); }
 /* 큰 봉투가 있던 자리에서 하트가 떨어지고(.heart) 뚜껑이 열리고(.flap) 접힌 편지지가 올라와 가운데로 내려온다(.slip). 그동안 봉투와 흰 상자는 사라진다(.fade). 1.7초.
    이어서 읽는 화면에서 같은 자리의 편지지가 위아래로 펼쳐진다(.unfold). 0.8초. --spot은 접힌 편지지의 세로 가운데, --from은 봉투 자리까지의 거리, --fit은 펼친 편지지에 대한 접힌 편지지의 크기다.
    접힌 편지지는 봉투보다 좁고, 봉투가 사라진 뒤 펼쳐지면서 커진다.

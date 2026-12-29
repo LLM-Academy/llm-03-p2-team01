@@ -1,12 +1,13 @@
 import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { keepable } from "./book.ts";
+import { BOOK_MAX, keepable, themesIn } from "./book.ts";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, openFestival, run, type DB } from "./db.ts";
+import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
-import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, type Line, type Look } from "./options.ts";
+import { CHEERS, decosIn, GUEST_LIMIT, LOOKS, REPORT_REASONS, ROOMS, THEMES, type Line, type Look } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
 import { welfareFor } from "./welfare.ts";
@@ -136,16 +137,30 @@ function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received
   return { state: c.status === "rejected" && c.requester === me.id ? "sent" : "off" };
 }
 // 답장은 한 번만: 한 통을 보내면 친구의 새 편지가 오거나 날(한국 시간)이 바뀌어야 또 보낼 수 있다.
+// 친구의 편지는 도착한 때를 기준으로 본다. 내가 쓰기 전에 보낸 편지라도 그 뒤에 도착했으면 답장할 수 있다.
 // 친구 요청의 첫 인사(req_key 없음)와 보낸 뒤 지운 편지는 세지 않는다. 지우면 바로 다시 쓸 수 있다.
 function waiting(db: DB, me: User, id: number): boolean {
-  const mine = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND user_id=? AND req_key IS NOT NULL AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", id, me.id);
-  const got = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=? ORDER BY id DESC LIMIT 1", id, me.id);
-  return !!mine && mine.id > (got?.id ?? 0) && kstDay(mine.created_at) === kstDay(Date.now());
+  const now = Date.now();
+  const list = all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? ORDER BY id", id);
+  const mine = list.filter((m) => m.user_id === me.id && m.req_key && !m.deleted_at).at(-1);
+  if (!mine || kstDay(mine.created_at) !== kstDay(now)) return false;
+  return !list.some((m) => m.to_id === me.id && arrival(m) <= now && (m.id > mine.id || arrival(m) > mine.created_at));
 }
 // 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 읽으면 답장이 올 때까지 "편지가 오는 중"으로 보여준다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
-const newest = (db: DB, id: number) => one<{ n: number | null }>(db, "SELECT MAX(id) n FROM messages WHERE connection_id=?", id)!.n;
-// 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 그때의 마지막 편지 번호를 적어 두며, 상대의 편지함은 그대로다.
-const leftAt = (db: DB, me: User, id: number) => one<{ n: number | null }>(db, "SELECT MAX(e.target) n FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, id)!.n ?? 0;
+// 편지가 받는 사람에게 도착하는 때. 친구 요청의 첫 인사와 시연용 예시 편지는 바로 도착한다. 이미 읽은 편지는 늦어도 읽은 때 도착한 것이다.
+// LETTER_NOW=1이면 모두 바로 도착한다. 자동 검사와 시연에서만 쓴다.
+const arrival = (m: Letter) => (!m.req_key || m.req_key.startsWith("seed-") || process.env.LETTER_NOW === "1" ? m.created_at : Math.min(nextDelivery(m.created_at), m.read_at ?? Infinity));
+// 나에게 보이는 편지와 그 시각(when). 내가 쓴 편지는 쓴 때, 받은 편지는 도착한 때이며 그 순서로 놓는다. 도착하지 않은 편지는 있다는 것도 알리지 않는다.
+// 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 나간 뒤에 도착한 편지는 보인다. 상대의 편지함은 그대로다.
+// 지운 편지도 담으므로 보여줄 때는 shown으로 거른다.
+function lettersOf(db: DB, me: User, id: number): (Letter & { when: number })[] {
+  const left = one<{ target: number; at: number }>(db, "SELECT e.target, e.created_at at FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=? ORDER BY e.id DESC LIMIT 1", me.id, id);
+  return all<Letter>(db, "SELECT * FROM messages WHERE connection_id=?", id)
+    .map((m) => ({ ...m, when: m.user_id === me.id ? m.created_at : arrival(m) }))
+    .filter((m) => m.when <= Date.now() && (!left || m.id > left.target || m.when > left.at))
+    .sort((x, y) => x.when - y.when || x.id - y.id);
+}
+const shown = (m: Letter) => !m.deleted_at && !m.hidden;
 function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
   const c = one<Conn>(db, "SELECT * FROM connections WHERE id=?", id);
   if (!c || (c.a !== me.id && c.b !== me.id)) return fail(404, "편지함을 찾지 못했어요.");
@@ -382,17 +397,21 @@ export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 
 // 봄이에게 들려준 이야기를 책에 남길 글로 옮기기 전에 확인한다. 회원만, 본인이 누를 때만 쓴다. 말씀은 저장하지 않고 횟수만 센다. 숫자는 가정이다.
 export const BOOK_LIMIT = 10;
-export function bookInput(db: DB, me: User | undefined, b: Body): Line[] {
-  if (!me) return fail(401, "가입하시면 이야기책에 남길 수 있어요.");
+type BookRow = { text: string; covered: string; shared: number; sample: number };
+const bookOf = (db: DB, me: User) => one<BookRow>(db, "SELECT * FROM book WHERE user_id=?", me.id);
+// 인생 이야기에 아직 담기지 않은 것. 봄이가 이것을 여쭤본다.
+export const bookLeft = (db: DB, me: User) => { const had = themesIn(JSON.parse(bookOf(db, me)?.covered ?? "[]")); return THEMES.filter((t) => !had.includes(t)); };
+export function bookInput(db: DB, me: User | undefined, b: Body): { old: string; lines: Line[] } {
+  if (!me) return fail(401, "가입하시면 인생 이야기에 남길 수 있어요.");
   member(me);
   if (!agreedTo(me.talk_at)) fail(403, "이야기를 AI 회사로 보내는 데 먼저 동의해 주세요.");
   const given = Array.isArray(b.lines) ? (b.lines as Line[]) : [];
   const lines = keepable(talkLines({ lines: given.slice(0, given.findLastIndex((l) => l?.me === true) + 1) }));
-  if (!lines.some((l) => l.me)) fail(422, "책에 남길 이야기가 없어요.");
+  if (!lines.some((l) => l.me)) fail(422, "남길 이야기가 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='book'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 이야기책에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
+  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 인생 이야기에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
   log(db, me.id, "book", null);
-  return lines;
+  return { old: bookOf(db, me)?.text ?? "", lines };
 }
 
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
@@ -449,7 +468,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages", "entries"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "book_pages"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["claps", "cheers", "seats", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, look=NULL, deco=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -643,6 +662,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
         .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
+      // 내 글마다 받은 꽃. 최근에 받은 글부터 보여주고, 숫자로 알리지는 않는다.
+      flowers: all<Post & { newest: number }>(db, "SELECT p.*, MAX(c.rowid) newest FROM posts p JOIN cheers c ON c.post_id=p.id AND c.kind='like' WHERE p.user_id=? GROUP BY p.id ORDER BY newest DESC LIMIT 10", me.id)
+        .filter((p) => visible(db, me, p))
+        .map((p) => ({ id: p.id, text: p.text, from: all<{ id: number; nick: string }>(db, "SELECT u.id, u.nick FROM cheers c JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.kind='like' AND u.status='active' ORDER BY c.rowid DESC", p.id).filter((u) => !blocked(db, me.id, u.id)).map((u) => u.nick) }))
+        .filter((p) => p.from.length),
   }),
   // 친구별 편지함 목록. 열지 않은 편지는 몇 통인지만 알린다. reply는 받은 편지를 읽고 아직 답장하지 않은 상태다.
   "GET mailbox": ({ db, me }) => {
@@ -651,26 +675,27 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return {
       welfare: { last: news.at(-1)?.title ?? null, at: news.at(-1)?.at ?? null, unread: news.filter((w) => w.unread).length },
       boxes: mine.filter((c) => c.status === "accepted").flatMap((c) => {
-        const left = leftAt(db, me, c.id);
-        const last = one<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND id>? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC LIMIT 1", c.id, left);
-        if (left && !last) return []; // 나간 대화방은 새 편지가 오가면 다시 나온다
-        const n = one<{ n: number }>(db, "SELECT COUNT(*) n FROM messages WHERE connection_id=? AND id>? AND to_id=? AND read_at IS NULL AND deleted_at IS NULL AND hidden=0", c.id, left, me.id)!.n;
-        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.created_at ?? null, unread: n, reply: !n && last?.to_id === me.id };
+        const list = lettersOf(db, me, c.id).filter(shown);
+        const last = list.at(-1);
+        if (!last && one(db, "SELECT 1 FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, c.id)) return []; // 나간 대화방은 새 편지가 오가면 다시 나온다
+        const n = list.filter((m) => m.to_id === me.id && !m.read_at).length;
+        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.when ?? null, unread: n, reply: !n && last?.to_id === me.id };
       }).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)),
     };
   },
   // 편지함. 아직 열지 않은 편지는 내용을 보내지 않고, 열 때만 읽은 것으로 적는다.
   "GET mailbox/:id": ({ db, me, id }) => {
     const { to } = friendship(db, me, id);
-    const end = newest(db, id);
+    const list = lettersOf(db, me, id);
+    const end = list.at(-1)?.id;
     return {
       user: card(db, to.id),
       wait: waiting(db, me, id),
-      letters: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND id>? AND deleted_at IS NULL AND hidden=0 ORDER BY id DESC", id, leftAt(db, me, id)).map((m) => {
+      letters: list.filter(shown).reverse().map((m) => {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
-        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.created_at };
+        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.when, arrives: mine && arrival(m) > Date.now() ? arrival(m) : null };
       }),
     };
   },
@@ -695,7 +720,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const m = one<Letter>(db, "SELECT * FROM messages WHERE id=?", id);
     if (!m || m.to_id !== me.id || !visible(db, me, m)) return fail(404, "지워졌거나 볼 수 없는 편지예요.");
     friendship(db, me, m.connection_id);
-    if (m.id <= leftAt(db, me, m.connection_id)) fail(404, "지워졌거나 볼 수 없는 편지예요.");
+    if (!lettersOf(db, me, m.connection_id).some((x) => x.id === m.id)) fail(404, "지워졌거나 볼 수 없는 편지예요.");
     if (!m.read_at) run(db, "UPDATE messages SET read_at=? WHERE id=?", Date.now(), id);
     return { ok: true };
   },
@@ -703,7 +728,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "DELETE letters/:id": ({ db, me, id }) => {
     const m = one<Letter>(db, "SELECT * FROM messages WHERE id=? AND deleted_at IS NULL", id) ?? fail(404, "이미 지운 편지예요.");
     if (m.user_id !== me.id) fail(403, "내가 쓴 편지만 지울 수 있어요.");
-    if (m.id !== newest(db, m.connection_id)) fail(409, "답장이 왔거나 지난 대화의 편지는 지울 수 없어요.");
+    if (m.id !== lettersOf(db, me, m.connection_id).at(-1)?.id) fail(409, "답장이 왔거나 지난 대화의 편지는 지울 수 없어요.");
     if (m.read_at) fail(409, "상대가 이미 읽은 편지는 지울 수 없어요.");
     erase(db, "messages", m);
     return { ok: true };
@@ -803,29 +828,29 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return careView(db, me.id);
   },
 
-  // 내 이야기책은 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
+  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
   "GET book": ({ db, me }) => {
     member(me);
-    return all<{ id: number; title: string; text: string; shared: number; sample: number; created_at: number }>(db, "SELECT * FROM book_pages WHERE user_id=? ORDER BY id", me.id)
-      .map((p) => ({ id: p.id, title: p.title, text: p.text, shared: !!p.shared, sample: !!p.sample, at: p.created_at }));
+    const p = bookOf(db, me);
+    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null };
   },
+  // 글이 바뀌면 자녀에게 보여주기는 꺼진다. 새 글을 보고 다시 고르신다.
   "POST book": ({ db, me, b }) => {
     member(me);
-    const req_key = reqKey(b);
-    const dup = one<{ id: number }>(db, "SELECT id FROM book_pages WHERE user_id=? AND req_key=?", me.id, req_key);
-    if (dup) return { id: dup.id };
-    const title = str(b.title, 30) || fail(422, "제목이 비어 있어요.");
-    const text = str(b.text, 800) || fail(422, "남길 이야기가 비어 있어요.");
-    return { id: insert(db, "book_pages", { user_id: me.id, title, text, req_key, created_at: Date.now() }) };
+    const text = str(b.text, BOOK_MAX) || fail(422, "남길 이야기가 비어 있어요.");
+    if (bookOf(db, me)?.text === text) return { ok: true };
+    run(db, "INSERT INTO book (user_id, text, covered, updated_at) VALUES (?,?,?,?) ON CONFLICT (user_id) DO UPDATE SET text=excluded.text, covered=excluded.covered, shared=0, updated_at=excluded.updated_at", me.id, text, JSON.stringify(themesIn(b.covered)), Date.now());
+    return { ok: true };
   },
-  "PATCH book/:id": ({ db, me, id, b }) => {
+  "PATCH book": ({ db, me, b }) => {
     member(me);
     if (typeof b.shared !== "boolean") fail(422, "보여줄지 다시 골라 주세요.");
-    return run(db, "UPDATE book_pages SET shared=? WHERE id=? AND user_id=?", b.shared ? 1 : 0, id, me.id).changes ? { ok: true } : fail(404, "이야기를 찾지 못했어요.");
+    return run(db, "UPDATE book SET shared=? WHERE user_id=?", b.shared ? 1 : 0, me.id).changes ? { ok: true } : fail(404, "이야기를 찾지 못했어요.");
   },
-  "DELETE book/:id": ({ db, me, id }) => {
+  "DELETE book": ({ db, me }) => {
     member(me);
-    return run(db, "DELETE FROM book_pages WHERE id=? AND user_id=?", id, me.id).changes ? { ok: true } : fail(404, "이야기를 찾지 못했어요.");
+    run(db, "DELETE FROM book WHERE user_id=?", me.id);
+    return { ok: true };
   },
 
   "GET blocks": ({ db, me }) => all<{ blocked: number }>(db, "SELECT blocked FROM blocks WHERE blocker=?", me.id).map((x) => card(db, x.blocked)),
@@ -904,7 +929,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
 function unread(db: DB, me: User) {
   const replies = all<Content>(db, "SELECT r.* FROM replies r JOIN posts p ON p.id=r.post_id WHERE r.to_id=? AND r.read_at IS NULL AND p.deleted_at IS NULL AND p.hidden=0", me.id).filter((r) => visible(db, me, r)).length;
-  const messages = all<Letter>(db, "SELECT m.* FROM messages m JOIN connections c ON c.id=m.connection_id WHERE m.to_id=? AND m.read_at IS NULL AND c.status='accepted'", me.id).filter((m) => visible(db, me, m) && m.id > leftAt(db, me, m.connection_id)).length;
+  const boxes = all<Conn>(db, "SELECT * FROM connections WHERE status='accepted' AND (a=? OR b=?)", me.id, me.id);
+  const messages = boxes.flatMap((c) => lettersOf(db, me, c.id)).filter((m) => m.to_id === me.id && !m.read_at && visible(db, me, m)).length;
   const requests = all<Conn>(db, "SELECT * FROM connections WHERE status='pending' AND (a=? OR b=?) AND requester<>?", me.id, me.id, me.id).length;
   // 편지함 탭의 숫자에는 복지 소식 알리미의 새 소식도 센다.
   return { news: replies, letters: messages + welfare(db, me).filter((w) => w.unread).length, requests };
