@@ -8,7 +8,7 @@ import { nickOf } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { helpFor, mixHelp } from "../lib/buddy.ts";
+import { helpFor, joined, mixHelp } from "../lib/buddy.ts";
 import { BOOK_MAX, draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
@@ -775,6 +775,13 @@ test("여러 쪽이던 이야기책은 한 편으로 합치고 보여주기는 �
   assert.ok(one(now, "SELECT 1 FROM book WHERE user_id=1 AND sample=1"));
   now.close();
   fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
+  assert.equal(joined("배를 타셨군요. ", " 무엇을 잡으셨어요?"), "배를 타셨군요. 무엇을 잡으셨어요?");
+  assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
+  assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
+  assert.equal(joined(null, "누구와 타셨어요?"), "");
 });
 
 test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
