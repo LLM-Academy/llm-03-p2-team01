@@ -135,5 +135,22 @@ export async function buddy() {
   assert.deepEqual(await g.evaluate(() => window.read), []);
   await g.getByText(HELLO).click();
   await heard(HELLO);
+  // 손님에게는 발표용 데모(idOff)에서도 동의를 먼저 받고, 그 전에는 마이크를 켜지 않는다
+  const v = await open(0);
+  await listen(v, ["국수를 먹었어요"]);
+  await v.addInitScript(() => {
+    window.mics = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class extends window.SpeechRecognition { start() { window.mics++; super.start(); } };
+    speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 100);
+  });
+  await v.route("**/api/session", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), idOff: true } }); });
+  await v.goto("/");
+  await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await v.getByText("AI 회사(미국 구글)").waitFor();
+  assert.equal(await v.evaluate(() => window.mics), 0);
+  await btn(v, "동의하고 이야기하기").click();
+  await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
 }

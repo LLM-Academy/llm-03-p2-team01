@@ -110,13 +110,13 @@ export default function BuddyTalk() {
     wakeVoice();
     speech.start();
   };
-  // 처음 한 번 AI로 보내는 것과 음성 인식에 함께 동의를 받는다.
+  // 처음 한 번 AI로 보내는 것과 음성 인식에 함께 동의를 받는다. 누구나 들어올 수 있으므로 손님에게는 발표용 데모에서도 받는다.
   const go = () => {
     // 인사가 마이크로 들어가거나 안내를 읽는 데 방해되지 않게 멈춘다.
     clearTimeout(hello.current);
     stopSound();
     setTalking(false);
-    if (guest ? agreed || me.idOff : me.talk && me.speech) listen(); else { setError(""); setAsking(true); }
+    if (guest ? agreed : me.talk && me.speech) listen(); else { setError(""); setAsking(true); }
   };
   useEffect(() => { next.current = (asked) => { if (asked || !help) go(); }; });
   // 봄이의 말을 다시 듣는다. 마이크가 켜져 있으면 끄고 들려준 뒤 다시 켠다.
