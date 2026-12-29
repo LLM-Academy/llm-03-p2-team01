@@ -22,6 +22,7 @@ export async function welfare() {
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
   assert.ok(news && links.length === news && links.every(([https, target]) => https && target === "_blank"), "소식마다 관련 링크가 있어야 한다");
   assert.equal(await w.getByRole("textbox").count() + await w.getByRole("button", { name: /편지|쓰기|말로|차단|신고|나가기/ }).count(), 0);
+  assert.equal(await w.getByRole("article").getByRole("button").count(), 0); // 소리로 듣기도 없다
   // 제목은 줄여 둔 것까지 모두 두 줄 안에 들어간다
   const tall = await w.getByRole("article").first().getByRole("heading").evaluate((h, titles) => {
     const [text, line] = [h.textContent, parseFloat(getComputedStyle(h).lineHeight)];

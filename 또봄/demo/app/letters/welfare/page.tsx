@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef } from "react";
 import { useMe } from "@/components/shell";
-import { api, letterDay, Listen, Loading, useApi } from "@/components/ui";
+import { api, letterDay, Loading, useApi } from "@/components/ui";
 import WelfareFace from "@/components/welfare-face";
 import type { News } from "@/lib/welfare";
 
@@ -40,7 +40,6 @@ export default function WelfareRoom() {
                 <h2 className="text-[min(calc(1.2rem+6.7px),9vw)]! leading-snug">{w.title}</h2>
                 <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
                 {w.tel ? <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a> : null}
-                <Listen text={w.title} label="소리로 듣기" />
                 <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}<br />{w.checked}에 확인</p>
               </article>
             </li>
