@@ -10,6 +10,7 @@ export async function welfare() {
   const row = w.locator("main").getByRole("listitem").first();
   await row.getByText("복지 소식 알리미").waitFor();
   await row.getByText("개의 새 소식").waitFor();
+  assert.ok((await row.boundingBox()).y < 1, "맨 위 대화방 위에 빈 공간이 없어야 한다");
   await shot(w, "mailbox-welfare");
   await row.getByRole("link").click();
   await w.waitForURL(/letters\/welfare$/);
