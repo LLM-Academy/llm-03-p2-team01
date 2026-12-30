@@ -39,7 +39,7 @@ export async function meet() {
   await shot(m, "friends-blocked");
   await btn(m, "차단 풀기").click();
   await m.getByText("차단한 이웃이 없어요.").waitFor();
-  // 사진을 옆으로 밀어도 넘어가지 않는다. 버튼으로만 넘긴다
+  // 사진을 옆으로 밀어도 넘어가지 않는다. 화살표로만 넘긴다
   const at = await w.getByRole("article").boundingBox();
   await w.mouse.move(at.x + 250, at.y + 120);
   await w.mouse.down();
@@ -53,45 +53,54 @@ export async function meet() {
   await w.getByText("시연용", { exact: true }).waitFor();
   for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
   const under = async () => { const b = await btn(w, "친구 요청").boundingBox(); return b.y + b.height - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y; };
-  const [l, c, r] = await Promise.all(["이전 이웃", "친구 요청", "다음 이웃"].map((n) => btn(w, n).boundingBox()));
-  assert.ok(l.x < c.x && c.x < r.x && l.y === c.y && c.y === r.y, "이전 이웃, 친구 요청, 다음 이웃 순서");
+  // 화살표는 카드의 양옆 한가운데에 있고, 친구 요청은 한 줄을 채운다. 숨기기와 신고·차단은 두지 않는다
+  const arrows = async (width) => {
+    const [l, r, box, ask, nick] = await Promise.all([btn(w, "이전 이웃"), btn(w, "다음 이웃"), w.getByRole("article"), btn(w, "친구 요청"), name].map((x) => x.boundingBox()));
+    const mid = box.x + box.width / 2;
+    assert.ok(l.x + l.width <= nick.x && r.x >= box.x + box.width - 20, `폭 ${width}에서 화살표가 글자를 가리지 않는다`);
+    assert.ok(l.x >= 0 && r.x + r.width <= width && l.width >= 56 && r.height >= 56, `폭 ${width}에서 화살표가 화면 안에 있다`);
+    assert.ok(l.x < box.x && r.x + r.width > box.x + box.width && Math.abs(l.x + l.width / 2 + r.x + r.width / 2 - mid * 2) < 2, `폭 ${width}에서 화살표가 양옆에 있다`);
+    assert.ok(Math.abs(l.y + l.height / 2 - box.y - box.height / 2) < 2 && l.y === r.y, `폭 ${width}에서 화살표 높이`);
+    assert.ok(ask.width >= Math.min(width, 600) - 60, `폭 ${width}에서 친구 요청이 한 줄을 채운다 ${ask.width}`);
+  };
+  await arrows(390);
+  for (const n of ["숨기기", "신고"]) assert.equal(await w.getByRole("button", { name: n }).count(), 0, `${n} 버튼이 없다`);
   // 사진은 카드 폭을 채우되 320px보다 높아지지 않고, 이름은 사진 위에 얹는다
   const [photo, card, title] = await Promise.all([w.locator("[data-photo]"), w.getByRole("article"), name].map((x) => x.boundingBox()));
   assert.ok(Math.abs(photo.width - card.width) < 1 && photo.height <= 320 && photo.height > 250, `사진 ${photo.width}x${photo.height}`);
   assert.ok(title.y > photo.y && title.y + title.height <= photo.y + photo.height, "이름은 사진 안에 있다");
   assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
-  // 화면이 낮으면 사진 높이를 줄인다. 700px까지는 숨기기도 내리지 않고 보이고, 더 낮아도 같은 점과 버튼은 바로 보인다
+  // 화면이 낮으면 사진 높이를 줄인다. 700px까지는 카드 전체가 내리지 않고 보이고, 더 낮아도 같은 점과 버튼은 바로 보인다
   for (const height of [844, 740, 700, 660]) {
     await w.setViewportSize({ width: 390, height });
     await w.waitForTimeout(100);
-    const [face, hide, same, next, nav] = await Promise.all([w.locator("[data-photo]"), btn(w, "숨기기"), w.getByText("나와 같은 점"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-    assert.ok(nav.y - next.y - next.height < 20, `높이 ${height}에서 버튼이 하단 메뉴 바로 위에 붙는다`);
+    const [face, whole, same, ask, nav] = await Promise.all([w.locator("[data-photo]"), w.getByRole("article"), w.getByText("나와 같은 점"), btn(w, "친구 요청"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(nav.y - ask.y - ask.height < 20, `높이 ${height}에서 버튼이 하단 메뉴 바로 위에 붙는다`);
     assert.ok(face.height >= face.width * 0.73, `높이 ${height}에서 사진 ${face.height}`);
-    if (height >= 700) assert.ok(hide.y + hide.height <= next.y, `높이 ${height}에서 숨기기가 바로 보인다`);
-    assert.ok(same.y + same.height <= next.y - 12 && next.y + next.height <= nav.y, `높이 ${height}에서 같은 점과 버튼이 바로 보인다`);
+    if (height >= 700) assert.ok(whole.y + whole.height <= ask.y, `높이 ${height}에서 카드가 바로 보인다`);
+    assert.ok(same.y + same.height <= ask.y - 12 && ask.y + ask.height <= nav.y, `높이 ${height}에서 같은 점과 버튼이 바로 보인다`);
     if (height === 700) await shot(w, "meet-low");
   }
-  // 좁은 휴대폰부터 컴퓨터까지 세 버튼의 글자가 한 줄이고, 버튼 밖으로 나가지 않는다
+  // 좁은 휴대폰부터 컴퓨터까지 친구 요청 글자가 한 줄이고, 화살표가 카드 양옆 한가운데에 있다
   for (const width of [320, 344, 360, 375, 390, 412, 430, 768, 1280]) {
     await w.setViewportSize({ width, height: 844 });
     await w.waitForTimeout(100);
-    for (const n of ["이전 이웃", "친구 요청", "다음 이웃"]) {
-      const b = await btn(w, n).evaluate((el) => {
-        const r = document.createRange();
-        r.selectNodeContents(el);
-        const [t, box] = [r.getBoundingClientRect(), el.getBoundingClientRect()];
-        const size = parseFloat(getComputedStyle(el).fontSize);
-        return { size, lines: Math.round(t.height / size), room: Math.min(t.left - box.left, box.right - t.right) };
-      });
-      assert.ok(b.size >= 19 && b.lines === 1 && b.room >= 2, `폭 ${width}에서 ${n} 한 줄 ${JSON.stringify(b)}`);
-    }
+    const b = await btn(w, "친구 요청").evaluate((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const [t, box] = [r.getBoundingClientRect(), el.getBoundingClientRect()];
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      return { size, lines: Math.round(t.height / size), room: Math.min(t.left - box.left, box.right - t.right) };
+    });
+    assert.ok(b.size >= 19 && b.lines === 1 && b.room >= 2, `폭 ${width}에서 친구 요청 한 줄 ${JSON.stringify(b)}`);
+    await arrows(width);
     if ([320, 360, 430, 1280].includes(width)) await shot(w, `meet-w${width}`);
   }
   await w.setViewportSize({ width: 390, height: 844 });
-  // 끝까지 내리면 숨기기가 버튼에 가리지 않는다
+  // 끝까지 내리면 카드가 버튼에 가리지 않는다
   await w.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  const [hide, bar] = await Promise.all([btn(w, "숨기기"), btn(w, "다음 이웃")].map((x) => x.boundingBox()));
-  assert.ok(hide.y + hide.height <= bar.y, "숨기기가 버튼에 가림");
+  const [whole, bar] = await Promise.all([w.getByRole("article"), btn(w, "친구 요청")].map((x) => x.boundingBox()));
+  assert.ok(whole.y + whole.height <= bar.y, "카드가 버튼에 가림");
   await w.evaluate(() => scrollTo(0, 0));
   // 글자를 두 배로 키우면 버튼을 아래에 붙이지 않아 카드를 덮지 않고, 버튼 글자도 세로로 쪼개지지 않는다
   await w.evaluate(() => { document.documentElement.style.fontSize = "250%"; });
@@ -104,6 +113,7 @@ export async function meet() {
   await shot(w, "meet");
   await btn(w, "이전 이웃").click();
   await w.getByText("1 / 3").waitFor();
+  assert.equal(await btn(w, "이전 이웃").count(), 0, "첫 이웃에는 이전 화살표가 없다");
   await btn(w, "친구 요청").click();
   // 인사말을 묻지 않고 바로 보낸다. 다음 이웃이 같은 자리에 와도 잇따라 눌러 또 보내지 않는다
   await w.getByText("기장댁 님께 친구 요청을 보냈어요").waitFor();
@@ -117,12 +127,7 @@ export async function meet() {
   await w.getByText("모두 보셨어요").waitFor();
   await btn(w, "처음부터 다시 보기").click();
   await w.getByText("1 / 2").waitFor();
-  // 숨기면 그 자리에 다음 이웃이 온다
-  const gone = await name.textContent();
-  await btn(w, `${gone} 숨기기`).click();
-  await w.getByText("1 / 1").waitFor();
-  assert.notEqual(await name.textContent(), gone);
   const [got] = (await (await m.request.get("/api/friends")).json()).requests;
   assert.deepEqual([got.user.nick, got.greeting], ["대변항", ""]);
-  ok("사진 올리기, 버튼으로 이웃 넘기기, 인사말 없이 바로 친구 요청");
+  ok("사진 올리기, 화살표로 이웃 넘기기, 인사말 없이 바로 친구 요청");
 }
