@@ -36,7 +36,10 @@ export async function buddy() {
     const [img, box, bar] = await Promise.all([g.locator('img[src*="bomi-scene"]'), g.getByRole("region", { name: "대화" }), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
     const top = img.y + img.height * 0.236, bottom = img.y + img.height * 0.445;
     assert.ok(top >= 0 && bottom <= box.y + 2, `${width}×${height} 꽃 ${top}~${bottom}, 대화 칸 ${box.y}`);
-    assert.ok(img.y + img.height >= bar.y, `${width}×${height} 배경이 메뉴까지 이어져야 한다`);
+    // 메뉴의 둥근 모서리 뒤까지 그림이 보인다. 화면(.page)을 넘은 그림은 잘린다
+    const [round, end] = await g.evaluate(() => [parseFloat(getComputedStyle(document.querySelector("nav")).borderTopLeftRadius), document.querySelector(".page").getBoundingClientRect().bottom]);
+    assert.ok(round > 0 && Math.min(end, img.y + img.height) >= bar.y + round - 1, `${width}×${height} 배경이 메뉴 모서리 뒤까지 이어져야 한다`);
+    if (shots) await g.screenshot({ path: `${shots}/buddy-nav-${width}x${height}.png` });
     const hi = await g.getByText(HELLO).boundingBox();
     assert.ok(hi.y + hi.height <= bar.y, `${width}×${height} 화면에서 첫인사가 가린다`);
   }

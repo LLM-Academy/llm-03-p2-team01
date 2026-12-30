@@ -190,7 +190,8 @@ export default function BuddyTalk() {
   const said = lines.findLast((l) => l.me)?.text;
   const retry = !!error && !!lines.at(-1)?.me;
   return (
-    <div className="page relative isolate grow gap-4! overflow-clip bg-[#7d9c48] pt-0! pb-4! [--w:min(100vw,30rem)]">
+    // 하단 메뉴의 둥근 모서리(1.5rem) 뒤까지 배경이 이어지게 그만큼 아래로 늘린다
+    <div className="page relative isolate -mb-6 grow gap-4! overflow-clip bg-[#7d9c48] pt-0! pb-10! [--w:min(100vw,30rem)]">
       <h1 className="sr-only">{BUDDY.name}와 이야기하기</h1>
       <div className="relative -z-10 -mx-5 min-h-[calc(var(--w)*.64)] grow" aria-hidden="true">
         {/* 늘어나는 칸을 바로 재면 크롬에서 높이가 0으로 나와, 그 안을 채운 칸으로 잰다 */}
