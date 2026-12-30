@@ -16,8 +16,9 @@ export async function welfare() {
   await w.waitForURL(/letters\/welfare$/);
   await w.getByRole("heading", { name: "복지 소식 알리미" }).waitFor();
   await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
-  // 정부24에서 받은 혜택은 맨 아래에 하나 온다
-  await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
+  // 정부24에서 받은 혜택과 부산의 일자리가 맨 아래에 하나씩 함께 온다
+  await w.getByRole("article").last().getByText("중구 일자리, 병원 건물 청소원").waitFor();
+  await w.getByRole("article").nth(-2).getByText("가짜 보행기 지원").waitFor();
   assert.equal(await w.getByText(/어르신께 보행기를 드려요|신분증을 가지고/).count(), 0); // 제목만 보이고 설명은 링크에서 본다
   const news = await w.getByRole("article").count();
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));

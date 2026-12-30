@@ -5,7 +5,7 @@ import { all, DATA_DIR, DAY, kstDay, run, type DB } from "./db.ts";
 import { GUS } from "./options.ts";
 import { shortTitle } from "./welfare-titles.ts";
 
-// 편지함의 복지 소식 알리미. 정부24의 공공서비스(혜택) 정보를 하루에 한 번 받아, 회원마다 하루 하나씩 보낸다.
+// 편지함의 복지 소식 알리미. 정부24의 공공서비스(혜택) 정보와 부산의 어르신 일자리를 하루에 한 번 받아, 회원마다 하루에 하나씩 함께 보낸다.
 // 명세: https://www.data.go.kr/data/15113968/openapi.do  키가 없거나 받지 못하면 전에 받은 것과 lib/daily.ts의 소식만 보인다.
 export type News = Omit<Welfare, "tel" | "telName" | "who" | "body"> & { tel?: string; telName?: string; checked: string };
 // place: 부산의 구·군 이름, 부산 전체면 "부산", 전국이면 "전국". 그곳에 사는 회원에게만 보낸다.
@@ -160,7 +160,7 @@ export async function refreshWelfare(now = Date.now()) {
   s.busy = false;
 }
 
-// 직접 적은 소식(base)과 회원에게 보낸 혜택을 오래된 것부터 준다. 오늘 보낸 것이 없으면 아직 보내지 않은 혜택이나 일자리를 하나 보낸다.
+// 직접 적은 소식(base)과 회원에게 보낸 혜택을 오래된 것부터 준다. 아직 보내지 않은 혜택과 일자리를 하루에 하나씩 함께 보낸다.
 export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: (News & { at: number })[], now = Date.now(), items = [...state().kept.items, ...(state().kept.jobs ?? [])]) {
   const sent = new Map(all<{ news: string; at: number }>(db, "SELECT news, at FROM welfare_sent WHERE user_id=?", me.id).map((r) => [r.news, r.at]));
   // 사는 곳을 적지 않은 회원에게는 부산과 전국 소식을, 부산 밖에 사는 회원에게는 전국 소식만 보낸다.
@@ -170,10 +170,10 @@ export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: 
   // 일자리는 구마다 한두 건뿐이라 부산 회원 모두에게 보내되 사는 구의 것부터 보낸다. 접수가 끝나면 뺀다.
   const jobs = busan ? items.filter((b) => isJob(b.id) && (!b.until || kstDay(now) <= b.until)).sort((x, y) => Number(y.place === me.gu) - Number(x.place === me.gu)) : [];
   const today = kstDay(now);
-  // 혜택과 일자리를 번갈아 보내고, 한쪽을 다 보냈으면 다른 쪽을 보낸다. 처음에는 혜택부터 보낸다.
-  const last = [...sent].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const next = (last && !isJob(last) ? [...jobs, ...mine] : [...mine, ...jobs]).find((b) => !sent.has(b.id));
-  if (next && ![...sent.values()].some((at) => kstDay(at) === today)) {
+  // 혜택과 일자리를 따로 세어, 오늘 보내지 않은 쪽만 하나씩 보낸다.
+  for (const list of [mine, jobs]) {
+    const next = list.find((b) => !sent.has(b.id));
+    if (!next || [...sent].some(([id, at]) => isJob(id) === isJob(next.id) && kstDay(at) === today)) continue;
     run(db, "INSERT OR IGNORE INTO welfare_sent (user_id, day, news, at) VALUES (?,?,?,?)", me.id, today, next.id, now);
     sent.set(next.id, now);
   }
