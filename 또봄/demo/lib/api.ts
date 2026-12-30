@@ -136,21 +136,21 @@ function tie(db: DB, me: User, id: number): { state: "none" | "sent" | "received
   if (Date.now() - c.updated_at >= 30 * DAY) return { state: "none" };
   return { state: c.status === "rejected" && c.requester === me.id ? "sent" : "off" };
 }
-// 답장은 한 번만: 한 통을 보내면 친구의 새 편지가 오거나 날(한국 시간)이 바뀌어야 또 보낼 수 있다.
-// 친구의 편지는 도착한 때를 기준으로 본다. 내가 쓰기 전에 보낸 편지라도 그 뒤에 도착했으면 답장할 수 있다.
+// 답장은 한 번만: 한 통을 보내면 친구의 새 편지가 도착해야 또 보낼 수 있다. 날이 바뀌어도 풀리지 않는다.
+// 친구의 편지는 도착한 때를 기준으로 본다. 내가 쓰기 전에 보낸 편지라도 그 뒤에 도착했으면 답장할 수 있다. 도착하기 전에 지운 편지는 온 것이 아니다.
 // 친구 요청의 첫 인사(req_key 없음)와 보낸 뒤 지운 편지는 세지 않는다. 지우면 바로 다시 쓸 수 있다.
 function waiting(db: DB, me: User, id: number): boolean {
   const now = Date.now();
   const list = all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? ORDER BY id", id);
   const mine = list.filter((m) => m.user_id === me.id && m.req_key && !m.deleted_at).at(-1);
-  if (!mine || kstDay(mine.created_at) !== kstDay(now)) return false;
-  return !list.some((m) => m.to_id === me.id && arrival(m) <= now && (m.id > mine.id || arrival(m) > mine.created_at));
+  if (!mine) return false;
+  return !list.some((m) => m.to_id === me.id && arrival(m) <= now && !(m.deleted_at && m.deleted_at < arrival(m)) && (m.id > mine.id || arrival(m) > mine.created_at));
 }
-// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 읽으면 답장이 올 때까지 "편지가 오는 중"으로 보여준다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
+// 대화의 마지막 편지만, 상대가 읽기 전까지 지울 수 있다. 상대가 답장했거나 내가 새 편지를 보냈으면 그 앞의 편지는 지울 수 없다. 지운 편지도 세므로 마지막 편지를 지워도 앞의 편지가 풀리지 않는다.
 // 편지가 받는 사람에게 도착하는 때. 친구 요청의 첫 인사와 시연용 예시 편지는 바로 도착한다. 이미 읽은 편지는 늦어도 읽은 때 도착한 것이다.
-// LETTER_NOW=1이면 모두 바로 도착한다. 자동 검사와 시연에서만 쓴다.
-const arrival = (m: Letter) => (!m.req_key || m.req_key.startsWith("seed-") || process.env.LETTER_NOW === "1" ? m.created_at : Math.min(nextDelivery(m.created_at), m.read_at ?? Infinity));
-// 나에게 보이는 편지와 그 시각(when). 내가 쓴 편지는 쓴 때, 받은 편지는 도착한 때이며 그 순서로 놓는다. 도착하지 않은 편지는 있다는 것도 알리지 않는다.
+// LETTER_NOW=1이면 모두 바로, LETTER_DELAY=15면 보낸 지 15초 뒤에 도착한다. 자동 검사, 테스트, 시연에서만 쓴다.
+const arrival = (m: Letter) => (!m.req_key || m.req_key.startsWith("seed-") || process.env.LETTER_NOW === "1" ? m.created_at : Math.min(Number(process.env.LETTER_DELAY) > 0 ? m.created_at + Number(process.env.LETTER_DELAY) * 1000 : nextDelivery(m.created_at), m.read_at ?? Infinity));
+// 나에게 보이는 편지와 그 시각(when). 내가 쓴 편지는 쓴 때, 받은 편지는 도착한 때이며 그 순서로 놓는다. 도착하지 않은 편지는 담지 않고, 오고 있다는 것만 대화창에 coming으로 알린다.
 // 대화방을 나간 회원에게는 나갈 때까지의 편지를 보이지 않는다. 나간 뒤에 도착한 편지는 보인다. 상대의 편지함은 그대로다.
 // 지운 편지도 담으므로 보여줄 때는 shown으로 거른다.
 function lettersOf(db: DB, me: User, id: number): (Letter & { when: number })[] {
@@ -691,11 +691,13 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     return {
       user: card(db, to.id),
       wait: waiting(db, me, id),
+      // 친구가 보낸 편지가 배달되는 중이다. 내용과 보낸 때는 알리지 않는다.
+      coming: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=?", id, me.id).some((m) => shown(m) && arrival(m) > Date.now()),
       letters: list.filter(shown).reverse().map((m) => {
         const mine = m.user_id === me.id;
         const sealed = !mine && !m.read_at;
         // 음성은 편지로 바뀌기 전에 남긴 대화에만 있다.
-        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, coming: mine && m.id === end && !!m.read_at && !!m.req_key, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.when, arrives: mine && arrival(m) > Date.now() ? arrival(m) : null };
+        return { id: m.id, mine, erasable: mine && m.id === end && !m.read_at, sealed, text: sealed ? null : m.text, voice: sealed ? null : voice(db, m.media_id), at: m.when, arrives: mine && arrival(m) > Date.now() ? arrival(m) : null };
       }),
     };
   },

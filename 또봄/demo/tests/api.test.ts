@@ -128,7 +128,7 @@ test("편지는 글로만, 500자까지 보내고 같은 요청은 한 통만 �
   assert.equal(call(1, `GET mailbox/${id}`).letters.length, 2);
 });
 
-test("답장은 한 번만 보내고, 친구의 편지가 오거나 다음 날이 되면 또 보낼 수 있다", () => {
+test("답장은 한 번만 보내고, 친구의 편지가 와야 또 보낼 수 있다", () => {
   const { id, accept } = befriend();
   accept();
   const send = (uid: number, key: string) => call(uid, `POST mailbox/${id}/letters`, { text: "편지", key });
@@ -145,7 +145,10 @@ test("답장은 한 번만 보내고, 친구의 편지가 오거나 다음 날�
   send(1, "e");
   status(409, () => send(1, "f"));
   run(db, "UPDATE messages SET created_at=created_at-? WHERE connection_id=?", 86_400_000, id);
-  send(1, "g");
+  status(409, () => send(1, "g")); // 다음 날이 되어도 답장이 오기 전에는 보낼 수 없다
+  assert.equal(wait(1), true);
+  send(2, "h");
+  send(1, "i");
 });
 
 test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 읽은 것이 된다", () => {
@@ -163,9 +166,9 @@ test("열지 않은 편지는 내용을 숨기고, 받은 사람이 열 때만 �
   call(2, `POST letters/${l.id}/open`);
   assert.deepEqual([top(2).sealed, top(2).text], [false, "비밀 이야기"]);
   assert.equal(fresh(), before - 1);
-  // 읽은 시각은 알리지 않고, 읽으면 지우기 대신 "편지가 오는 중"으로 바뀐다.
-  assert.deepEqual([top(1).erasable, top(1).coming], [false, true]);
-  assert.deepEqual(Object.keys(top(1)).sort(), ["arrives", "at", "coming", "erasable", "id", "mine", "sealed", "text", "voice"]);
+  // 읽은 시각은 알리지 않고, 읽으면 지울 수 없다.
+  assert.equal(top(1).erasable, false);
+  assert.deepEqual(Object.keys(top(1)).sort(), ["arrives", "at", "erasable", "id", "mine", "sealed", "text", "voice"]);
   assert.equal(top(1).sealed, false);
 });
 
@@ -192,27 +195,24 @@ test("상대의 답장이 왔거나 지난 대화의 편지는 지울 수 없다
   call(2, `DELETE letters/${reply}`); // 상대가 답장을 지워도 다시 풀리지 않는다
   assert.deepEqual(erasable(1), []);
   status(409, () => call(1, `DELETE letters/${one}`));
-  // 답장이 없어도 다음 날 새 편지를 보냈으면 앞의 편지는 지난 대화다
+  // 답장이 없으면 다음 날에도 새 편지는 못 보내지만 앞의 편지는 지울 수 있다
   const two = send(1, "둘째 편지");
   run(db, "UPDATE messages SET created_at=created_at-? WHERE connection_id=?", 86_400_000, id);
   assert.deepEqual(erasable(1), [two]);
-  const three = send(1, "셋째 편지");
-  assert.deepEqual(erasable(1), [three]);
-  status(409, () => call(1, `DELETE letters/${two}`));
-  call(1, `DELETE letters/${three}`);
+  status(409, () => send(1, "셋째 편지"));
+  call(1, `DELETE letters/${two}`);
   assert.deepEqual(erasable(1), []);
 });
 
-test("보낸 편지는 읽기 전 지우기, 읽은 뒤 오는 중, 답장이 오면 아무것도 없음으로 바뀐다", () => {
+test("보낸 편지는 읽기 전까지만 지울 수 있고, 상대가 읽기만 해서는 편지가 오는 중이 아니다", () => {
   const { id, accept } = befriend();
   accept();
-  const box = (uid: number) => call(uid, `GET mailbox/${id}`).letters;
-  assert.ok(!box(1).concat(box(2)).some((l: { coming: boolean }) => l.coming)); // 친구 요청의 첫 인사는 해당하지 않는다
+  const box = (uid: number) => call(uid, `GET mailbox/${id}`);
   const l = call(1, `POST mailbox/${id}/letters`, { text: "편지", key: "s1" }).id;
-  const state = () => { const m = box(1).find((x: { id: number }) => x.id === l); return [m.erasable, m.coming]; };
+  const state = () => { return [box(1).letters.find((x: { id: number }) => x.id === l).erasable, box(1).coming]; };
   assert.deepEqual(state(), [true, false]);
   call(2, `POST letters/${l}/open`);
-  assert.deepEqual(state(), [false, true]);
+  assert.deepEqual(state(), [false, false]);
   status(409, () => call(1, `DELETE letters/${l}`));
   call(2, `POST mailbox/${id}/letters`, { text: "답장", key: "s2" });
   assert.deepEqual(state(), [false, false]);
@@ -235,11 +235,13 @@ test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 �
   go(nine);
   const before = count(2);
   const a = call(1, `POST mailbox/${id}/letters`, { text: "아침 편지" }).id;
-  // 도착 전: 보낸 사람은 도착할 때를 보고 지울 수 있고, 받는 사람은 온다는 것도 모른다
+  // 도착 전: 보낸 사람은 도착할 때를 보고 지울 수 있고, 받는 사람은 대화창에서 오는 중이라는 것만 안다
   assert.deepEqual([box(1).letters[0].arrives, box(1).letters[0].erasable, box(1).wait], [noon, true, true]);
   assert.deepEqual([texts(2), count(2), box(2).wait], [["반갑습니다"], before, false]);
   assert.equal(call(2, "GET mailbox").boxes.find((c: { id: number }) => c.id === id).unread, 0);
   status(404, () => call(2, `POST letters/${a}/open`));
+  assert.deepEqual([box(1).coming, box(2).coming], [false, true]);
+  assert.ok(!JSON.stringify([box(2), call(2, "GET mailbox")]).includes("아침 편지"));
   // 같은 때에 서로 보낸 편지는 함께 도착하고, 도착한 뒤에 답장할 수 있다. 도착 전에는 내 편지를 지우는 데 영향을 주지 않는다
   go(nine - 1000 * 60);
   const c = call(2, `POST mailbox/${id}/letters`, { text: "엇갈린 편지" }).id;
@@ -247,6 +249,7 @@ test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 �
   assert.deepEqual([box(1).letters.length, box(1).letters[0].erasable, box(1).wait], [2, true, true]);
   go(noon);
   assert.deepEqual([box(1).letters.map((l: { id: number }) => l.id).slice(0, 2), box(1).letters[0].at, box(1).wait], [[c, a], noon, false]);
+  assert.deepEqual([box(1).coming, box(2).coming], [false, false]); // 도착하면 사라진다
   assert.deepEqual([box(1).letters[1].arrives, box(1).letters[1].erasable, count(2)], [null, false, before + 1]);
   // 대화방을 나갈 때 오고 있던 편지는 도착하면 보인다
   call(2, `POST letters/${a}/open`);
@@ -258,9 +261,41 @@ test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 �
   // 도착 전에 지운 편지는 배달하지 않는다
   go(noon + 7 * 3_600_000);
   const gone = call(2, `POST mailbox/${id}/letters`, { text: "잘못 쓴 편지" }).id;
+  assert.equal(box(1).coming, true);
   call(2, `DELETE letters/${gone}`);
+  assert.equal(box(1).coming, false); // 지우면 오는 중도 사라진다
   go(noon + DAY);
   assert.ok(!box(1).letters.some((l: { id: number }) => l.id === gone));
+});
+
+test("LETTER_DELAY를 정하면 그 초만큼 뒤에 도착하고, 도착해야 답장이 온 것이다", (t) => {
+  const { id, accept } = befriend();
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 1000 });
+  accept();
+  delete process.env.LETTER_NOW;
+  process.env.LETTER_DELAY = "15";
+  t.after(() => { delete process.env.LETTER_DELAY; });
+  const box = (uid: number) => call(uid, `GET mailbox/${id}`);
+  const send = (uid: number, key: string) => call(uid, `POST mailbox/${id}/letters`, { text: key, key }).id as number;
+  const from = Date.now(), go = (s: number) => t.mock.timers.setTime(from + s * 1000);
+  send(1, "첫 편지");
+  go(14.9);
+  assert.deepEqual([box(2).coming, box(2).letters.length, box(1).wait], [true, 1, true]);
+  go(15);
+  assert.deepEqual([box(2).coming, box(2).letters.length], [false, 2]);
+  // 도착하기 전에 지운 답장은 온 것이 아니다
+  const gone = send(2, "지울 답장");
+  go(20);
+  call(2, `DELETE letters/${gone}`);
+  go(40);
+  assert.equal(box(1).wait, true);
+  status(409, () => send(1, "둘째 편지"));
+  send(2, "답장");
+  go(54);
+  status(409, () => send(1, "둘째 편지"));
+  go(55);
+  assert.equal(box(1).wait, false);
+  send(1, "둘째 편지");
 });
 
 test("대화방을 나가면 나간 사람의 편지함에서만 사라지고 친구는 그대로다", () => {
