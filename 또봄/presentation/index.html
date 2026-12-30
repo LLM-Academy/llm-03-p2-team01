@@ -97,7 +97,7 @@ const F = [
     steps: [["봄이가 먼저 인사합니다", "들어가면 소리로 말을 겁니다. 글자를 칠 필요가 없습니다."], ["편하게 말씀하시면 듣습니다", "마이크가 저절로 켜지고, 말씀을 마치고 2초 조용하면 대답합니다."], ["글과 소리로 대답합니다", "큰 글자로 보여 주고 소리로도 읽어 드립니다."]],
     note: "사람이 아니라 AI라고 늘 밝힙니다. 급한 말씀에는 109나 119 전화 버튼을 보여 줍니다." },
   { id: "meet", name: "새 이웃 만나기", bg: "#545045", fg: "#fff", mark: "#ffcc00", lead: "나와 비슷한 이웃을 한 분씩 천천히 소개합니다.",
-    steps: [["닮은 점을 먼저 보여 줍니다", "좋아하는 것과 사는 곳을 견주어 하루 세 분까지 소개합니다.", 50, 84.3], ["마음 맞는 분께 친구를 요청합니다", "‘이전 이웃’과 ‘다음 이웃’으로 천천히 넘겨 봅니다.", 80.3, 84.3], ["버튼 한 번으로 요청이 갑니다", "인사말을 따로 쓰지 않아도 됩니다."]],
+    steps: [["닮은 점을 먼저 보여 줍니다", "좋아하는 것과 사는 곳을 견주어 하루 세 분까지 소개합니다.", 80.3, 81.8], ["마음 맞는 분께 친구를 요청합니다", "‘이전 이웃’과 ‘다음 이웃’으로 천천히 넘겨 봅니다.", 50, 81.8], ["버튼 한 번으로 요청이 갑니다", "인사말을 따로 쓰지 않아도 됩니다."]],
     note: "상대가 수락해야 친구가 됩니다. 신고와 차단은 언제든 할 수 있습니다." },
   { id: "games", name: "놀이방", bg: "#faf8f3", lead: "혼자 있는 시간에 쉬어 가는 동물 맞추기 놀이입니다.",
     steps: [["연습으로 천천히 배웁니다", "처음에는 하는 법을 세 번에 나눠 알려 줍니다."], ["같은 동물 셋을 맞춥니다", "한 판은 2분입니다. 잠시 멈추면 맞출 곳을 알려 줍니다."], ["한 단계씩 올라갑니다", "정한 수만큼 맞추면 다음 단계로 가고, 못 채워도 다시 하면 됩니다."]],
@@ -106,7 +106,7 @@ const F = [
     steps: [["이웃의 하루를 읽고 답합니다", "꽃을 보내거나 댓글을 달고, ‘이웃 추가’로 친구를 요청합니다.", 50, 84.1], ["세 단계로 이야기를 올립니다", "말로 쓰거나 직접 쓰고, 사진은 없어도 됩니다."], ["오늘의 이야깃거리가 말문을 엽니다", "주제가 날마다 바뀌고, 영도다리 같은 옛 부산 이야기도 나옵니다."]],
     note: "올린 사진은 회원에게만 보이고, 글을 지우면 함께 지워집니다." },
   { id: "letter", name: "편지함", bg: "#fff1c4", lead: "친구가 된 이웃과는 채팅 대신 편지를 주고받습니다.",
-    steps: [["새 편지가 도착합니다", "새 편지가 온 대화를 누르면 편지지가 저절로 펼쳐집니다.", 50, 57.2], ["편지를 소리로 읽어 드립니다", "‘천천히 듣기’도 있습니다."], ["답장을 보냅니다", "말로 쓰거나 직접 쓰고, 한 번 더 확인한 뒤 보냅니다."]],
+    steps: [["새 편지가 도착합니다", "새 편지가 온 대화를 누르면 편지지가 저절로 펼쳐집니다.", 50, 53.6], ["편지를 소리로 읽어 드립니다", "‘천천히 듣기’도 있습니다."], ["답장을 보냅니다", "말로 쓰거나 직접 쓰고, 한 번 더 확인한 뒤 보냅니다."]],
     note: "편지는 두 분만 볼 수 있습니다. 바로 답해야 한다는 부담을 덜도록 답장은 한 통씩 보냅니다." },
 ];
 const QR = `<svg role="img" aria-label="데모 주소 QR 코드" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h33v33H0z"/><path stroke="#000000" d="M2 2.5h7m3 0h3m2 0h2m1 0h3m1 0h7M2 3.5h1m5 0h1m2 0h2m1 0h1m9 0h1m5 0h1M2 4.5h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1M2 5.5h1m1 0h3m1 0h1m1 0h1m2 0h2m3 0h2m2 0h1m1 0h1m1 0h3m1 0h1M2 6.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h4m3 0h2m1 0h1m1 0h3m1 0h1M2 7.5h1m5 0h1m1 0h1m3 0h7m3 0h1m5 0h1M2 8.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 9.5h2m1 0h3m1 0h1m2 0h3M2 10.5h1m1 0h5m2 0h4m1 0h2m1 0h1m1 0h1m2 0h5M7 11.5h1m1 0h1m1 0h1m1 0h2m2 0h2m1 0h2m1 0h4m3 0h1M2 12.5h5m1 0h2m1 0h1m7 0h2m1 0h1m1 0h3M2 13.5h1m1 0h1m4 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h3m1 0h2m1 0h1M2 14.5h2m2 0h1m1 0h1m1 0h2m6 0h2m1 0h1m1 0h1m3 0h2M3 15.5h1m3 0h1m3 0h1m2 0h4m2 0h7m3 0h1M2 16.5h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h5m3 0h1m1 0h2m1 0h2M6 17.5h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m3 0h2m3 0h1m2 0h1M2 18.5h4m1 0h2m5 0h1m1 0h2m1 0h1m1 0h1m3 0h1m1 0h2M2 19.5h1m1 0h3m2 0h1m1 0h2m4 0h6m1 0h3m1 0h1m1 0h1M2 20.5h1m1 0h2m2 0h2m1 0h2m1 0h1m10 0h2m1 0h1M2 21.5h1m2 0h1m1 0h1m2 0h1m2 0h1m2 0h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1M2 22.5h1m2 0h1m1 0h3m3 0h2m4 0h2m1 0h5m1 0h3M10 23.5h4m1 0h3m1 0h2m1 0h1m3 0h5M2 24.5h7m2 0h2m2 0h3m1 0h1m1 0h2m1 0h1m1 0h3M2 25.5h1m5 0h1m1 0h3m2 0h1m1 0h1m2 0h3m3 0h1m3 0h1M2 26.5h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h4m2 0h5m1 0h1m1 0h1M2 27.5h1m1 0h3m1 0h1m1 0h2m2 0h1m3 0h1m1 0h3m2 0h1m1 0h2M2 28.5h1m1 0h3m1 0h1m1 0h1m4 0h1m1 0h1m2 0h3m1 0h6M2 29.5h1m5 0h1m4 0h2m1 0h2m4 0h1m4 0h1m1 0h1M2 30.5h7m1 0h2m1 0h1m1 0h5m1 0h1m1 0h1m2 0h1m1 0h1"/></svg>`;
@@ -125,7 +125,7 @@ ${F.map((f) => `<section class="slide" id="${f.id}" style="--bg:${f.bg};${f.fg ?
 </section>`).join("")}
 <section class="slide" id="end" style="--bg:#545045;--fg:#fff" aria-label="마무리">
   <h2>말문을 열고, 이웃을 만나, 편지로 이어집니다</h2>
-  <div class="path">${[["buddy-1.jpg", "봄이와 말문 열기", 26], ["memory-1.jpg", "이웃과 이야기 나누기", 43], ["meet-1.jpg", "새 이웃 만나기", 34], ["letter-2.jpg", "편지로 이어 가기", 40]].map(([s, c, y]) => `<figure><div class="crop"><img src="images/${s}" alt="" style="margin-top:-${y}%"></div><figcaption>${c}</figcaption></figure>`).join("")}</div>
+  <div class="path">${[["buddy-1.jpg", "봄이와 말문 열기", 26], ["memory-1.jpg", "이웃과 이야기 나누기", 43], ["meet-1.jpg", "새 이웃 만나기", 21], ["letter-2.jpg", "편지로 이어 가기", 40]].map(([s, c, y]) => `<figure><div class="crop"><img src="images/${s}" alt="" style="margin-top:-${y}%"></div><figcaption>${c}</figcaption></figure>`).join("")}</div>
   <div class="try">${QR}<p><a href="https://busan-ttobom.vercel.app">busan-ttobom.vercel.app</a><br>지금은 가상 회원으로 만든 시연용 데모입니다.<br>실제 어르신과 함께 써 보며 고치는 일이 다음 단계입니다.</p></div>
 </section>`;
 
