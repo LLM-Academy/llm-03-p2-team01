@@ -55,9 +55,9 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, children }: { who: Neigh
         <Pinned>
           <div ref={bar} className="grid grid-cols-3 gap-3 @max-[12rem]:grid-cols-1">
             {/* 첫 이웃에서도 자리를 지켜 "다음 이웃" 버튼이 움직이지 않게 한다. */}
-            <button className="btn line px-1!" disabled={!onPrev} onClick={onPrev}>이전 이웃</button>
-            <button className="btn line px-1!" onClick={onNext}>다음 이웃</button>
-            <button className="btn main px-1!" disabled={busy} onClick={onAsk}>친구 요청</button>
+            <button className="btn line px-1! text-[1.5rem] leading-tight" disabled={!onPrev} onClick={onPrev}>이전 이웃</button>
+            <button className="btn main px-1! text-[1.5rem] leading-tight" disabled={busy} onClick={onAsk}>친구 요청</button>
+            <button className="btn line px-1! text-[1.5rem] leading-tight" onClick={onNext}>다음 이웃</button>
           </div>
         </Pinned>
       </div>
@@ -86,7 +86,7 @@ export default function Meet() {
   });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
-    <div className="page @container gap-3! overflow-x-clip pt-1! pb-0!">
+    <div className="page @container gap-3! overflow-x-clip pb-0!">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h1>새 이웃 만나기</h1>{who ? <p className="font-bold text-soft" aria-label={`${data.picks.length}명 중 ${at + 1}번째`}>{at + 1} / {data.picks.length}</p> : null}</div>
       {sent ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{sent} 님께 친구 요청을 보냈어요. 수락하시면 친구가 돼요.</p> : null}
       {!me.verified ? <Gate /> : !data.on ? (
