@@ -12,23 +12,12 @@ export async function backward() {
   await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
   const box = k.locator("main textarea");
   const asks = k.getByText("그만 쓰실까요?");
-  // 쓴 내용이 있을 때만 묻고, 이어서 쓰면 그대로 남는다. 뒤로를 누르면 바로 목록으로 간다
+  // 댓글 화면에는 쓰는 동안에도 '뒤로'가 없고, 휴대폰 뒤로 가기로 목록에 돌아간다
   await btn(k, "직접 작성할게요").click();
   await box.fill("저도 그래요");
-  await back.click();
-  await asks.waitFor();
-  await shot(k, "back");
-  await btn(k, "이어서 쓸게요").click();
-  assert.equal(await box.inputValue(), "저도 그래요");
-  await back.click();
-  await btn(k, "그만 쓸게요").click();
+  assert.equal(await back.count(), 0);
+  await k.evaluate(() => history.back());
   await at("/memory");
-  await k.locator("main article").filter({ has: k.getByRole("button", { name: /^꽃 / }) }).last().getByRole("link", { name: /^댓글/ }).click();
-  await k.waitForURL(/posts/); // 바로 쓰는 화면이 열린다
-  await btn(k, "직접 작성할게요").click();
-  await back.click();
-  await at("/memory");
-  await back.waitFor({ state: "detached" });
   await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click(); // 이야기방 목록에는 '뒤로'가 없다
   await at("/");
   await k.getByRole("link", { name: "이야기방" }).click();
@@ -68,10 +57,10 @@ export async function backward() {
   await k.locator("#care-name").fill("큰딸");
   await back.click();
   await asks.waitFor();
-  // 주소로 바로 들어온 글도 나갈 곳이 있다
+  // 주소로 바로 들어온 글은 하단 메뉴로 나간다
   await k.goto("/posts/12");
-  await back.click();
-  await at("/memory");
+  await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
+  await at("/");
   ok("안쪽 화면의 뒤로");
 }
 
@@ -88,8 +77,8 @@ export async function narrow({ postId, box }) {
       if (url === "/friends") for (const c of ["blocked", "finder"]) { const box = pg.locator(`[aria-controls=${c}]`); if (c === "blocked" || await box.count()) await box.click(); }
       if (url === "/memory") { await btn(pg, "이 주제로 이야기하기").waitFor(); if (i) await btn(pg, "글쓰기").click(); }
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
-      assert.equal(await pg.locator("header").count(), ["/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
-      const inner = !["/", "/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url); // 글자 200%에서는 이야기방의 글쓰기를 열어 본다
+      assert.equal(await pg.locator("header").count(), ["/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", `/posts/${postId}`, box, ...(i ? [] : ["/memory"])].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
+      const inner = !["/", "/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", `/posts/${postId}`, box, ...(i ? [] : ["/memory"])].includes(url); // 글자 200%에서는 이야기방의 글쓰기를 열어 본다
       assert.equal(await pg.locator("header").getByText("뒤로").count(), inner ? 1 : 0, `${url} 뒤로`);
       if (url === "/settings") {
         assert.equal(await pg.locator("main button, main summary").last().textContent(), "또봄 떠나기"); // 맨 아래에 그대로 보인다
