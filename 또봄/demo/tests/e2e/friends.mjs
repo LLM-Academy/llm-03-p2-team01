@@ -59,7 +59,7 @@ export async function friends(s) {
   await at("/letters");
   await row.click();
   await at(s.box);
-  await btn(b, "메뉴", true).waitFor();
+  await btn(b, "대화방 나가기", true).waitFor();
   assert.equal(await back.count(), 0);
   await tab(/편지함/);
   await at("/letters");
