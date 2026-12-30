@@ -52,7 +52,9 @@ export async function meet() {
   await w.getByText("2 / 3").waitFor();
   await w.getByText("시연용", { exact: true }).waitFor();
   for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
-  const under = async () => (await btn(w, "친구 요청").boundingBox()).y + 56 - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y;
+  const under = async () => { const b = await btn(w, "친구 요청").boundingBox(); return b.y + b.height - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y; };
+  const [l, c, r] = await Promise.all(["이전 이웃", "친구 요청", "다음 이웃"].map((n) => btn(w, n).boundingBox()));
+  assert.ok(l.x < c.x && c.x < r.x && l.y === c.y && c.y === r.y, "이전 이웃, 친구 요청, 다음 이웃 순서");
   const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
   assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 250, `사진은 정사각형 ${photo.width}x${photo.height}`);
   assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");

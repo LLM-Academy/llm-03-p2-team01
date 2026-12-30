@@ -16,9 +16,9 @@ export default function MailboxPage() {
   if (!data) return <Loading error={error} reload={reload} />;
   const { welfare } = data;
   return (
-    <div className="page">
+    <div className="page pt-0">
       <h1 className="sr-only">편지함</h1>
-      <ul className="-mx-5 border-y border-line bg-white">
+      <ul className="-mx-5 border-b border-line bg-white">
         <li className="border-b border-line bg-butter last:border-0">
           <Link href="/letters/welfare" className={ROW}>
             <WelfareFace className="size-16 min-[480px]:row-span-2" />
@@ -48,7 +48,7 @@ export default function MailboxPage() {
             </Link>
             {/* 링크 안에 링크를 넣을 수 없어 위에서 비워 둔 그림 자리에 겹쳐 놓는다. 누르는 곳은 그림보다 조금 넓다. */}
             <Link href={`/people/${c.user.id}`} aria-label={`${c.user.nick}님이 올린 글 보기`} className="absolute top-2 left-3 p-2 min-[480px]:top-3">
-              <span className="block size-16 overflow-hidden rounded-[38%] border-2 border-bark [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
+              <span className="relative block size-16 overflow-hidden rounded-[38%] after:absolute after:inset-0 after:rounded-[38%] after:border-2 after:border-bark [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
             </Link>
           </li>
         ))}

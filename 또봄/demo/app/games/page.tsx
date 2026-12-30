@@ -3,7 +3,11 @@ import { useState } from "react";
 import CardMaker from "@/components/card-maker";
 import { useBack } from "@/components/shell";
 
-// 놀이방: 큰 버튼 두 개로 놀이를 고른다. 놀이를 연 동안 '뒤로'를 누르면 고르는 화면으로 돌아온다.
+// 사진 만들기는 아직 만드는 중이라 숨긴다. 다 만들면 true로 바꾼다.
+const PHOTO_READY: boolean = false;
+
+// 놀이방: 지금은 놀이가 하나라 들어오면 바로 솜뭉치 톡톡이 뜨고, '뒤로'를 누르면 홈으로 간다.
+// 사진 만들기를 보이면 큰 버튼 두 개로 놀이를 고르고, 놀이를 연 동안 '뒤로'를 누르면 고르는 화면으로 돌아온다.
 // 솜뭉치 톡톡은 public/games/somtok.html 한 파일이며 화면 안의 창(iframe)으로 띄운다.
 // 게임 배경이 화면 맨 위까지 이어지고 '뒤로'는 그 위에 뜬다. top은 '뒤로' 줄의 높이(px)다. 게임은 그 줄 오른쪽에 소리 버튼을 놓고 팝업은 그 아래에 띄운다.
 // 맨 위 '뒤로'와 아래 메뉴로 언제든 나갈 수 있다. 치매를 막는다고 확인된 놀이가 아니므로 화면에 "치매 예방"이라고 쓰지 않는다.
@@ -13,8 +17,8 @@ const PLAYS = [
 ] as const;
 
 export default function Games() {
-  const [play, setPlay] = useState<(typeof PLAYS)[number]["id"] | null>(null);
-  useBack(play === "somtok", () => setPlay(null));
+  const [play, setPlay] = useState<(typeof PLAYS)[number]["id"] | null>(PHOTO_READY ? null : "somtok");
+  useBack(PHOTO_READY && play === "somtok", () => setPlay(null));
   if (play === "somtok") {
     return (
       <div className="flex grow flex-col">
