@@ -238,13 +238,12 @@ async function book() {
   // 이미 담긴 생각은 봄이가 여쭤볼 것에서 빠지고, 적어 둔 글은 대화에 보내지 않는다
   assert.ok(lefts().some((l) => l.startsWith("소중히 여기는 것")) && lefts().at(-1).startsWith("지키며 살아온 것"), lefts().join(" | "));
   assert.ok(ai.talks.every((t) => !JSON.stringify(t).includes("마음이 놓여요")));
-  const back = g.locator("header").getByText("뒤로");
   const manage = () => btn(g, "지우기·자녀에게 보여주기").click();
   await manage();
   await g.getByText("지금은 나만 볼 수 있어요.").waitFor();
   await btn(g, "자녀가 볼 화면 미리보기").click();
   await g.getByText("아직 자녀에게 보여주기를 고르지").waitFor();
-  await back.click();
+  await g.goBack();
   await manage();
   await btn(g, "자녀에게 보여줄게요").click();
   await g.getByText("보여주기로 고르셨어요").waitFor();
@@ -252,7 +251,7 @@ async function book() {
   await btn(g, "자녀가 볼 화면 미리보기").click();
   await g.getByText("자녀에게 실제로 보내지 않아요").waitFor();
   await text.waitFor();
-  await back.click();
+  await g.goBack();
   await manage();
   await btn(g, "인생 이야기 지우기").click();
   await btn(g, "지울게요").click();

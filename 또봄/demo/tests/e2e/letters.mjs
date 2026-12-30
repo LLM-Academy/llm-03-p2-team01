@@ -124,12 +124,12 @@ export async function letters({ a, b, box }) {
   assert.equal(await row.locator("svg").count(), 1); // 새 편지에는 봉투 그림이 있다
   assert.ok((await row.boundingBox()).width <= 390);
   await shot(r, "mailbox");
-  // 그림을 누르면 편지가 아니라 그 친구가 올린 글로 가고, '뒤로'를 누르면 편지함으로 돌아온다
+  // 그림을 누르면 편지가 아니라 그 친구가 올린 글로 가고, 휴대폰 뒤로 가기를 누르면 편지함으로 돌아온다
   await face.click();
   await r.waitForURL(/people\/2$/);
   await r.getByRole("heading", { name: "정호 님", exact: true }).waitFor();
   await r.getByRole("heading", { name: /^올린 글 \d+개$/ }).waitFor();
-  await r.locator("header").getByRole("link", { name: "뒤로" }).click();
+  await r.goBack();
   await r.waitForURL(/letters$/);
   await row.click();
   await r.waitForURL(/letters\/\d/);

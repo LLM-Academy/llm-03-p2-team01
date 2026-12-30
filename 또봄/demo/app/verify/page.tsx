@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { useBack, useMe } from "@/components/shell";
-import { api, Listen, Problem, useAction } from "@/components/ui";
+import { useMe } from "@/components/shell";
+import { api, Listen, Problem, useAction, useBackClose } from "@/components/ui";
 import { draw, hideBack, paint, sampleCard } from "@/lib/idcard";
 
 const HOW = "주민등록증 앞면에서 주민번호 뒷자리 일곱 숫자를 손가락으로 가리고 찍어 주세요. 가리지 못하셔도 보내기 전에 까맣게 지워 드려요.";
@@ -67,7 +67,7 @@ export default function Verify() {
   const view = useRef<HTMLCanvasElement>(null);
   const turn = useRef(0); // 그만둔 뒤 늦게 끝난 사진은 버린다
   const reset = () => { turn.current++; setStage("start"); setShot(undefined); };
-  const dismiss = useBack(stage !== "start", reset);
+  const dismiss = useBackClose(stage !== "start", reset);
   useEffect(() => {
     const c = view.current;
     if (!c || !shot) return;

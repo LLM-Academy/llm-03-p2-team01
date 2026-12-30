@@ -21,7 +21,8 @@ export default function Games() {
   useBackClose(PHOTO_READY && play === "somtok", () => setPlay(null));
   if (play === "somtok") {
     return (
-      <div className="flex grow flex-col">
+      // 하단 메뉴의 둥근 모서리(1.5rem) 뒤까지 놀이 화면의 맨 아래 색을 잇는다
+      <div className="-mb-6 flex grow flex-col bg-[#ffd84d] pb-6">
         <h1 className="sr-only">솜뭉치 톡톡</h1>
         <iframe src="/games/somtok.html?top=76" title="솜뭉치 톡톡" className="min-h-[25.5rem] w-full grow border-0" />
       </div>

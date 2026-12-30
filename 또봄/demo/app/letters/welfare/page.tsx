@@ -26,7 +26,7 @@ export default function WelfareRoom() {
   }, [news, refresh]);
   if (!data) return <Loading error={error} reload={reload} />;
   return (
-    <div className={`page grow text-[1.2rem] ${SPRING}`}>
+    <div className={`page grow pb-12! text-[1.2rem] ${SPRING}`}>
       <Spring plain />
       <h1 className="text-[1.7rem]!">복지 소식 알리미</h1>
       <p className="text-soft">소식만 전해 드리는 곳이라 답장은 할 수 없어요. 조건이 바뀔 수 있으니 가시기 전에 전화로 물어보세요.</p>

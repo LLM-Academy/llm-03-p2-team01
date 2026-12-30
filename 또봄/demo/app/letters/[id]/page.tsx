@@ -211,7 +211,7 @@ export default function Letters() {
     // 대화창과 같은 편지지다. 편지는 맨 윗줄과 버튼 줄 사이의 가운데에 오고, 버튼은 늘 하단 메뉴 바로 위에 보인다.
     <>
       <Bar title={`${user.nick} 님이 보낸 편지`} />
-      <div className={`page grow gap-3! pt-3! pb-0! ${SPRING}`}>
+      <div className={`page grow gap-3! pt-3! pb-6! ${SPRING}`}>
         <Spring plain />
         <div className="flex grow flex-col justify-center text-[1.2rem]">
           <div className="letter">
@@ -242,7 +242,7 @@ export default function Letters() {
 
   if (arriving) return (
     // 읽는 화면과 같은 바탕이라 봉투에서 편지지까지 한 화면처럼 이어진다. 누가 보냈는지 먼저 크게 보여준다.
-    <div className={`page grow gap-4! ${SPRING}`}>
+    <div className={`page grow gap-4! pb-12! ${SPRING}`}>
       <Spring />
       <div className="flex flex-col items-center gap-3 pt-2 text-center">
         <span aria-hidden="true" className="size-24 overflow-hidden rounded-full border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} photo={null} square /></span>
@@ -264,7 +264,7 @@ export default function Letters() {
     </div>
     <RoomSheet user={user} id={id} panel={panel} setPanel={setPanel} />
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
-    <div className={`page grow gap-5! pt-4! text-[1.2rem] ${SPRING}`}>
+    <div className={`page grow gap-5! pt-4! pb-12! text-[1.2rem] ${SPRING}`}>
       <Spring plain />
       <p className="text-[1rem] leading-snug text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 편지지 안의 ‘편지 신고하기’를 눌러 주세요.</p>
       {letters.length ? null : <p className="text-soft">아직 편지가 없어요. 첫 편지를 써 보세요.</p>}

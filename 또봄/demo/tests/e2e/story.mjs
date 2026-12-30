@@ -102,7 +102,7 @@ export async function daily() {
   await btn(d, "눌러서 말로 쓰기").waitFor();
   await d.goBack();
   await d.waitForURL(/people\/2$/);
-  await d.locator("header").getByText("뒤로").click();
+  await d.goBack();
   await d.waitForURL(/memory$/);
   await d.locator("main article").first().waitFor();
   // 이웃 추가는 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
@@ -201,7 +201,7 @@ export async function daily() {
   await shot(d, "memory-photo");
   await btn(d, "다음: 확인하기", true).click();
   // 앞 단계로 돌아가도 묻지 않으며 사진과 글이 남는다
-  await d.locator("header").getByText("뒤로").click();
+  await d.goBack();
   assert.equal(await d.getByRole("textbox").inputValue(), "결혼하고 처음 살던 집이에요.");
   await d.goBack();
   await d.getByText("3단계 중 1단계").waitFor();
@@ -272,13 +272,13 @@ export async function daily() {
   await btn(d, "답하기", true).click();
   await d.getByRole("heading", { name: "정호 님께 답하기" }).waitFor();
   await btn(d, "눌러서 말로 쓰기").waitFor();
-  await d.locator("header").getByText("뒤로").click();
+  await d.goBack();
   await d.getByRole("heading", { name: "내 이야기에 달린 댓글" }).waitFor();
   await btn(d, "답하기", true).click();
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("네, 바람이 좋았어요.");
-  // 쓰던 글이 있을 때 뒤로를 누르면 한 번 묻고, 이어서 쓰면 그대로 남는다
-  await d.locator("header").getByText("뒤로").click();
+  // 쓰던 글이 있을 때 하단 메뉴를 누르면 한 번 묻고, 이어서 쓰면 그대로 남는다
+  await d.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
   await btn(d, "이어서 쓸게요").click();
   assert.equal(await d.getByRole("textbox").inputValue(), "네, 바람이 좋았어요.");
   await btn(d, "댓글 올리기").click();
@@ -340,8 +340,8 @@ export async function dictation() {
   await v.waitForURL(/people\/\d+$/);
   const post = v.locator("main");
   const befriend = post.getByRole("button", { name: "친구 요청하기" });
-  // 뒤로와 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
-  for (const leave of [() => v.locator("header").getByText("뒤로").click(), () => v.evaluate(() => history.back())]) {
+  // 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
+  for (const leave of [() => v.evaluate(() => history.back())]) {
     await befriend.click();
     await post.getByText("님께 보낼 인사").waitFor();
     await leave();

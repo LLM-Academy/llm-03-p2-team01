@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { btn, ok, shot } from "./kit.mjs";
 
 export async function photo(p) {
-  const back = p.locator("header").getByText("뒤로");
   const card = p.getByRole("img", { name: /^만드는 사진/ });
   const head = (name) => p.getByRole("heading", { name }).waitFor();
   const dot = (x, y) => card.evaluate((c, [x, y]) => [...c.getContext("2d").getImageData(x, y, 1, 1).data].slice(0, 3).join(), [x, y]);
@@ -151,9 +150,9 @@ export async function photo(p) {
   p.off("request", watch);
   // 저장하지 않은 것이 있으면 나가기 전에 묻는다
   await btn(p, "되돌리기").click();
-  await back.click();
+  await p.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
   await btn(p, "그만 쓸게요").click();
-  await head("놀이방");
+  await p.waitForURL((x) => x.pathname === "/");
   await p.setViewportSize(size);
   ok("사진 만들기: 빈 종이에서 배경, 글, 그림, 테두리, 끌어 옮기기, 되돌리기, 저장");
 }
