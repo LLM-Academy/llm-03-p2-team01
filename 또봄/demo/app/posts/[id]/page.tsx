@@ -31,15 +31,15 @@ export default function PostComments() {
         {to.text ? <span className="line-clamp-2 [@media(max-height:780px)]:line-clamp-1">{to.text}</span> : null}</div>
         {to.voice ? <Listen voice={to.voice} label="목소리 듣기" /> : null}
       </blockquote> : null}
-      {target ? <Composer dictate side pin record={false} audience="또봄 회원들이 볼 수 있어요." action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); if (to) cancel(); setDone(true); scrollTo(0, 0); }} /> : null}
-      {done ? <p role="status" className="rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">댓글을 올렸어요.</p> : null}
+      {target ? <Composer side pin audience="또봄 회원들이 볼 수 있어요." action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); if (to) cancel(); setDone(true); scrollTo(0, 0); }} /> : null}
+      {done ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">댓글을 올렸어요.</p> : null}
       <section aria-label="댓글">
         <h2 className="text-[1.05rem]!">{data.list.length ? `댓글 ${data.list.length}개` : mine ? "이웃의 댓글을 기다리고 있어요." : "아직 댓글이 없어요. 첫 댓글을 남겨 보세요."}</h2>
         <ul className="mt-2 flex flex-col gap-2">
           {data.list.toReversed().map((r) => {
             const own = r.author.id === me.id;
             return (
-              <li key={r.id} className={`flex flex-col gap-1 rounded-2xl border-2 bg-white px-4 py-2 leading-snug ${own ? "border-bark" : "border-line"}`}>
+              <li key={r.id} className="flex flex-col gap-1 rounded-3xl bg-white px-5 py-3 leading-snug shadow-[0_2px_10px_rgb(84_80_69/.08)]">
                 <b>{own ? "내 댓글" : nick(r.author)}{r.to.id !== data.author.id ? <span className="font-normal text-soft"> · {r.to.id === me.id ? "나" : nick(r.to)}에게</span> : null}</b>
                 {r.text ? <p className="whitespace-pre-line">{r.text}</p> : null}
                 {r.voice ? <Listen voice={r.voice} label="목소리 듣기" /> : null}

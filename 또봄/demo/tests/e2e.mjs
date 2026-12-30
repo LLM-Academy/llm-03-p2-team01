@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { buddy } from "./e2e/buddy.mjs";
 import { backward, narrow } from "./e2e/common.mjs";
-import { festival } from "./e2e/festival.mjs";
 import { friends } from "./e2e/friends.mjs";
 import { games } from "./e2e/games.mjs";
 import { home, news } from "./e2e/home.mjs";
@@ -22,7 +21,6 @@ const features = {
   친구: [friends],
   편지함: [welfare, letters],
   새이웃만나기: [meet],
-  노래잔치: [festival],
   봄이와이야기하기: [buddy],
   설정: [care, admin],
   가입: [join],
@@ -45,8 +43,8 @@ try {
   const s = { a, b, op };
   const inOrder = async (list) => { for (const f of list) if (picked.has(f)) await f(s); };
   await inOrder([home, games, voice, friends, welfare, letters]);
-  // 서로 다른 회원으로 하는 검사는 한꺼번에 한다. 잔치와 안부 알림은 같은 화면을 이어 쓴다
-  await Promise.all([[festival, care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet]].map(inOrder));
+  // 서로 다른 회원으로 하는 검사는 한꺼번에 한다.
+  await Promise.all([[care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet]].map(inOrder));
   await inOrder([narrow]);
   assert.deepEqual(problems, []);
 } catch (e) {

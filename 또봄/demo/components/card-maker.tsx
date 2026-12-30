@@ -151,9 +151,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
   return (
     <div className={big ? FULL : "page grow gap-1.5! px-3! pt-2! pb-1!"} {...(big ? { role: "dialog", "aria-modal": true, "aria-label": "사진 크게 보기" } : {})}>
       <h1 className="sr-only">사진 만들기</h1>
-      {/* 첫 칸은 화면 위에 떠 있는 '뒤로'의 자리다 */}
       <div className="flex flex-wrap justify-end gap-1">
-        {big ? null : <span aria-hidden="true" className="mr-auto h-(--tall) w-[6.1rem]" />}
         <button className={`btn line ${big ? "mr-auto px-4!" : "px-1!"}`} onClick={() => { if (big) shrinkBack(); else setBig(true); }}>{big ? "축소" : "확대"}</button>
         <button className="btn line px-1!" disabled={!past.length} onClick={undo}>되돌리기</button>
         <button className="btn main px-1!" disabled={busy || !font || blank} onClick={save}>저장</button>

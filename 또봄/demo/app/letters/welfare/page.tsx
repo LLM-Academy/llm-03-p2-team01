@@ -28,7 +28,7 @@ export default function WelfareRoom() {
   return (
     <div className={`page grow pb-12! text-[1.2rem] ${SPRING}`}>
       <Spring plain />
-      <h1 className="text-[1.7rem]!">복지 소식 알리미</h1>
+      <h1>복지 소식 알리미</h1>
       <p className="text-soft">소식만 전해 드리는 곳이라 답장은 할 수 없어요. 조건이 바뀔 수 있으니 가시기 전에 전화로 물어보세요.</p>
       {data.items.length ? null : <p className="text-soft">아직 온 소식이 없어요.</p>}
       <ol className="flex flex-col gap-6">
@@ -37,10 +37,10 @@ export default function WelfareRoom() {
             {i && letterDay(data.items[i - 1].at) === letterDay(w.at) ? null : <li className="self-center rounded-full bg-butter px-4 text-[1.15rem] text-umber">{letterDay(w.at)}</li>}
             <li id={`news-${w.id}`} className="flex scroll-mt-24 flex-col gap-2">
               <div className="flex items-center gap-2"><WelfareFace className="size-12" /><b>복지 소식 알리미</b></div>
-              <article className="flex flex-col gap-3 [&_.btn]:text-[calc(1.2rem-1px)] [&_.btn]:leading-snug rounded-2xl rounded-tl-sm border border-line bg-white px-4 py-4">
+              <article className="flex flex-col gap-3 rounded-3xl rounded-tl-sm bg-white shadow-[0_2px_10px_rgb(84_80_69/.08)] px-4 py-4">
                 {/* 내용을 두 줄 안으로 요약한 제목이다(lib/welfare-titles.ts). */}
                 <h2 className="text-[min(calc(1.2rem+6.7px),9vw)]! leading-snug">{w.title}</h2>
-                <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
+                <a className="btn main big" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>
                 {w.tel ? <a className="btn line" href={`tel:${w.tel}`}>{w.telName} <span className="whitespace-nowrap">{w.tel}</span></a> : null}
                 <p className="text-[max(19px,.95rem)] text-soft">출처: {w.source}<br />{w.checked}에 확인</p>
               </article>

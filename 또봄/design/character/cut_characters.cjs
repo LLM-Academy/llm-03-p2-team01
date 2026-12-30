@@ -1,4 +1,4 @@
-// 노래잔치 캐릭터 12명을 원본 두 장에서 머리부터 발끝까지 오려낸다. 결과는 demo/public/character/full/에 둔다.
+// 할머니·할아버지 캐릭터 12명을 원본 두 장에서 머리부터 발끝까지 오려낸다. 결과는 demo/public/character/full/에 둔다.
 // 실행: node cut_characters.cjs <sharp 폴더> <원본 폴더> <저장할 폴더>
 // 배경색을 매끈한 곡면으로 추정하고, 가장자리에서 이어진 배경만 지운다. 바닥의 그림자는 배경과 색조가 같고 어둡기만 하므로 함께 지운다.
 const sharp=require(process.argv[2]);const [,,,D,O]=process.argv;

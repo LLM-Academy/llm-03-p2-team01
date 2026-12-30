@@ -30,7 +30,7 @@ export default function HomeTabs({ admin }: { admin: boolean }) {
           </Link>
           {/* 진한 바탕과 이웃 얼굴로 눈에 띄게 한다 */}
           <Link href="/meet" className={`${WIDE} bg-bark text-white active:bg-umber`}>
-            <span className="flex w-[min(140px,16svh,38%)] shrink-0" aria-hidden="true">{FACES.map((f, i) => <span key={f.id} className={`aspect-square w-[57%] shrink-0 overflow-hidden rounded-full border-4 border-white ${i ? "-ml-[14%]" : ""}`}><Portrait who={f} photo={null} /></span>)}</span>
+            <span className="flex w-[min(140px,16svh,38%)] shrink-0" aria-hidden="true">{FACES.map((f, i) => <span key={f.id} className={`aspect-square w-[57%] shrink-0 overflow-hidden rounded-[38%] border-4 border-white ${i ? "-ml-[14%]" : ""}`}><Portrait who={f} photo={null} /></span>)}</span>
             <Name label="새 이웃 만나기" note="사진 보며 친구 찾기" />
           </Link>
         </>

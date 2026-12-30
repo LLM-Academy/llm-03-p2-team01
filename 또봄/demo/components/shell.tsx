@@ -2,10 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
-import type { Deco, Look } from "@/lib/options";
 import { ENVELOPE, isHere, Loading, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null; look: Look | null; deco: Deco[] };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
 type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean };
 const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -21,8 +20,8 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, look: null, deco: [] };
-// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방, 노래잔치 등)는 누르면 가입 화면으로 간다.
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
+// 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/games", "/scam", "/onboarding"];
 
 const NAV = [
@@ -93,13 +92,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)]`}>
           {/* 손님에게는 설정이 없다. 친구와 편지함을 누르면 가입 화면으로 간다. */}
           {(me ? [...NAV, last] : NAV).map((n) => {
-            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/book", "/meds", "/demo"].includes(path));
+            const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/book", "/demo"].includes(path));
             const count = n.href === "/friends" ? data.unread.requests : n.href === "/letters" ? data.unread.letters : 0;
             return (
               <Link key={n.href} href={n.href} onClick={(e) => { if (drafts) { e.preventDefault(); setLeaving(n.href); } }} aria-current={on ? "page" : undefined} className={`relative flex min-h-18 flex-col items-center justify-center gap-0.5 py-1 text-center text-[max(19px,min(1.425rem,7.4vw))] leading-tight font-bold ${on ? "bg-butter text-bark" : "text-soft"}`}>
                 <svg width="34" height="34" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={n.d} /></svg>
                 {n.label}
-                {count ? <span className="absolute top-1 right-1 min-w-8 rounded-full bg-coral px-1.5 text-center text-[max(19px,min(1.425rem,6.5vw))] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
+                {count ? <span className="absolute top-0.5 left-[min(calc(50%+17px),calc(100%-28px))] min-w-[26px] rounded-full bg-coral px-[4px] text-center text-[max(19px,min(1rem,5.5vw))] leading-snug text-white">{count}<span className="sr-only">{n.href === "/friends" ? "개의 친구 요청" : "통의 새 편지"}</span></span> : null}
               </Link>
             );
           })}

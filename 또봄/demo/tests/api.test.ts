@@ -3,17 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
-import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
+import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { helpFor, joined, mixHelp } from "../lib/buddy.ts";
 import { BOOK_MAX, draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
-import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "../lib/db.ts";
+import { DAY, insert, one, openDb, run, type DB } from "../lib/db.ts";
 import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
@@ -45,7 +45,7 @@ const befriend = () => {
 test("손님은 메인 화면만 보고, 사람과 만나는 기능은 가입해야 한다", () => {
   const home = call(999, "GET home");
   assert.equal(home.care, null); // 안부 알림 같은 개인 정보는 없다
-  for (const r of ["GET welfare", "POST welfare/read", "GET meet", "GET friends", "GET mailbox", "GET memory", "GET festival", "GET inbox", "POST connections"]) status(401, () => call(999, r));
+  for (const r of ["GET welfare", "POST welfare/read", "GET meet", "GET friends", "GET mailbox", "GET memory", "GET inbox", "POST connections"]) status(401, () => call(999, r));
 });
 
 test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
@@ -364,20 +364,6 @@ test("차단하면 글, 편지, 음성이 양쪽 모두에게 막힌다", () => 
   assert.ok(!call(1, "GET memory").posts.some((p: { author: { id: number } }) => p.author.id === 2));
 });
 
-test("승인 전 작품은 남에게 보이지 않고, 운영자만 승인하며, 박수는 한 번이다", () => {
-  const has = (uid: number) => call(uid, "GET festival").entries.some((e: { id: number }) => e.id === 3);
-  assert.equal(has(1), false);
-  status(404, () => call(1, "POST entries/3/clap", { on: true }));
-  status(403, () => call(1, "PATCH admin/entries/3", { action: "approve" }));
-  call(9, "PATCH admin/entries/3", { action: "approve" });
-  assert.equal(has(1), true);
-  call(1, "POST entries/3/clap", { on: true });
-  assert.equal(call(1, "POST entries/3/clap", { on: true }).claps, 1);
-  assert.equal(call(1, "POST entries/3/clap", { on: false }).claps, 0);
-  call(1, "POST blocks", { userId: 3 });
-  status(404, () => call(1, "POST entries/3/clap", { on: true }));
-});
-
 test("신고는 운영자가 처리하고 숨긴 글은 보이지 않는다", () => {
   call(1, "POST reports", { kind: "post", target: 13, reason: "말이 불쾌해요" });
   status(403, () => call(1, "GET admin"));
@@ -535,12 +521,6 @@ test("글을 보고 글쓴이에게 친구 요청을 보낼 수 있고, 관계�
   assert.equal(state(1), "sent"); // 거절한 사실은 드러나지 않는다
   run(db, "UPDATE connections SET status='accepted' WHERE id=?", id);
   assert.deepEqual(call(1, `GET posts/${dongsu}`).tie, { state: "friend", box: id });
-});
-
-test("노래잔치 칸은 잔치가 이어 열리므로 늘 보인다", () => {
-  const now = Date.now();
-  assert.deepEqual([0, 11, 21].map((d) => festivalOn(db, now + d * DAY)), [true, true, true]); // 잔치가 끝나면 다음 잔치가 열린다
-  assert.equal(call(1, "GET home").festival, true);
 });
 
 test("오늘의 이야깃거리는 열네 날 동안 겹치지 않고, 답한 글은 그 주제의 갈래에 모인다", () => {
@@ -969,7 +949,7 @@ test("이웃에게 닿는 일은 동의와 본인 확인을 마친 뒤에만 한
   const u = () => getUser(db, id)!;
   assert.deepEqual([u().consent_at, u().speech_at, u().recommend], [null, null, 0]);
   const blockedAll = () => {
-    for (const [route, b] of [["POST posts", { room: "free", text: "안녕" }], ["POST posts/13/replies", { text: "안녕" }], ["POST connections", { userId: 2, greeting: "안녕" }], ["POST entries/1/clap", { on: true }]] as const) status(403, () => call(id, route, b));
+    for (const [route, b] of [["POST posts", { room: "free", text: "안녕" }], ["POST posts/13/replies", { text: "안녕" }], ["POST connections", { userId: 2, greeting: "안녕" }]] as const) status(403, () => call(id, route, b));
     status(403, () => addSnap(db, u(), "none"));
   };
   blockedAll();
@@ -1020,80 +1000,6 @@ test("시연용 배포에서 서버가 바뀌어도 가입한 회원을 되살�
   other.close();
 });
 
-test("노래잔치는 노래만 받고 제목은 저절로 붙는다", () => {
-  status(422, () => call(1, "POST festivals/1/entries", { agree: true, text: "글로 냅니다" }));
-  status(422, () => call(1, "POST festivals/1/entries", { mediaId: media(1, "festival") }));
-  call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") });
-  assert.deepEqual(call(1, "GET festival").mine.map((e: { title: string; status: string }) => [e.title, e.status]), [["박금자 님의 노래", "pending"]]);
-});
-
-test("잔치에 들어온 이웃만 객석에 앉고, 차단하거나 떠나면 사라지며, 확인 전 노래는 본인에게만 보인다", () => {
-  const seats = (uid: number) => call(uid, "GET festival").seats.map((s: { id: number }) => s.id).sort();
-  assert.deepEqual(seats(1), [2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(seats(2), [3, 4, 5, 6, 7, 8]); // 박금자는 아직 들어오지 않았다
-  call(1, "POST festivals/1/seat");
-  call(1, "POST festivals/1/seat");
-  assert.deepEqual(seats(2), [1, 3, 4, 5, 6, 7, 8]);
-  call(2, "POST blocks", { userId: 3 });
-  assert.deepEqual([seats(2), seats(3)], [[1, 4, 5, 6, 7, 8], [1, 4, 5, 6, 7, 8]]);
-  call(5, "DELETE me");
-  assert.deepEqual(seats(2), [1, 4, 6, 7, 8]);
-  // 새 회원은 모습을 고르고 본인 확인을 마쳐야 앉는다
-  const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
-  status(403, () => call(id, "POST festivals/1/seat"));
-  verify(id);
-  status(422, () => call(id, "POST festivals/1/seat"));
-  status(422, () => call(id, "POST me/look", { look: "cat" }));
-  for (const look of LOOKS) { call(id, "POST me/look", { look }); assert.ok(fs.existsSync(new URL(`../public/character/full/${look}.webp`, import.meta.url)), look); }
-  assert.equal(LOOKS.length, 12);
-  // 모르는 꾸미기와 다른 성별의 꾸미기는 버리고 머리에는 하나만 쓴다
-  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["flower", "crown", "panama", "fedora", "sunglasses"] });
-  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["sunglasses", "fedora"]);
-  call(id, "POST me/look", { look: "grandma-hobby", deco: ["fedora", "bowtie", "pearls", "pin", "flower"] });
-  assert.deepEqual(snapshot(getUser(db, id)!).deco, ["flower", "pearls"]);
-  call(id, "POST me/look", { look: "grandpa-hobby", deco: ["sunglasses", "fedora"] });
-  call(id, "POST festivals/1/seat");
-  assert.equal(call(1, "GET festival").seats.find((s: { id: number }) => s.id === id).look, "grandpa-hobby");
-  status(403, () => call(9, "POST festivals/1/seat"));
-  const song = media(1, "festival");
-  const entry = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
-  assert.equal(call(1, "GET festival").mine[0].voice.id, song);
-  assert.ok(!call(2, "GET festival").entries.some((e: { id: number }) => e.id === entry));
-  status(404, () => readableMedia(db, getUser(db, 2)!, song));
-  run(db, "UPDATE festivals SET ends_at=1");
-  status(409, () => call(1, "POST festivals/1/seat"));
-});
-
-test("노래잔치는 2주마다 새 주제로 열리고, 지난 잔치의 노래는 본인만 보고 지울 수 있다", () => {
-  type F = { id: number; title: string; ends_at: number; created_at: number };
-  const first = openFestival<F>(db)!;
-  assert.equal(first.ends_at - first.created_at, 14 * DAY);
-  assert.equal(new Date(first.ends_at).toISOString().slice(11, 16), "15:00"); // 한국 시각 자정
-  const song = media(1, "festival");
-  const mine = call(1, "POST festivals/1/entries", { agree: true, mediaId: song }).id;
-  run(db, "UPDATE entries SET status='approved' WHERE id=?", mine);
-  assert.equal(readableMedia(db, getUser(db, 2)!, song).id, song);
-  // 끝나는 순간 다음 잔치가 한 번만 열린다
-  assert.equal(openFestival<F>(db, first.ends_at - 1)!.id, 1);
-  run(db, "UPDATE festivals SET created_at=created_at-?, closes_at=closes_at-?, ends_at=ends_at-?", 14 * DAY, 14 * DAY, 14 * DAY);
-  const now = call(2, "GET festival");
-  assert.deepEqual([now.id, now.title, now.open, now.ends_at], [2, THEMES[1], true, first.ends_at]);
-  assert.equal(call(2, "GET festival").id, 2);
-  assert.equal(now.entries.length, 4); // 가상 이웃이 새 무대에도 선다
-  assert.ok(!now.entries.some((e: { id: number }) => e.id === mine));
-  // 지난 노래는 듣거나 박수를 보낼 수 없고 본인만 보고 지운다
-  status(404, () => readableMedia(db, getUser(db, 2)!, song));
-  status(404, () => call(2, `POST entries/${mine}/clap`, { on: true }));
-  status(409, () => call(1, "POST festivals/1/entries", { agree: true, mediaId: media(1, "festival") }));
-  assert.deepEqual(call(1, "GET festival").mine.map((e: { id: number; status: string }) => [e.id, e.status]), [[mine, "closed"]]);
-  call(1, `DELETE entries/${mine}`);
-  assert.deepEqual(call(1, "GET festival").mine, []);
-  // 오래 비어 있었으면 건너뛰고, 주제는 끝까지 가면 처음으로 돌아간다
-  const later = openFestival<F>(db, first.ends_at + 4 * 14 * DAY)!;
-  assert.deepEqual([later.id, later.title, later.ends_at - later.created_at], [7, THEMES[0], 14 * DAY]);
-  assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM festivals")!.n, 3);
-});
-
 test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, 일반 배포에서는 늘 확인한다", () => {
   const env = process.env as Record<string, string | undefined>;
   const mode = (require: string, node?: string, open?: string) => { for (const [k, v] of [["REQUIRE_ID", require], ["NODE_ENV", node], ["OPEN_DEMO", open]] as const) if (v === undefined) delete env[k]; else env[k] = v; };
@@ -1103,7 +1009,6 @@ test("발표용 데모에서는 본인 확인 없이 모든 기능을 쓰고, �
     const id = join(db, { nick: "새이웃", interests: ["노래"], over65: true });
     call(id, "POST posts", { room: "free", text: "안녕하세요" });
     call(id, "POST posts/13/replies", { text: "안녕하세요" });
-    call(id, "POST entries/1/clap", { on: true });
     addSnap(db, getUser(db, id)!, "none");
     assert.ok(call(id, "GET friends").picks.length); // 추천 친구도 바로 나온다
     call(1, "POST connections", { userId: id, greeting: "반갑습니다" });

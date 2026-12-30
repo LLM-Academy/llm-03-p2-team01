@@ -92,7 +92,7 @@ function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
           ) : <button className={`btn line ${BIG}`} disabled={busy} onClick={() => act(async () => go(2))}><svg aria-hidden="true" viewBox="0 0 26 26" className="size-[clamp(2rem,6svh,3rem)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>사진 없이 쓰기</button>}
         </>
       ) : step === 2 ? (
-          <Composer dictate side record={false} action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
+          <Composer side action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
       ) : (
         <>
           <Problem text={error} />
@@ -138,7 +138,7 @@ const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknow
   <div className="page grow gap-3! pt-1! pb-0!">
     <p className="font-bold text-soft">오늘의 이야깃거리</p>
     <h1 className="-mt-2 text-[1.3rem]!">{t.text}</h1>
-    <Composer dictate side pin record={false} audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
+    <Composer side pin audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
       {t.story ? (
         <div className="flex flex-col gap-2 [.card:has(textarea)~&]:hidden">
           <div className="flex flex-wrap items-start gap-3">
@@ -170,10 +170,9 @@ export default function FreeRoom() {
   // 올리는 동안에는 올리기만 보여준다.
   if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onDone={posted} /></div>;
   return (
-    <div className="page grow gap-4! pt-4! pb-0!">
-      {/* 제목은 눈에 보이지 않고 화면을 읽어 주는 기기에만 알린다. 나갈 때는 하단 메뉴의 홈을 누른다. */}
-      <h1 className="sr-only">이야기방</h1>
-      {done ? <p role="status" className="rounded-2xl border-2 border-wheat bg-butter px-4 py-2 font-bold">이야기를 올렸어요.</p> : null}
+    <div className="page grow gap-4! pb-0!">
+      <h1>이야기방</h1>
+      {done ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">이야기를 올렸어요.</p> : null}
       <Today key={data.topic.id} topic={data.topic} onTell={me.admin ? undefined : () => { setDone(false); setTelling(data.topic); scrollTo(0, 0); }} />
       <section className="-mt-3">
         {data.posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}
@@ -182,7 +181,7 @@ export default function FreeRoom() {
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
         <Pinned>
-          <button className="btn main w-full py-1! text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
+          <button className="btn main big w-full py-1!" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5M17.600 3.600a2 2 0 1 1 2.800 2.800L11.800 15H9v-2.800z" /></svg>글쓰기
           </button>
         </Pinned>

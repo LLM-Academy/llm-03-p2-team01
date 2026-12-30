@@ -11,7 +11,7 @@ type Friends = { requests: { id: number; user: Person; greeting: string }[]; fri
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
 // 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 요청이 열린다. 없으면 누를 것이 없다고 글로만 알린다.
 function Requests({ count, open, onClick }: { count: number; open: boolean; onClick: () => void }) {
-  const box = "flex w-full flex-wrap items-center gap-x-4 max-[359px]:gap-x-2 gap-y-2 rounded-3xl border-3 px-5 py-6 text-left";
+  const box = "flex w-full flex-wrap items-center gap-x-4 max-[359px]:gap-x-2 gap-y-2 rounded-3xl px-5 py-6 text-left shadow-[0_2px_10px_rgb(84_80_69/.08)]";
   const body = (
     <>
       <span className={`grid size-[min(68px,16vw)] shrink-0 place-items-center rounded-full text-ink ${count ? "bg-sun" : "bg-butter"}`}><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={ASK} /></svg></span>
@@ -24,9 +24,9 @@ function Requests({ count, open, onClick }: { count: number; open: boolean; onCl
       {count ? <span className="ml-auto grid h-[min(56px,14vw)] min-w-[min(56px,14vw)] shrink-0 place-items-center rounded-full bg-coral px-2 text-[max(24px,min(2rem,9vw))] leading-none font-extrabold text-white">{count}<span className="sr-only">개</span></span> : null}
     </>
   );
-  if (!count) return <div className={`${box} border-line bg-white`}>{body}</div>;
+  if (!count) return <div className={`${box} bg-white`}>{body}</div>;
   return (
-    <button className={`${box} border-sun bg-butter shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-honey`} aria-expanded={open} aria-controls="finder" onClick={onClick}>
+    <button className={`${box} bg-butter active:bg-honey`} aria-expanded={open} aria-controls="finder" onClick={onClick}>
       {body}
     </button>
   );
@@ -59,8 +59,7 @@ export default function FriendsPage() {
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1) setOpen(false); refresh(); await reload(); });
   return (
     <div className="page">
-      {/* 제목은 화면에 보이지 않고 화면 읽기 프로그램에만 들린다 */}
-      <h1 className="sr-only">내 친구</h1>
+      <h1>친구</h1>
       <Requests count={data.requests.length} open={open} onClick={() => setOpen(!open)} />
       {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
       {data.requests.length ? (

@@ -19,7 +19,7 @@ export async function voice(s) {
   const [say, type] = [await btn(a, "눌러서 말로 쓰기").boundingBox(), await btn(a, "직접 작성할게요").boundingBox()];
   assert.ok(say.y === type.y && say.height === type.height && say.x + say.width < type.x, "말로 쓰기와 직접 작성 자리");
   assert.equal(await a.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
-  // 예전에 목소리로 올린 이야기는 계속 들을 수 있다. 녹음 화면은 노래잔치에서 확인한다
+  // 예전에 목소리로 올린 이야기는 계속 들을 수 있다.
   const sent = await a.evaluate(async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const r = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
@@ -49,9 +49,6 @@ export async function voice(s) {
   ok("목소리 이야기를 두 번 보내도 한 번 게시, 새로고침 후 다른 회원이 재생");
 
   await denied(b);
-  await b.goto("/festival");
-  for (const name of ["다정한", "잔치 들어가기", "나도 부르기", "노래 부르기"]) await btn(b, name).click();
-  await b.getByText("마이크를 쓸 수 없어요").waitFor();
   await b.goto(`/posts/${postId}`);
   // 댓글 화면에는 글만 따로 보여주는 자리 없이 쓰는 칸이 바로 있다
   assert.ok(await btn(b, "눌러서 말로 쓰기").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight / 2 + 130));
@@ -88,7 +85,7 @@ export async function daily() {
   // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
   assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
   await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
-  // 카드에서 바로 누르는 것은 이웃 추가, 꽃, 댓글이다
+  // 카드에서 바로 누르는 것은 친구 요청, 꽃, 댓글이다
   // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
   await d.getByRole("link", { name: "정호 님이 올린 글과 친구 요청" }).first().click();
   await d.waitForURL(/people\/2$/);
@@ -105,7 +102,7 @@ export async function daily() {
   await d.goBack();
   await d.waitForURL(/memory$/);
   await d.locator("main article").first().waitFor();
-  // 이웃 추가는 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
+  // 친구 요청은 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
   assert.equal(await d.getByText("이웃 보기").count(), 0);
   assert.ok((await btn(d, "글쓰기").boundingBox()).width > 300);
   // 종류를 나누지 않는다: 위에서 고르는 버튼도, 글에 붙는 이름도 없다
@@ -339,7 +336,7 @@ export async function dictation() {
   await v.getByRole("link", { name: "말순 님이 올린 글과 친구 요청" }).first().click();
   await v.waitForURL(/people\/\d+$/);
   const post = v.locator("main");
-  const befriend = post.getByRole("button", { name: "친구 요청하기" });
+  const befriend = post.getByRole("button", { name: "친구 요청" });
   // 휴대폰 뒤로 가기는 열린 인사말 칸만 닫는다
   for (const leave of [() => v.evaluate(() => history.back())]) {
     await befriend.click();
@@ -363,11 +360,11 @@ export async function dictation() {
   await shot(v, "memory-friend");
   await post.getByRole("button", { name: "친구 요청 보내기" }).click();
   await post.getByText("말순 님께 친구 요청을 보냈어요.").waitFor();
-  // 목록의 이웃 추가는 다른 화면으로 가지 않고 한 번에 요청을 보낸다. 받는 분에게는 정해 둔 인사가 보인다
+  // 목록의 친구 요청은 다른 화면으로 가지 않고 한 번에 요청을 보낸다. 받는 분에게는 정해 둔 인사가 보인다
   await v.goto("/memory");
   await v.getByText("요청 보냄").first().waitFor();
   const next = (await (await v.request.get("/api/memory")).json()).posts.find((p) => p.tie.state === "none").author;
-  const add = v.getByRole("button", { name: `${next.nick} 님 이웃 추가` });
+  const add = v.getByRole("button", { name: `${next.nick} 님께 친구 요청` });
   await add.first().waitFor();
   await shot(v, "memory-neighbor");
   await add.first().click();
@@ -376,9 +373,9 @@ export async function dictation() {
   assert.equal(new URL(v.url()).pathname, "/memory");
   const got = await open(next.id);
   await got.goto("/friends");
-  await got.getByText("이야기방에서 글을 보고 반가워서 이웃 요청을 드려요.").first().waitFor({ state: "attached" }); // 요청 상자는 접혀 있다
+  await got.getByText("이야기방에서 글을 보고 반가워서 친구 요청을 드려요.").first().waitFor({ state: "attached" }); // 요청 상자는 접혀 있다
   await got.context().close();
-  ok("이야기방에서 이웃 추가, 이웃 화면에서 인사말로 친구 요청");
+  ok("이야기방에서 친구 요청, 이웃 화면에서 인사말로 친구 요청");
   // 듣는 도중에 직접 쓰기로 바꿔도 하신 말씀이 남고, 못 들었을 때 오류를 띄우지 않는다
   await v.goto("/memory");
   await v.evaluate(() => window.say.splice(0, 9, "먼저 전화해요"));

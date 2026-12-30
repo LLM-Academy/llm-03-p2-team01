@@ -22,13 +22,13 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "festivals", "entries", "claps", "cheers", "seats", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "cheers", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, look TEXT, deco TEXT, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -53,14 +53,7 @@ CREATE TABLE IF NOT EXISTS messages (
   text TEXT, media_id INTEGER REFERENCES media(id), hidden INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, read_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
   UNIQUE (user_id, req_key));
 CREATE TABLE IF NOT EXISTS picks (user_id INTEGER NOT NULL, target INTEGER NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'shown', PRIMARY KEY (user_id, target, day));
-CREATE TABLE IF NOT EXISTS festivals (id INTEGER PRIMARY KEY, title TEXT NOT NULL, intro TEXT NOT NULL, closes_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS entries (
-  id INTEGER PRIMARY KEY, festival_id INTEGER NOT NULL REFERENCES festivals(id), user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL,
-  text TEXT, media_id INTEGER REFERENCES media(id), status TEXT NOT NULL DEFAULT 'pending', note TEXT, deleted_at INTEGER, req_key TEXT, created_at INTEGER NOT NULL,
-  UNIQUE (user_id, req_key));
-CREATE TABLE IF NOT EXISTS claps (entry_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (entry_id, user_id));
 CREATE TABLE IF NOT EXISTS cheers (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (post_id, user_id));
-CREATE TABLE IF NOT EXISTS seats (festival_id INTEGER NOT NULL, user_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (festival_id, user_id));
 CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL, reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL);
@@ -86,48 +79,20 @@ CREATE TABLE IF NOT EXISTS book (
   sample INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
 `;
 
-const SING = "좋아하는 노래를 불러 주세요. 듣기만 하셔도 좋아요.";
-// 노래잔치는 2주마다 새 주제로 열린다. 주제는 이 순서로 돌아가며, 끝까지 가면 처음부터 다시 쓴다.
-const TERM = 14 * DAY;
-export const THEMES = ["내가 힘이 날 때 부르는 노래", "어머니가 불러 주시던 노래", "부산 바다가 생각나는 노래", "젊은 시절 즐겨 부르던 노래", "고마운 사람에게 불러 주고 싶은 노래", "온 가족이 함께 부르던 노래"];
-const midnight = (ms: number) => Date.parse(`${kstDay(ms)}T00:00:00+09:00`); // 그날이 시작되는 한국 시각
-// 가상 회원의 노래잔치 캐릭터와 객석. 화면에 가상 자료라고 밝힌다.
-const DEMO_LOOKS: Record<number, string> = { 1: "grandma", 2: "grandpa", 3: "grandma-hobby", 4: "grandpa-classy", 5: "grandma-lively", 6: "grandpa-steady", 7: "grandma-trendy", 8: "grandma-steady" };
-// 박금자까지 여덟 명이 참여한 잔치로 보이게 한다. 여러 번 불러도 한 번만 들어간다.
-const DEMO_SONGS: [number, string, string][] = [
-  [2, "시장에서 흥얼거린 노래", "사진 찍으러 시장에 가면 가게마다 노래가 나옵니다. 따라 흥얼거리다 보면 발걸음이 가벼워져요."],
-  [6, "새벽 산책길 한 곡", "해 뜨기 전 바닷가를 걸으며 부릅니다. 듣는 사람이 갈매기뿐이라 마음껏 불러요."],
-  [7, "라디오 따라 부르기", "아침마다 라디오를 틀고 화분에 물을 주면서 불러요. 이제는 화분도 다 외웠을 거예요."],
-  [8, "김치 담그며 한 곡", "배추를 절여 놓고 기다릴 때 부르던 노래예요. 한 곡 부르고 나면 허리 아픈 것도 잊어버려요."],
-];
-// 가상 이웃을 그 잔치의 객석에 앉히고 무대에 세운다.
-const addGuests = (db: DB, festival: number) => {
-  for (const id of [2, 3, 4, 5, 6, 7, 8]) run(db, "INSERT OR IGNORE INTO seats (festival_id, user_id, at) SELECT ?, id, ? FROM users WHERE id=? AND cohort='demo' AND status='active'", festival, Date.now() - id * 60_000, id);
-  for (const [id, title, text] of DEMO_SONGS) run(db, "INSERT OR IGNORE INTO entries (festival_id, user_id, title, text, status, req_key, created_at) SELECT f.id, u.id, ?, ?, 'approved', ?, f.created_at + ? FROM festivals f, users u WHERE f.id=? AND u.id=? AND u.cohort='demo' AND u.status='active'", title, text, festival === 1 ? "seed-song" : `seed-song-${festival}`, id * (festival === 1 ? 3_600_000 : 1000), festival, id);
-};
-// 지금 열린 잔치. 앞 잔치가 끝났으면 다음 잔치를 연다. 한동안 아무도 들어오지 않았으면 그사이의 잔치는 건너뛴다.
-export function openFestival<T extends { id: number; ends_at: number }>(db: DB, now = Date.now()): T | undefined {
-  const last = one<T>(db, "SELECT * FROM festivals ORDER BY id DESC LIMIT 1");
-  if (!last || last.ends_at > now) return last;
-  const n = Math.floor((now - last.ends_at) / TERM) + 1;
-  const id = last.id + n, ends = last.ends_at + n * TERM;
-  insert(db, "festivals", { id, title: THEMES[(id - 1) % THEMES.length], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
-  addGuests(db, id);
-  return one<T>(db, "SELECT * FROM festivals WHERE id=?", id);
+// 없앤 노래잔치(사용자가 2026-12-30에 요청)의 표, 녹음, 캐릭터를 예전 자료에서도 지운다.
+function dropFestival(db: DB) {
+  if (!one(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='festivals'")) return;
+  const songs = all<{ file: string }>(db, "SELECT file FROM media WHERE purpose='festival'");
+  db.exec("BEGIN; DROP TABLE IF EXISTS claps; DROP TABLE IF EXISTS seats; DROP TABLE IF EXISTS entries; DROP TABLE festivals; DELETE FROM reports WHERE kind='entry'; DELETE FROM media WHERE purpose='festival'; UPDATE messages SET text=replace(text, '님도 노래잔치에 한 곡 불러 주세요.', '님은 어떤 노래를 좋아하세요?'); COMMIT");
+  for (const c of ["look", "deco"]) if (all<{ name: string }>(db, "PRAGMA table_info(users)").some((x) => x.name === c)) db.exec(`ALTER TABLE users DROP COLUMN ${c}`);
+  for (const { file } of songs) fs.rmSync(path.join(MEDIA_DIR, file), { force: true });
 }
-const addAudience = (db: DB) => {
-  // 없앤 모습을 고른 회원은 다정한 모습으로 바꾼다.
-  run(db, "UPDATE users SET look=substr(look, 1, 7) WHERE look LIKE '%-warm' OR look LIKE '%-witty'");
-  // 박금자와 정호는 시연하는 사람이 모습을 바꿀 수 있으므로 비어 있을 때만 정한다.
-  for (const [id, look] of Object.entries(DEMO_LOOKS)) run(db, "UPDATE users SET look=? WHERE id=? AND cohort='demo' AND status='active' AND (look IS NULL OR id>2)", look, Number(id));
-  for (const [id, deco] of [[6, "fedora"], [7, "sunglasses"], [3, "flower"], [4, "panama"], [5, "pin"], [8, "pearls"]] as const) run(db, "UPDATE users SET deco=? WHERE id=? AND cohort='demo' AND status='active'", deco, id);
-  addGuests(db, 1);
-};
 
 export function openDb(file: string): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
+  dropFestival(db);
   // 인생 이야기가 여러 쪽이던 때의 글을 한 편으로 합친다. 자녀에게 보여주기는 다시 고르시게 한다.
   if (one(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_pages'")) {
     db.exec("BEGIN; INSERT OR IGNORE INTO book (user_id, text, updated_at) SELECT user_id, substr(group_concat(text, ' '), 1, 900), max(created_at) FROM book_pages WHERE sample=0 GROUP BY user_id; DROP TABLE book_pages; COMMIT");
@@ -153,8 +118,6 @@ export function openDb(file: string): DB {
   const version = one<{ user_version: number }>(db, "PRAGMA user_version")?.user_version ?? 0;
   if (version < 1) db.exec("UPDATE users SET talk_at=NULL");
   if (version < 2) db.exec("UPDATE users SET tidy_at=NULL, tidy_chat_at=NULL, comment_at=NULL; PRAGMA user_version = 2");
-  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "look")) db.exec("ALTER TABLE users ADD COLUMN look TEXT");
-  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "deco")) db.exec("ALTER TABLE users ADD COLUMN deco TEXT");
   // 복지 소식을 하루에 하나만 적던 표를, 혜택과 일자리를 같은 날 보낼 수 있는 표로 옮긴다.
   if (all<{ name: string; pk: number }>(db, "PRAGMA table_info(welfare_sent)").some((c) => c.name === "day" && c.pk)) {
     db.exec(`BEGIN; ALTER TABLE welfare_sent RENAME TO welfare_sent_old; ${SCHEMA.match(/CREATE TABLE IF NOT EXISTS welfare_sent .*/)![0]} INSERT INTO welfare_sent SELECT user_id, day, news, at FROM welfare_sent_old; DROP TABLE welfare_sent_old; COMMIT`);
@@ -165,13 +128,8 @@ export function openDb(file: string): DB {
     addNeighbors(db);
     addMemories(db);
     addLong(db);
-    run(db, "UPDATE festivals SET intro=? WHERE id=1 AND intro LIKE '이번 달은 노래에 얽힌%'", SING);
-    // 한 달짜리로 만들어 둔 첫 잔치를 2주로 줄인다.
-    const first = one<{ created_at: number }>(db, "SELECT created_at FROM festivals WHERE id=1 AND ends_at - created_at > ?", TERM);
-    if (first) { const ends = midnight(first.created_at + TERM); run(db, "UPDATE festivals SET closes_at=?, ends_at=? WHERE id=1", ends, ends); }
     if (old) addHobbies(db);
     addTalked(db);
-    addAudience(db);
   }
   return db;
 }
@@ -284,7 +242,7 @@ function addTalks(db: DB, me: number, name: string) {
   ], true);
   talk(7, [
     [true, "옥자 님, 요즘은 무슨 노래를 자주 들으세요?", 74],
-    [false, `아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. ${name} 님도 노래잔치에 한 곡 불러 주세요.`, 24],
+    [false, `아침마다 라디오를 틀어 놓고 따라 불러요. 화분에 물 주면서요. ${name} 님은 어떤 노래를 좋아하세요?`, 24],
   ]);
   talk(8, [
     [false, "김치가 너무 시어 버렸어요. 버리기는 아까운데 어떻게 하면 좋을까요?", 6],
@@ -356,16 +314,7 @@ function seed(db: DB) {
 
   addBook(db);
 
-  const ends = midnight(now + 8 * DAY);
-  insert(db, "festivals", { id: 1, title: THEMES[0], intro: SING, closes_at: ends, ends_at: ends, created_at: ends - TERM });
-  const entry = (id: number, user_id: number, title: string, text: string, status: string, at: number) => insert(db, "entries", { id, festival_id: 1, user_id, title, text, status, created_at: at });
-  entry(1, 4, "운동장에서 다 같이", "가을 운동회 날, 목청껏 부르고 나면 달리기도 잘됐습니다. 그 힘으로 지금도 흥얼거려요.", "approved", now - 3 * DAY);
-  entry(2, 5, "설거지하며 한 곡", "설거지할 때 부르면 접시가 금방 닦여요. 오늘도 한 곡 하고 왔습니다.", "approved", now - 2 * DAY);
-  entry(3, 3, "화분에게 불러 주는 노래", "우리 집 화분들은 제 노래를 듣고 컸어요. 새순이 나면 한 번 더 불러 줍니다.", "pending", now - DAY);
-  insert(db, "claps", { entry_id: 1, user_id: 3 });
-  insert(db, "claps", { entry_id: 1, user_id: 5 });
   addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
   addNeighbors(db);
   addTalked(db); // 편지함의 이웃도 댓글을 남기므로 그 뒤에 부른다
-  addAudience(db); // 편지함의 이웃도 함께 앉으므로 그 뒤에 부른다
 }

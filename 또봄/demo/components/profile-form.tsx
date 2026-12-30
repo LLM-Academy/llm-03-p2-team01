@@ -28,7 +28,7 @@ export default function ProfileForm({ me, action, onSave }: { me: Me; action: st
         {check("recommend", "비슷한 이웃을 서로 소개받을래요. 내 별명과 관심사, 올린 사진이 이웃에게 보여요.")}
       </div>
       <Problem text={error} />
-      <button className="btn main" disabled={busy}>{action}</button>
+      <button className="btn main big" disabled={busy}>{action}</button>
     </form>
   );
 }
