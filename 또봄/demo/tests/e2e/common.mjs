@@ -1,6 +1,7 @@
 // [공통] 여러 화면에 걸친 규칙
 import assert from "node:assert/strict";
 import { open, btn, shot, ok, problems } from "./kit.mjs";
+import { talker, tell } from "./join.mjs";
 
 // '뒤로'는 늘 바로 앞 화면으로 가고, 열어 둔 단계는 그 단계만 닫는다
 export async function backward() {
@@ -71,6 +72,7 @@ export async function narrow({ postId, box }) {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
     for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", box, "/festival", "/settings", "/demo", "/care", "/book", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+      if (url === "/onboarding") await talker(pg);
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       // 친구 요청 상자는 받은 요청이 있을 때만 펼칠 수 있다
@@ -97,9 +99,13 @@ export async function narrow({ postId, box }) {
         await pg.goBack(); // 휴대폰 뒤로 가기로도 닫힌다
         await pg.getByRole("dialog").waitFor({ state: "detached" });
       }
-      if (url === "/onboarding") { await btn(pg, "네", true).click(); await pg.locator("#nick").fill("가"); await btn(pg, "다음").click(); await btn(pg, "바둑·장기", true).click(); await btn(pg, "다음").click(); await pg.locator("#gu").selectOption("해운대구"); await btn(pg, "다음").click(); for (const v of ["동네 친구", "산책 친구"]) await btn(pg, v).click(); await btn(pg, "다음").click(); await pg.getByText("동네 친구, 산책 친구").waitFor(); }
+      if (url === "/onboarding") {
+        for (const said of ["네", "가라고 불러 주세요", "바둑을 둬요", "해운대구요"]) await tell(pg, said);
+        await pg.getByText("지금 말씀하세요").waitFor(); // 마지막 질문까지 답하면 바로 들어가므로 그 앞에서 본다
+      }
       if (css) await pg.addStyleTag({ content: css });
-      const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 56).length }));
+      // 팀 규칙: 버튼은 48px 이상(또봄/CLAUDE.md의 시니어 UI/UX 규칙 7번)
+      const r = await pg.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll(".btn")].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 48).length }));
       // 팀 규칙: 글자는 최소 14pt(약 19px)
       const tiny = await pg.evaluate(() => {
         const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

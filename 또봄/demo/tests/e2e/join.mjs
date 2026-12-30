@@ -2,104 +2,93 @@
 import assert from "node:assert/strict";
 import { open, btn, shot, ok, ai, browser } from "./kit.mjs";
 
+// 질문을 읽으면 곧 끝난 것으로 하고, 말은 tell로 넣을 때 들린다.
+export const talker = (p) => p.addInitScript(() => {
+  window.read = []; window.say = [];
+  speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), u.text.includes("어서 오세요") ? 2000 : 60); }; // 환영 인사가 끝나면 홈으로 가므로 볼 시간을 둔다
+  window.SpeechRecognition = window.webkitSpeechRecognition = class {
+    start() { this.onstart?.(); this.t = setInterval(() => { const t = window.say.shift(); if (t) { clearInterval(this.t); this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); } }, 30); }
+    stop() { clearInterval(this.t); this.onend(); }
+    abort() { clearInterval(this.t); }
+  };
+});
+// 듣고 있을 때 말씀드리고, 조용해져 저절로 넘어갈 때까지 기다린다. 누르는 것은 없다
+export const tell = async (p, said) => {
+  await p.getByText("지금 말씀하세요").waitFor();
+  // 시연용 버튼 하나만 첫 질문에 있고, 대화에는 누르거나 적는 것이 없다
+  const first = await p.getByRole("heading", { name: "만 65세 이상이세요?" }).count();
+  assert.deepEqual(await p.locator("main").locator("button, a, input, select, textarea, summary").allTextContents(), first ? ["가상 회원으로 보기"] : []);
+  await p.evaluate((t) => window.say.push(t), said);
+  await p.getByText(said, { exact: true }).waitFor();
+  await p.getByText(said, { exact: true }).waitFor({ state: "detached" });
+};
+
 export async function join() {
   const n = await open(0);
-  // 질문을 읽으면 곧 끝난 것으로 하고, 말은 window.say에 넣을 때 들린다
-  await n.addInitScript(() => {
-    window.read = []; window.say = [];
-    speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 60); };
-    window.SpeechRecognition = window.webkitSpeechRecognition = class {
-      start() { this.t = setInterval(() => { const t = window.say.shift(); if (t) { clearInterval(this.t); this.onresult({ results: [{ isFinal: true, 0: { transcript: t } }] }); } }, 30); }
-      stop() { clearInterval(this.t); this.onend(); }
-      abort() { clearInterval(this.t); }
-    };
-  });
+  await talker(n);
   await n.goto("/onboarding");
-  const tell = (said) => n.evaluate((t) => window.say.push(t), said);
-  const reply = async (said) => { await tell(said); await n.getByText(said, { exact: true }).waitFor(); await btn(n, "다음", true).click(); };
-  const asks = (k) => n.getByText(`질문 ${k} / 5`).waitFor();
+  const say = (said) => tell(n, said);
+  const asks = (k) => n.getByRole("heading", { name: ["만 65세 이상이세요?", "어떻게 불러 드릴까요?", "어떤 것을 좋아하세요?", "어디에 사세요?", "어떤 친구를 만나고 싶으세요?"][k - 1] }).waitFor();
   const spoken = () => n.evaluate(() => window.read);
-  // 첫 질문은 나이다. 큰 칸 두 개 중에서 누르고, 네를 누르면 바로 별명으로 간다
-  const box = (name) => n.getByRole("button", { name, exact: true });
+  // 들어오면 누르지 않아도 봄이가 인사하고 첫 질문(나이)을 여쭙고 듣는다
+  const tap = () => n.getByRole("heading", { level: 1 }).click();
   await asks(1);
-  for (const name of ["네", "아니요"]) assert.ok((await box(name).boundingBox()).height >= 150);
+  await n.getByText("AI 말동무 봄이").waitFor();
+  await n.getByText("지금 말씀하세요").waitFor();
+  assert.ok((await spoken())[0].startsWith("반가워요, 봄이예요!"));
+  assert.equal(await n.getByText(/질문 \d|가입/).count(), 0); // 가입 절차처럼 보이지 않는다
+  await n.getByText("예: “예” 또는 “아니요”").waitFor();
   await shot(n, "onboarding-age");
-  await box("아니요").click();
-  await n.getByText("만 65세 이상 어르신을 위한 곳").waitFor();
-  assert.deepEqual(await spoken(), []); // 네를 누르기 전에는 읽지도 듣지도 않는다
-  await box("네").click();
+  // 다시 들려 달라고 하시면 다시 묻는다
+  await say("뭐라고요?");
+  await n.waitForFunction(() => window.read.length === 2);
+  // 아니라고 알아들으면 까닭을 알리고, 잘못 들었으면 말로 고치시게 다시 듣는다
+  await say("아니요");
+  await n.getByText("제가 잘못 들었으면").waitFor();
+  await say("네, 일흔둘이에요");
   await asks(2);
-  // 말로 할지 글로 할지 고르지 않는다. 바로 묻고 들으며, 적는 칸도 함께 보인다
-  await n.getByText("듣고 있어요").waitFor();
-  await n.locator("#nick").waitFor();
-  for (const name of ["시작하기", "직접 작성할게요"]) assert.equal(await btn(n, name).count(), 0);
   assert.equal(await n.getByText("동의").count(), 0); // 가입할 때는 동의를 묻지 않는다
   await shot(n, "onboarding");
-  // 묻고, 듣고, 2초 조용하면 아무것도 누르지 않아도 다음 질문으로 간다
-  await tell("박금자라고 불러 주세요");
-  await n.getByText("박금자라고 불러 주세요", { exact: true }).waitFor();
+  // 묻고, 듣고, 2초 조용하면 다음 질문으로 간다
   const from = Date.now();
-  await shot(n, "onboarding-say");
+  await say("박금자라고 불러 주세요");
   await asks(3);
-  assert.ok(Date.now() - from > 1500 && Date.now() - from < 4000, `조용한 시간 ${Date.now() - from}ms`);
-  assert.ok((await spoken())[0].includes("어떻게 불러 드릴까요"));
-  // 앞으로 돌아가 나이를 다시 눌러도 적어 둔 별명은 남는다
-  await n.evaluate(() => history.go(-2));
-  await asks(1);
-  assert.equal(await box("네").getAttribute("aria-pressed"), "true");
-  await box("네").click();
+  assert.ok(Date.now() - from > 1500 && Date.now() - from < 4500, `조용한 시간 ${Date.now() - from}ms`);
+  await n.getByText("박금자 님, 반가워요.").waitFor(); // 들은 말에 봄이가 답하고 다음을 묻는다
+  // 봄이가 잘못 알아들었으면 이야기하다가 바로 고친다
+  await say("별명이 틀렸어요");
   await asks(2);
-  assert.equal(await n.locator("#nick").inputValue(), "박금자");
-  // 칸을 누르면 마이크가 멈추고, 직접 고쳐 적은 뒤 다음을 누르면 이어서 소리로 묻는다
-  await btn(n, "말하기", true).click();
-  await n.getByText("듣고 있어요").waitFor();
-  await n.locator("#nick").click();
-  await btn(n, "말하기", true).waitFor();
-  await n.locator("#nick").fill("박금자");
-  await btn(n, "다음", true).click();
+  await say("박금자라고 불러 주세요");
   await asks(3);
-  assert.ok((await spoken()).at(-1).includes("어떤 것을 좋아하세요"));
-  // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다
+  // 길게 말씀하셔도 AI가 분류로 나누고, 이상한 이름은 버린다. 좋아하는 것은 3초 기다린다
   assert.equal(ai.sorts.length, 0);
-  // 좋아하는 것은 3초 기다린다
-  const likes = "일요일마다 산에 가고 저녁에는 노래를 따라 불러요";
-  await tell(likes);
-  await n.getByText(likes, { exact: true }).waitFor();
   const since = Date.now();
+  await say("일요일마다 산에 가고 저녁에는 노래를 따라 불러요");
   await asks(4);
   assert.ok(Date.now() - since > 2500 && Date.now() - since < 5500, `좋아하는 것의 조용한 시간 ${Date.now() - since}ms`);
   assert.ok((await spoken()).at(-1).startsWith("등산, 노래, 적어 두었어요.")); // 어떻게 적었는지 소리로 알려 드린다
   assert.ok(ai.sorts[0].systemInstruction.parts[0].text.includes("화초"));
-  // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 멈추고 버튼을 보여준다
-  for (let k = 0; k < 3; k++) await reply("우리 집에 살지");
-  await btn(n, "말하기", true).click();
-  await reply("해운대구 우동 1408번지 살아요");
+  // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 마이크를 끄고, 화면을 누르시면 다시 여쭙는다
+  for (let k = 0; k < 3; k++) await say("우리 집에 살지");
+  await n.getByText("화면을 한 번 누르시면 다시").waitFor();
+  assert.equal(await n.getByText("지금 말씀하세요").count(), 0);
+  await tap();
+  await say("해운대구 우동 1408번지 살아요");
   await asks(5);
   assert.equal(ai.sorts.length, 1);
-  // 휴대폰 뒤로 가기는 앞 질문으로 돌아가고 답은 남아 있다
+  // 휴대폰 뒤로 가기는 앞 질문으로 돌아간다. 화면을 누르시면 다시 여쭙고, 답하시면 남은 질문으로 간다
   await n.evaluate(() => history.back());
   await asks(4);
-  assert.equal(await n.locator("#gu").inputValue(), "해운대구");
-  await shot(n, "onboarding-2");
-  await btn(n, "다음", true).click();
+  await tap();
+  await say("해운대구요");
   await asks(5);
-  await reply("적적해서 이야기 나눌 사람이요");
-  await n.getByText("마지막 확인").waitFor();
-  assert.deepEqual(await n.locator("dl dd.break-all").allTextContents(), ["만 65세 이상", "박금자", "등산, 노래", "해운대구", "말벗, 낚시 친구"]);
-  // 버튼은 둘뿐이고, 별명만 바꾸면 바로 마지막 화면으로 돌아온다
-  assert.deepEqual(await n.locator("form button").allTextContents(), ["별명을 바꿀래요", "또봄 들어가기"]);
-  assert.equal(await n.getByText("동의").count(), 0);
-  await shot(n, "onboarding-5");
-  await btn(n, "별명을 바꿀래요").click();
-  await asks(2);
-  await reply("박금자라고 불러 주세요");
-  await n.getByText("마지막 확인").waitFor();
-  await btn(n, "또봄 들어가기").click();
-  // 별명이 겹치면 별명만 다시 여쭙는다
+  await say("적적해서 이야기 나눌 사람이요");
+  // 다섯 가지를 다 들으면 따로 확인하지 않고 들어간다. 별명이 겹치면 별명만 다시 여쭙는다
   await n.getByText("이미 있는 별명이에요").waitFor();
-  await reply("해운대댁이라고 해 주세요");
-  await n.getByText("마지막 확인").waitFor();
-  await btn(n, "또봄 들어가기").click();
+  await say("해운대댁이라고 해 주세요");
+  // 회원이 된 것을 알려 드리고 저절로 홈으로 간다
+  await n.getByText("해운대댁 님, 어서 오세요!").waitFor();
+  await shot(n, "onboarding-5");
   await n.getByRole("link", { name: "놀이방" }).waitFor();
   const { me } = await (await n.request.get("/api/session")).json();
   assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
@@ -124,7 +113,22 @@ export async function join() {
   const [c, b] = await Promise.all(["자녀 연락처 등록", "나의 인생 이야기"].map((name) => n.getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e.lastChild); return [e.getBoundingClientRect().width, e.getBoundingClientRect().height, e.querySelector("svg").getBoundingClientRect().left, r.getBoundingClientRect().left].map(Math.round); })));
   assert.deepEqual(b, c);
   await shot(n, "settings-390");
-  ok("묻고 듣고 저절로 넘어가는 다섯 질문, 분류와 시·군·구, 가입");
+  // 브라우저가 소리를 막아도 눌러 달라고 하지 않고, 글로 묻고 바로 듣는다
+  const m = await open(0);
+  await talker(m);
+  await m.addInitScript(() => Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ({ hasBeenActive: false }) }));
+  await m.goto("/onboarding");
+  await tell(m, "예");
+  await m.getByRole("heading", { name: "어떻게 불러 드릴까요?" }).waitFor();
+  await m.getByText("지금 말씀하세요").waitFor();
+  assert.deepEqual([await m.evaluate(() => window.read), await m.getByText("화면을 한 번 누르시면").count()], [[], 0]);
+  // 가상 회원으로 보기를 누르면 이야기하지 않고 바로 들어간다
+  await m.goto("/onboarding");
+  await btn(m, "가상 회원으로 보기").click();
+  await m.getByRole("link", { name: "놀이방" }).waitFor();
+  assert.equal((await (await m.request.get("/api/session")).json()).me.id, 1);
+  await m.close();
+  ok("버튼 없이 말로만 다섯 가지를 여쭙고 바로 들어가기, 분류와 시·군·구, 가입");
   // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
   await n.goto("/memory");
   await btn(n, "글쓰기").click();

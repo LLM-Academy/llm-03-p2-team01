@@ -4,7 +4,7 @@ import { ApiError, getUser, restore, snapshot } from "./api";
 import { addDemoFriends, getDb } from "./db";
 
 // 로그인 없이 회원을 골라 들어가는 방식은 개발 서버와, 시연용으로 일부러 켠 배포(OPEN_DEMO=1)에서만 작동한다.
-// 실제 회원을 받는 서비스에서는 절대 켜지 않는다. 누구나 박금자, 정호, 운영자 화면을 쓸 수 있다.
+// 실제 회원을 받는 서비스에서는 절대 켜지 않는다. 누구나 박금자 화면을 쓸 수 있다.
 export const OPEN = process.env.NODE_ENV === "production" && process.env.OPEN_DEMO === "1";
 export const DEMO = process.env.NODE_ENV !== "production" || OPEN;
 // 시연용 배포의 로그인 쿠키 이름에는 번호를 붙인다. 번호를 올려 배포하면 그 전에 가입한 브라우저도 모두 가입 화면부터 시작한다.

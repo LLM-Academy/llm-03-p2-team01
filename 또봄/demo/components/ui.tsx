@@ -62,7 +62,7 @@ export async function api<T = { ok: boolean }>(method: string, path: string, bod
 const HERE = "ttobom_here";
 export const markHere = () => { try { sessionStorage.setItem(HERE, "1"); } catch {} };
 export const isHere = () => { try { return !!sessionStorage.getItem(HERE); } catch { return true; } };
-export const enterAs = (id: number) => api("POST", "demo/enter", { id }).then(markHere).then(() => location.assign(id === 9 ? "/admin" : "/"));
+export const enterAs = (id: number) => api("POST", "demo/enter", { id }).then(markHere).then(() => location.assign("/"));
 export const message = (e: unknown) => (e instanceof Error ? e.message : "잠시 문제가 생겼어요.");
 
 export function useApi<T>(path: string, poll = 0) {
