@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import Portrait from "@/components/portrait";
+import { Sealed } from "@/components/sealed";
 import WelfareFace from "@/components/welfare-face";
 import { letterWhen, Loading, useApi, wakeVoice, type Person } from "@/components/ui";
 
@@ -42,8 +43,14 @@ export default function MailboxPage() {
                 {c.at ? <span className="text-[1.2rem] text-soft">{letterWhen(c.at)}</span> : null}
               </span>
               <span className={FOOT}>
-                <span className={c.reply ? "grow rounded-2xl bg-sun px-4 py-2 text-center font-extrabold text-ink min-[480px]:grow-0" : `line-clamp-2 ${c.unread ? "font-bold" : "text-soft"}`}>{c.reply ? `${c.user.nick}님께 답장하기` : c.last}</span>
-                {c.unread ? <span className={COUNT}>{c.unread}<span className="sr-only">통의 새 편지</span></span> : null}
+                {/* 새 편지는 봉투 그림이 있는 칸으로 보여줘 지난 편지의 글과 구분한다. */}
+                {c.unread ? (
+                  <span className="flex grow items-center gap-2 rounded-2xl border-2 border-sun bg-[#fffdf8] px-3 py-2 shadow-[0_2px_10px_rgb(84_80_69/.08)]">
+                    <Sealed width={64} />
+                    <b className="min-w-0 grow text-[1.2rem] font-extrabold text-umber">{c.last}</b>
+                    <span className={COUNT}>{c.unread}<span className="sr-only">통의 새 편지</span></span>
+                  </span>
+                ) : <span className={c.reply ? "grow rounded-2xl bg-sun px-4 py-2 text-center font-extrabold text-ink min-[480px]:grow-0" : "line-clamp-2 text-soft"}>{c.reply ? `${c.user.nick}님께 답장하기` : c.last}</span>}
               </span>
             </Link>
             {/* 링크 안에 링크를 넣을 수 없어 위에서 비워 둔 그림 자리에 겹쳐 놓는다. 누르는 곳은 그림보다 조금 넓다. */}

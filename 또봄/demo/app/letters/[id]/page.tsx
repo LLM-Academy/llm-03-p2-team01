@@ -4,6 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
 import { Pinned } from "@/components/pinned";
+import Portrait from "@/components/portrait";
+import { Cover, FOLDED, Sealed, Spring, SPRING } from "@/components/sealed";
 import { useMe } from "@/components/shell";
 import { api, Envelope, letterDay, letterTime, Listen, Loading, Problem, stopSound, useAction, useApi, useBackClose, wakeVoice, WIDE, type Person, type Voice } from "@/components/ui";
 import { REPORT_REASONS } from "@/lib/options";
@@ -11,29 +13,29 @@ import { REPORT_REASONS } from "@/lib/options";
 const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long", timeZone: "Asia/Seoul" });
 type Letter = { id: number; mine: boolean; erasable: boolean; sealed: boolean; text: string | null; voice: Voice; at: number; arrives: number | null };
 type Box = { user: Person; wait: boolean; coming: boolean; letters: Letter[] };
-const PEEK = 700; // 봉투를 잠깐 보여준 뒤 저절로 연다
+const PEEK = 700; // 앉은 봉투를 잠깐 보여준 뒤 저절로 연다
+const FLY = 1700; // 봉투가 날아와 앉는 시간. globals.css의 fly와 같다
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
 const UNFOLD = 900; // 이어서 편지지가 다 펼쳐진 뒤에 읽기 시작한다
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // 보낸 편지가 도착하는 때. 예: 오늘 오후 6시, 내일 아침 6시
 const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}`;
 const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 
 // 편지지 테마의 색. 이 화면에서만 쓴다.
 const DESK = "bg-[#f4eadb]"; // 편지를 올려 둔 바탕
-const FLAP = "#f7ecdb", FOLD = "#ead9bd", EDGE = "#b59a70"; // 봉투
+const PRESS = "w-full max-w-72 rounded-2xl bg-sun px-4 py-3 text-ink"; // 봉투 아래에서 누를 곳을 알린다
 // 줄 간격(--gap)에 맞춰 편지지의 줄을 긋는다. 색은 --rule이다.
 const RULED = "bg-[repeating-linear-gradient(transparent_0_calc(var(--gap)-2px),var(--rule)_calc(var(--gap)-2px)_var(--gap))]";
-// 봉투를 붙인 빨간 밀랍과 하트
-const Heart = () => <><circle cx="60" cy="46" r="16" fill="#b8322a" /><path d="M60 55c-7-4.5-10-7.8-10-11.5a5.4 5.4 0 0 1 10-3 5.4 5.4 0 0 1 10 3c0 3.7-3 7-10 11.5z" fill="#fdeee4" /></>;
 // 우표. 받은 편지에는 꽃, 내가 쓴 편지에는 잎을 그린다.
 const Stamp = ({ mine }: { mine: boolean }) => (
   <svg width="52" height="60" viewBox="0 0 52 60" className="shrink-0" aria-hidden="true">
     <rect x="1.5" y="1.5" width="49" height="57" fill="#fff" stroke="#d9cfbc" strokeWidth="3" strokeDasharray="3 3" />
-    <rect x="6" y="6" width="40" height="48" fill={mine ? "#e6f0e4" : "#fdeae4"} stroke={mine ? "#4c7355" : "#c1452f"} strokeWidth="2" />
+    <rect x="6" y="6" width="40" height="48" fill={mine ? "#e6f0e4" : "#fff6dc"} stroke={mine ? "#4c7355" : "#a08038"} strokeWidth="2" />
     {mine ? (
       <g fill="#6b9a5f"><path d="M26 46V18" stroke="#4c7355" strokeWidth="2" /><path d="M26 42c-9 0-11-5-11-9 7 0 11 3 11 9zM26 42c9 0 11-5 11-9-7 0-11 3-11 9zM26 31c-8 0-10-5-10-8 6 0 10 3 10 8zM26 31c8 0 10-5 10-8-6 0-10 3-10 8zM26 21c-4-3-4-7 0-10 4 3 4 7 0 10z" /></g>
     ) : (
-      <g><path d="M26 34v14M26 44c5 0 8-2 9-5" fill="none" stroke="#4c7355" strokeWidth="2" />{[0, 72, 144, 216, 288].map((d) => <ellipse key={d} cx="26" cy="18.5" rx="5" ry="6.5" fill="#e0607a" transform={`rotate(${d} 26 26)`} />)}<circle cx="26" cy="26" r="4" fill="#ffcc00" /></g>
+      <g><path d="M26 34v14M26 44c5 0 8-2 9-5" fill="none" stroke="#4c7355" strokeWidth="2" />{[0, 72, 144, 216, 288].map((d) => <ellipse key={d} cx="26" cy="18.5" rx="5" ry="6.5" fill="#f3b562" transform={`rotate(${d} 26 26)`} />)}<circle cx="26" cy="26" r="4" fill="#8a6a3c" /></g>
     )}
   </svg>
 );
@@ -51,26 +53,6 @@ const Bar = ({ title }: { title: string }) => (
     <h1 className="line-clamp-2 min-w-0 text-center text-[max(19px,min(1.05rem,5.2vw))]!">{title}</h1>
   </div>
 );
-// 대화창에 도착하는 닫힌 봉투
-const Sealed = ({ width = 132 }: { width?: number }) => (
-  <svg width={width} height={width * 0.7} className="max-w-full" viewBox="0 0 120 84" aria-hidden="true" stroke={EDGE} strokeWidth="2" strokeLinejoin="round">
-    <rect x="4" y="4" width="112" height="76" rx="6" fill={FLAP} /><path d="M5 78l55-36 55 36" fill={FOLD} /><path d="M5 8l55 40L115 8" fill={FLAP} /><g stroke="none"><Heart /></g>
-  </svg>
-);
-// 큰 봉투. 닫힌 모습은 Sealed와 같고, 바깥에 opening이 붙으면 그 자리에서 열려 접힌 편지지가 뒷면과 앞면 사이로 나온다.
-const FOLDED = 0.88; // 봉투 너비에 대한 접힌 편지지의 너비
-function Cover({ seat }: { seat: React.Ref<HTMLSpanElement> }) {
-  const sheet = (z: string, body: React.ReactNode) => <svg className={`${z} absolute inset-0 size-full overflow-visible`} viewBox="0 0 120 84" stroke={EDGE} strokeWidth="2" strokeLinejoin="round">{body}</svg>;
-  return (
-    <span ref={seat} className="cover relative isolate block h-[175px] w-[250px] max-w-full shrink-0" aria-hidden="true">
-      {sheet("fade", <rect x="4" y="4" width="112" height="76" rx="6" fill={FOLD} />)}
-      {sheet("flap z-3", <path className="fade" d="M5 8l55 40L115 8" fill={FLAP} />)}
-      <span className="slip absolute top-1/2 left-1/2 rounded-lg border-2 border-line bg-white" style={{ width: `${FOLDED * 100}%`, height: 64 }} />
-      {sheet("fade z-2", <><rect x="4" y="4" width="112" height="76" rx="6" fill={FLAP} /><path d="M5 78l55-36 55 36" fill={FOLD} /></>)}
-      {sheet("heart z-4", <g stroke="none"><Heart /></g>)}
-    </span>
-  );
-}
 
 // 신고, 차단하기, 대화방 나가기를 누르면 아래에서 올라오는 창. 신고는 이유를 고르고, 차단과 나가기는 한 번 더 묻는다.
 type Panel = { step: "reason"; target: number } | { step: "done" | "block" | "leave" };
@@ -159,7 +141,9 @@ export default function Letters() {
     await reload();
     refresh();
     setLast(l.id);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!still()) {
+      // 날아오는 중에 눌렀으면 다 앉은 뒤에 연다.
+      await Promise.allSettled(seat.current?.querySelector(".env")?.getAnimations().map((a) => a.finished) ?? []);
       setOpening(true);
       await new Promise((r) => setTimeout(r, OPEN));
       const box = seat.current?.getBoundingClientRect();
@@ -196,7 +180,7 @@ export default function Letters() {
   useEffect(() => { openNext.current = () => { if (next) open(next); }; });
   useEffect(() => {
     if (!next?.id) return;
-    const t = setTimeout(() => openNext.current(), PEEK);
+    const t = setTimeout(() => openNext.current(), still() ? PEEK : FLY + PEEK / 2);
     return () => clearTimeout(t);
   }, [next?.id]);
   const spotId = sealed[0]?.id ?? last; // 새로 온 봉투가 있으면 그 자리를 먼저 보여준다
@@ -228,7 +212,8 @@ export default function Letters() {
     // 대화창과 같은 편지지다. 편지는 맨 윗줄과 버튼 줄 사이의 가운데에 오고, 버튼은 늘 하단 메뉴 바로 위에 보인다.
     <>
       <Bar title={`${user.nick} 님이 보낸 편지`} />
-      <div className={`page grow gap-3! pt-3! pb-0! ${DESK}`}>
+      <div className={`page grow gap-3! pt-3! pb-0! ${SPRING}`}>
+        <Spring plain />
         <div className="flex grow flex-col justify-center text-[1.2rem]">
           <div className="letter">
             <article ref={paper} className="unfold flex flex-col gap-2 rounded-3xl border-2 border-line bg-[#fffdf8] px-4 py-3 shadow-md">
@@ -257,9 +242,14 @@ export default function Letters() {
   );
 
   if (arriving) return (
-    <div className="page grow">
-      <h1>{user.nick} 님의 편지가 왔어요</h1>
-      <button className={`flex grow flex-col items-center justify-center gap-5 rounded-3xl border-2 border-sun bg-white px-5 py-10 text-[1.3rem] font-extrabold ${opening ? "opening card-fade" : ""}`} disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Cover seat={seat} />{problem ? "편지를 눌러보세요!" : "편지를 열고 있어요…"}</button>
+    // 읽는 화면과 같은 바탕이라 봉투에서 편지지까지 한 화면처럼 이어진다. 누가 보냈는지 먼저 크게 보여준다.
+    <div className={`page grow gap-4! ${SPRING}`}>
+      <Spring />
+      <div className="flex flex-col items-center gap-3 pt-2 text-center">
+        <span aria-hidden="true" className="size-24 overflow-hidden rounded-full border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} photo={null} square /></span>
+        <h1>{user.nick} 님의 편지가 왔어요</h1>
+      </div>
+      <button className={`flex grow flex-col items-center justify-center gap-6 rounded-3xl px-5 py-6 text-[1.3rem] font-extrabold text-umber ${opening ? "opening card-fade" : ""}`} disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Cover seat={seat} to={me.nick} fly={fresh} />{problem ? <span className={PRESS}>편지를 눌러보세요!</span> : "편지를 열고 있어요…"}</button>
       <Problem text={problem} />
       {problem ? <button className="btn plain" onClick={() => setFresh(false)}>지난 편지 먼저 보기</button> : null}
     </div>
@@ -287,7 +277,7 @@ export default function Letters() {
               )}
               <li id={`letter-${l.id}`} className="flex max-w-full flex-col gap-2">
                 {l.sealed ? (
-                  <button className="flex w-full flex-col items-center gap-2 rounded-3xl border-2 border-sun bg-[#fffdf8] px-5 py-4 font-bold shadow-md" disabled={busy} onClick={() => { wakeVoice(); open(l); }}><Sealed />편지를 눌러보세요!</button>
+                  <button className="flex w-full flex-col items-center gap-4 rounded-3xl border-2 border-sun bg-[#fffdf8] p-5 text-[1.3rem] font-extrabold shadow-md" disabled={busy} onClick={() => { wakeVoice(); open(l); }}><Sealed width={180} /><span className={PRESS}>편지를 눌러보세요!</span></button>
                 ) : (
                   <article aria-label={l.mine ? "내가 쓴 편지" : `${user.nick} 님이 쓴 편지`} className={`flex flex-col gap-3 rounded-3xl border-2 px-4 py-4 shadow-md ${l.mine ? "border-[#ecd48a] bg-[#fff6d9]" : "border-line bg-[#fffdf8]"}`}>
                     <Top to={l.mine ? user.nick : me.nick} at={l.at} mine={l.mine} />
