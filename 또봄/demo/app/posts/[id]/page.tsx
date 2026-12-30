@@ -2,15 +2,15 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import Composer from "@/components/composer";
-import { useBack, useMe } from "@/components/shell";
-import { api, Confirm, Listen, Loading, Safety, useApi, type Person, type PostView, type Voice } from "@/components/ui";
+import { useMe } from "@/components/shell";
+import { api, Confirm, Listen, Loading, Safety, useApi, type Person, type PostView, type Voice, useBackClose } from "@/components/ui";
 
 type Reply = { id: number; author: Person; to: Person; text: string | null; voice: Voice };
 const nick = (p: Person) => `${p.nick}${p.admin ? "" : " 님"}`;
 
 // 댓글 화면. 이야기방에서 댓글을 누르거나 내 소식에서 답장을 보러 오면 열린다. 글은 목록에서 읽으므로 여기서는 보여주지 않는다.
 // 맨 위에 쓰는 칸, 그 아래에 댓글이 새것부터 이어진다. '뒤로' 없이 하단 메뉴나 휴대폰 뒤로 가기로 나간다.
-// 댓글 하나를 골라 답할 때만 누구의 어떤 댓글인지와 '뒤로'를 보여준다.
+// 댓글 하나를 골라 답할 때만 누구의 어떤 댓글인지 보여준다.
 export default function PostComments() {
   const { id } = useParams<{ id: string }>();
   const { me } = useMe();
@@ -18,7 +18,7 @@ export default function PostComments() {
   const { data, error, reload } = useApi<PostView & { list: Reply[] }>(`posts/${id}`, 5000);
   const [to, setTo] = useState<Reply>(); // 답하려고 고른 댓글
   const [done, setDone] = useState(false);
-  const cancel = useBack(!!to, () => setTo(undefined));
+  const cancel = useBackClose(!!to, () => setTo(undefined));
   if (!data || error) return <Loading error={error} reload={reload} />;
   const mine = data.author.id === me.id;
   const target = to?.author ?? (mine ? undefined : data.author);

@@ -6,7 +6,7 @@ import Gate from "@/components/gate";
 import MemoryPicture from "@/components/memory-picture";
 import { Camera } from "@/components/camera";
 import { Pinned } from "@/components/pinned";
-import { useBack, useDraft, useMe } from "@/components/shell";
+import { useDraft, useMe } from "@/components/shell";
 import { Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, useBackClose, type PostView } from "@/components/ui";
 import type { Topic } from "@/lib/daily";
@@ -38,26 +38,21 @@ const Steps = ({ step }: { step: number }) => (
 const BIG = "min-h-[clamp(6rem,calc((100svh-19.5rem)/2),9rem)]! flex-col gap-2! text-[max(19px,min(1.25rem,7vw))]"; // 첫 단계에서 고르는 두 칸
 // 한 화면에 한 가지씩 세 단계로 올린다. 보통 크기의 휴대폰에서는 단계마다 화면을 내리지 않아도 모두 보이게 한다. 앞 단계로 돌아가도 고른 사진과 쓴 글이 남는다.
 // 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
-function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: () => void }) {
-  const { me, setStep: setHeader } = useMe();
+function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
+  const { me } = useMe();
   const [step, setStep] = useState(1);
   const [pic, setPic] = useState<{ blob: Blob; url: string }>();
   const [text, setText] = useState("");
   const { busy, error, act } = useAction();
   const sent = useRef<number | null>(null);
   const [key] = useState(() => crypto.randomUUID()); // 두 번 눌러도 한 번만 올라간다
-  // 첫 단계에서 나갈 때만 지워지므로 그때만 묻는다.
-  useDraft(step === 1 && (!!pic || !!text.trim()));
+  useDraft(!!pic || !!text.trim());
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, [step]); // 화면을 읽어 주는 기기가 새 단계를 알린다
   const go = (n: number) => { setStep(n); scrollTo(0, 0); };
-  // '뒤로'는 한 단계씩 돌아간다. 휴대폰의 뒤로 가기도 같다.
-  const toPhoto = useBackClose(step > 1, () => go(1));
-  const toWrite = useBackClose(step > 2, () => go(2));
-  useEffect(() => {
-    setHeader({ close: [onClose, toPhoto, toWrite][step - 1] });
-    return () => setHeader(null);
-  }, [step, setHeader, onClose, toPhoto, toWrite]);
+  // 휴대폰의 뒤로 가기는 한 단계씩 돌아간다.
+  useBackClose(step > 1, () => go(1));
+  useBackClose(step > 2, () => go(2));
   const url = pic?.url;
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   const choose = (f: File) => act(async () => { const blob = await shrink(f); sent.current = null; setPic({ blob, url: URL.createObjectURL(blob) }); });
@@ -92,7 +87,7 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
             <>
               {/* 사진을 고른 뒤에만 조심할 점을 알린다 */}
               <p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p>
-              <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => act(async () => go(2))}>다음: 이야기 쓰기</button></Pinned>
+              <Pinned><button className="btn main w-full" disabled={busy} onClick={() => act(async () => go(2))}>다음: 이야기 쓰기</button></Pinned>
             </>
           ) : <button className={`btn line ${BIG}`} disabled={busy} onClick={() => act(async () => go(2))}><svg aria-hidden="true" viewBox="0 0 26 26" className="size-[clamp(2rem,6svh,3rem)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>사진 없이 쓰기</button>}
         </>
@@ -108,7 +103,7 @@ function Upload({ onDone, onClose }: { onDone: () => Promise<unknown>; onClose: 
               {pic ? <img src={pic.url} alt="고른 사진" className="max-h-[clamp(3.5rem,calc(100svh-34rem),9rem)] max-w-[45%] shrink-0 rounded-xl object-contain" /> : null}
             </div>
           </div>
-          <Pinned><button className="btn main w-full border-2 border-bark" disabled={busy} onClick={() => act(async () => { await api("POST", "posts", { text, mediaId: null, key, room: "free", photoId: await upload() }); await onDone(); })}>{busy ? "올리고 있어요…" : "이야기 올리기"}</button></Pinned>
+          <Pinned><button className="btn main w-full" disabled={busy} onClick={() => act(async () => { await api("POST", "posts", { text, mediaId: null, key, room: "free", photoId: await upload() }); await onDone(); })}>{busy ? "올리고 있어요…" : "이야기 올리기"}</button></Pinned>
         </>
       )}
     </section>
@@ -137,7 +132,7 @@ function Today({ topic: t, onTell }: { topic: Topic; onTell?: () => void }) {
     </section>
   );
 }
-// 주제에 답할 때는 사진을 고르지 않고 바로 말하거나 쓴다. 그만두려면 위의 '뒤로'를 누른다.
+// 주제에 답할 때는 사진을 고르지 않고 바로 말하거나 쓴다. 그만두려면 휴대폰 뒤로 가기나 하단 메뉴를 누른다.
 // 옛 부산 이야기는 쓰기 전에만 아래에 보여주고, 쓰는 칸이 열리면 감춰 화면을 내리지 않게 한다. 낮은 화면에서는 그림을 뺀다.
 const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknown> }) => (
   <div className="page grow gap-3! pt-1! pb-0!">
@@ -167,13 +162,13 @@ export default function FreeRoom() {
   const [telling, setTelling] = useState<Topic>(); // 쓰는 동안 날이 바뀌어도 고른 주제가 그대로 남는다
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState(false);
-  const close = useBackClose(adding, () => { setAdding(false); scrollTo(0, 0); });
-  useBack(!!telling, () => { setTelling(undefined); scrollTo(0, 0); });
+  useBackClose(adding, () => { setAdding(false); scrollTo(0, 0); });
+  useBackClose(!!telling, () => { setTelling(undefined); scrollTo(0, 0); });
   if (!data) return <Loading error={error} reload={reload} />;
   const posted = async () => { await reload(); setDone(true); setAdding(false); setTelling(undefined); scrollTo(0, 0); };
   if (telling) return <Tell topic={telling} onDone={posted} />;
   // 올리는 동안에는 올리기만 보여준다.
-  if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onClose={close} onDone={posted} /></div>;
+  if (adding) return <div className="page grow gap-3! pt-1! pb-0!"><Upload onDone={posted} /></div>;
   return (
     <div className="page grow gap-4! pt-4! pb-0!">
       {/* 제목은 눈에 보이지 않고 화면을 읽어 주는 기기에만 알린다. 나갈 때는 하단 메뉴의 홈을 누른다. */}
@@ -187,7 +182,7 @@ export default function FreeRoom() {
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
         <Pinned>
-          <button className="btn main w-full border-2 border-bark py-1! text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
+          <button className="btn main w-full py-1! text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5M17.600 3.600a2 2 0 1 1 2.800 2.800L11.800 15H9v-2.800z" /></svg>글쓰기
           </button>
         </Pinned>

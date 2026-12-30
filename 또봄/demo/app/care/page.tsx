@@ -32,9 +32,6 @@ export default function CarePage() {
     <div className="page">
       <h1>자녀 안부 알림</h1>
       <p>움직임이 거의 없는 날, 괜찮으신지 여쭤보고 답이 없으면 자녀에게 알려요.</p>
-      <ol className="flex flex-col rounded-3xl bg-white px-5">{FLOW.map(([a, b]) => <li key={a} className="border-b border-line py-4 last:border-0"><p className="font-extrabold text-bark">{a}</p><p>{b}</p></li>)}</ol>
-      <p className="font-semibold">응급 신고 서비스가 아니에요. 몸이 많이 불편하시면 바로 119에 전화하세요.</p>
-      <p className="text-soft">안부 알림으로는 나눈 이야기나 위치를 자녀에게 보내지 않아요. 휴대전화를 집에 두고 나가면 걸음이 기록되지 않아요.</p>
       {data.on ? (
         <>
           <section className="flex flex-col gap-3 rounded-3xl border-2 border-bark bg-white p-5">
@@ -55,6 +52,9 @@ export default function CarePage() {
           </section>
         </>
       ) : <Form onSaved={reload} />}
+      <ol className="flex flex-col rounded-3xl bg-white px-5">{FLOW.map(([a, b]) => <li key={a} className="border-b border-line py-4 last:border-0"><p className="font-extrabold text-bark">{a}</p><p>{b}</p></li>)}</ol>
+      <p className="font-semibold">응급 신고 서비스가 아니에요. 몸이 많이 불편하시면 바로 119에 전화하세요.</p>
+      <p className="text-soft">안부 알림으로는 나눈 이야기나 위치를 자녀에게 보내지 않아요. 휴대전화를 집에 두고 나가면 걸음이 기록되지 않아요.</p>
     </div>
   );
 }

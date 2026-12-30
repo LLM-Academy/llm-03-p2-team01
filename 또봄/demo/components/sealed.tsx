@@ -105,7 +105,7 @@ const Shadows = ({ className }: { className: string }) => (
 );
 const TWIGS = [-34, -20, -7, 6, 19, 33];
 const Mist = ({ className }: { className: string }) => (
-  <svg className={`${className} absolute bottom-0 h-32 w-28`} viewBox="0 0 112 128">
+  <svg className={`${className} absolute bottom-6 h-32 w-28`} viewBox="0 0 112 128">
     {TWIGS.map((lean, i) => (
       <g key={lean} transform={`translate(30 132) rotate(${lean + 14}) scale(${1 - (i % 3) * 0.13})`}>
         <path d="M0 0Q3-50 0-104M1-46L-9-66M1-46L10-70M1-70L-7-88M1-70L9-92" fill="none" stroke="#8fb56a" strokeWidth="1.2" />
@@ -114,7 +114,8 @@ const Mist = ({ className }: { className: string }) => (
     ))}
   </svg>
 );
-export const SPRING = "relative isolate overflow-x-clip bg-linear-to-br from-[#fffef8] via-[#fff9df] to-[#ffefb0]";
+// 하단 메뉴의 둥근 모서리(1.5rem) 뒤까지 배경이 이어지게 그만큼 아래로 늘린다. 쓰는 화면은 아래 여백을 1.5rem 더 둔다.
+export const SPRING = "relative isolate -mb-6 overflow-x-clip bg-linear-to-br from-[#fffef8] via-[#fff9df] to-[#ffefb0]";
 // 아래에 버튼이나 글이 오는 화면에서는 꽃을 뺀다(plain).
 export const Spring = ({ plain = false }: { plain?: boolean }) => (
   <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 block overflow-clip">

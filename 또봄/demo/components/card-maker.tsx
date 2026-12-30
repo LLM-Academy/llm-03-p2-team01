@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BRUSHES, COLORS, drawCard, drawSticker, find, findGrip, FRAMES, loadFont, SIZE, STICKERS, stretch, type Card, type Grip, type Piece, type Sticker } from "@/lib/card";
 import { shrink } from "@/lib/shrink";
-import { useBack, useDraft } from "./shell";
+import { useDraft } from "./shell";
 import { Problem, useAction, useBackClose } from "./ui";
 
 // 사진 만들기: 빈 종이에서 시작해 색을 칠하고 글, 배경, 그림, 테두리를 마음대로 놓는다. 도구를 칸으로 나누지 않고 한 화면에 모두 펼쳐 둔다.
@@ -74,7 +74,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
   };
   const undo = () => { setWork((w) => ({ card: w.past.at(-1) ?? w.card, past: w.past.slice(0, -1), tag: "" })); setChosen(undefined); setSaved(false); };
 
-  useBack(true, onClose);
+  useBackClose(true, onClose);
   const shrinkBack = useBackClose(big, () => setBig(false)); // 휴대폰 뒤로 가기도 확대만 닫는다
   useEffect(() => {
     if (!big) return;
@@ -156,7 +156,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
         {big ? null : <span aria-hidden="true" className="mr-auto h-(--tall) w-[6.1rem]" />}
         <button className={`btn line ${big ? "mr-auto px-4!" : "px-1!"}`} onClick={() => { if (big) shrinkBack(); else setBig(true); }}>{big ? "축소" : "확대"}</button>
         <button className="btn line px-1!" disabled={!past.length} onClick={undo}>되돌리기</button>
-        <button className="btn main border-2 border-bark px-1!" disabled={busy || !font || blank} onClick={save}>저장</button>
+        <button className="btn main px-1!" disabled={busy || !font || blank} onClick={save}>저장</button>
       </div>
       <Problem text={error} />
       {saved ? <p role="status">저장했어요. 휴대폰의 사진첩이나 ‘다운로드’에서 찾아보세요.</p> : null}

@@ -16,7 +16,7 @@ export default function People() {
   if (!data) return <Loading error={error} reload={reload} />;
   const who = { id: data.id, nick: data.nick, admin: false };
   return (
-    <div className="page gap-4! pt-1!">
+    <div className="page gap-4!">
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <House who={who} size={72} />

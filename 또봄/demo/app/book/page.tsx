@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useBack, useMe } from "@/components/shell";
-import { api, Confirm, Listen, Loading, Problem, useAction, useApi } from "@/components/ui";
+import { useMe } from "@/components/shell";
+import { api, Confirm, Listen, Loading, Problem, useAction, useApi, useBackClose } from "@/components/ui";
 
 type Page = { text: string; shared: boolean; sample: boolean };
 
@@ -20,7 +20,7 @@ export default function Book() {
   const { data, error, reload } = useApi<{ page: Page | null }>("book");
   const { busy, error: problem, act } = useAction();
   const [view, setView] = useState<"manage" | "child" | null>(null);
-  const close = useBack(view !== null, () => setView(null));
+  const close = useBackClose(view !== null, () => setView(null));
   if (me.admin) return <div className="page"><h1>나의 인생 이야기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
   if (!data) return <Loading error={error} reload={reload} />;
   const { page } = data;

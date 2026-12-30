@@ -238,7 +238,7 @@ function Writer({ audience, action, onSend, purpose = "talk", placeholder = "여
           </>
         ) : null}
         <Problem text={error} />
-        {tight && (writing || text.trim()) ? <button className="btn main border-2 border-bark" disabled={disabled || sending} onClick={() => { if (!text.trim()) return setError("하고 싶은 말을 먼저 써 주세요."); if (!draft) return send(); stopSound(); draft.next(); }}>{sending ? busyLabel : action}</button> : null}
+        {tight && (writing || text.trim()) ? <button className="btn main" disabled={disabled || sending} onClick={() => { if (!text.trim()) return setError("하고 싶은 말을 먼저 써 주세요."); if (!draft) return send(); stopSound(); draft.next(); }}>{sending ? busyLabel : action}</button> : null}
         {text.trim() ? (
           <>
             {audience ? <p className="font-semibold text-soft">{audience}</p> : null}

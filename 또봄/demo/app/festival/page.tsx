@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { useBgm } from "@/components/bgm";
 import Composer, { Mic } from "@/components/composer";
 import Gate from "@/components/gate";
-import { useBack, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { fits } from "@/components/deco";
 import { Figure, Seats, Stage, type Guest } from "@/components/stage";
-import { api, Confirm, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, wakeVoice, type Person, type Voice } from "@/components/ui";
+import { api, Confirm, Listen, Loading, Problem, Safety, stopSound, useAction, useApi, wakeVoice, type Person, type Voice, useBackClose } from "@/components/ui";
 import { DECOS, decosFor, decosIn, KINDS, looksOf, wear, type Deco, type Kind, type Look } from "@/lib/options";
 
 type Entry = { id: number; title: string; author: Person; look: Look | null; deco: Deco[]; text: string | null; voice: Voice; claps: number; clapped: boolean; at: number };
@@ -31,7 +31,7 @@ export default function Festival() {
   const [over, setOver] = useState(false); // 이 노래를 끝까지 들었다
   const [cheer, setCheer] = useState(0);
   const [singing, setSinging] = useState(false);
-  const leaveSong = useBack(singing, () => setSinging(false));
+  const leaveSong = useBackClose(singing, () => setSinging(false));
   const moveOn = useRef(() => {});
   const crowd = useRef<HTMLAudioElement | null>(null); // 박수 소리
   const hush = () => crowd.current?.pause();

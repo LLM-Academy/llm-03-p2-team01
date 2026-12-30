@@ -17,12 +17,12 @@ export default function MailboxPage() {
   if (!data) return <Loading error={error} reload={reload} />;
   const { welfare } = data;
   return (
-    <div className={`page grow pt-0! pb-32! ${SPRING}`}>
+    <div className={`page grow pt-0! pb-38! ${SPRING}`}>
       <Spring />
       <h1 className="sr-only">편지함</h1>
       {/* 복지 소식은 화면 위에 붙이고, 친구는 한 사람씩 흰 카드로 띄워 사이로 봄 배경이 보이게 한다. */}
       <ul className="-mx-2 flex flex-col gap-3">
-        <li className="-mx-3 rounded-b-3xl bg-butter px-3 shadow-[0_2px_10px_rgb(176_138_69/.12)]">
+        <li className="-mx-3 bg-butter px-3 shadow-[0_2px_10px_rgb(176_138_69/.12)]">
           <Link href="/letters/welfare" className={ROW}>
             <WelfareFace className="size-16 min-[480px]:row-span-2" />
             <span className={HEAD}>
