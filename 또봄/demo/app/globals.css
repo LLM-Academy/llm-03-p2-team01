@@ -89,30 +89,51 @@ body { background: var(--color-butter); color: var(--color-ink); line-height: 1.
   @keyframes bloom { from { opacity: 0; transform: scale(.1); } 35% { opacity: .95; } to { opacity: 0; transform: scale(1.1); } }
 }
 @media (prefers-reduced-motion: reduce) { .petal, .bloom { display: none; } }
-/* 큰 봉투가 있던 자리에서 하트가 떨어지고(.heart) 뚜껑이 열리고(.flap) 접힌 편지지가 올라와 가운데로 내려온다(.slip). 그동안 봉투와 흰 상자는 사라진다(.fade). 1.7초.
+/* 편지 도착: 입체 봉투(.env)가 받는 사람을 적은 앞면으로 다가와 잠깐 머물고, 한 번 뒤집혀 앉는다. 1.7초.
+   이어서 봉투가 살짝 기울고(tilt) 뚜껑이 앞으로 젖혀지고(.flap) 접힌 편지지가 나와 앞으로 온다(.slip). 그동안 봉투는 사라진다(.fade). 1.7초.
+   어지럽지 않게 빙글 돌거나 흩날리는 효과는 쓰지 않는다.
+   입체가 납작해지지 않게 투명도와 그림자는 .env와 .flap이 아니라 그 안의 조각에만 준다.
    이어서 읽는 화면에서 같은 자리의 편지지가 위아래로 펼쳐진다(.unfold). 0.8초. --spot은 접힌 편지지의 세로 가운데, --from은 봉투 자리까지의 거리, --fit은 펼친 편지지에 대한 접힌 편지지의 크기다.
    접힌 편지지는 봉투보다 좁고, 봉투가 사라진 뒤 펼쳐지면서 커진다.
    움직임 줄이기를 켠 기기에서는 펼친 편지가 바로 보인다. */
 .letter { --spot: min(50%, 8rem); }
 .slip { opacity: 0; }
+.cover { perspective: 900px; }
+.env, .flap { transform-style: preserve-3d; }
+.flap { transform-origin: 50% 7.14%; transform: translateZ(4px); }
+.pocket { transform: translateZ(3px); }
+.front { transform: translateZ(-1px) rotateY(180deg); }
+.lining { transform-origin: 50% 7.14%; transform: rotateX(180deg); }
+.front, .lid, .lining { backface-visibility: hidden; }
+.ground { position: absolute; inset: auto 6% -20px; height: 26px; border-radius: 50%; background: radial-gradient(closest-side, rgb(84 80 69 / .38), transparent); }
 @media (prefers-reduced-motion: no-preference) {
-  .opening .heart { animation: vanish .2s ease-in both; }
-  .opening .flap { transform-origin: 50% 9.5%; animation: flap .5s .15s ease-in-out both; }
+  .fly .env { animation: fly 1.7s both; }
+  .fly .env .fade { animation: appear .4s both; }
+  .fly .ground { animation: ground 1.7s ease-in-out both; }
+  .opening .env { animation: tilt 1.5s ease-in-out both; }
+  .opening .flap { animation: flap .65s .1s ease-in-out both; }
   .opening .slip { animation: slip 1.05s .65s ease-in-out both; }
-  .opening .fade { animation: vanish .4s 1.25s ease-in both; }
-  .opening.card-fade { animation: clear .4s 1.25s ease-in both; }
+  .opening .cover .fade { animation: vanish .35s 1.3s ease-in both; }
+  .opening.card-fade { animation: clear .35s 1.3s ease-in both; }
   .unfold { transform-origin: 50% var(--spot); animation: unfold .8s ease-in-out both; }
   .unfold > * { animation: appear .4s .35s ease-out both; } /* 접힌 동안 글자가 잘려 보이지 않게 펼쳐질 때 나타난다 */
   .after { animation: appear .4s .5s ease-out both; }
   @keyframes appear { from { opacity: 0; } }
   @keyframes vanish { to { opacity: 0; } }
   @keyframes clear { to { background-color: transparent; border-color: transparent; color: transparent; } }
-  @keyframes flap { from { z-index: 3; } 50% { transform: scaleY(0); z-index: 3; } 51% { z-index: 0; } to { transform: scaleY(-1); z-index: 0; } }
+  @keyframes fly {
+    from { transform: translate3d(0, -50px, -260px) rotateY(180deg); animation-timing-function: ease-out; }
+    30%, 58% { transform: translate3d(0, -12px, 0) rotateY(180deg); animation-timing-function: ease-in-out; }
+    to { transform: translate3d(0, 0, 0) rotateY(0); }
+  }
+  @keyframes ground { from { opacity: 0; } 30%, 58% { opacity: .6; } }
+  @keyframes tilt { 30%, 60% { transform: rotateX(12deg) rotateY(-6deg); } }
+  @keyframes flap { from { transform: translateZ(4px) rotateX(0); } to { transform: translateZ(0) rotateX(180deg); } }
   @keyframes slip {
-    from { opacity: 1; transform: translate(-50%, -50%); z-index: 1; }
-    57% { opacity: 1; transform: translate(-50%, calc(-50% - 120px)); z-index: 1; }
-    58% { z-index: 3; }
-    to { opacity: 1; transform: translate(-50%, -50%); z-index: 3; }
+    from { opacity: 1; transform: translate(-50%, -50%) translateZ(1.5px); }
+    50% { opacity: 1; transform: translate(-50%, calc(-50% - 136px)) translateZ(1.5px); }
+    72% { transform: translate(-50%, calc(-50% - 80px)) translateZ(50px); }
+    to { opacity: 1; transform: translate(-50%, -50%) translateZ(5px); }
   }
   @keyframes unfold {
     from { transform: translateY(var(--from, 0)) scale(var(--fit, 1)); clip-path: inset(calc(var(--spot) - 32px / var(--fit, 1)) 0 calc(100% - var(--spot) - 32px / var(--fit, 1))); }
