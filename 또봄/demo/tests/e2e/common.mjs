@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { open, btn, shot, ok, problems } from "./kit.mjs";
 import { talker, tell } from "./join.mjs";
 
-// '뒤로' 버튼은 어디에도 없다. 휴대폰 뒤로 가기는 열어 둔 단계만 닫고, 쓰던 것이 있을 때 하단 메뉴를 누르면 한 번 묻는다
+// '뒤로' 버튼은 봄이와 이야기하기에만 있다. 휴대폰 뒤로 가기는 열어 둔 단계만 닫고, 쓰던 것이 있을 때 하단 메뉴를 누르면 한 번 묻는다
 export async function backward() {
   const k = await open(5);
   const back = k.locator("header").getByText("뒤로");
@@ -77,9 +77,9 @@ export async function narrow({ postId, box }) {
       // 친구 요청 상자는 받은 요청이 있을 때만 펼칠 수 있다
       if (url === "/friends") for (const c of ["blocked", "finder"]) { const box = pg.locator(`[aria-controls=${c}]`); if (c === "blocked" || await box.count()) await box.click(); }
       if (url === "/memory") { await btn(pg, "이 주제로 이야기하기").waitFor(); if (i) await btn(pg, "글쓰기").click(); }
-      // 맨 윗줄은 홈에만 있고, '뒤로' 버튼은 어디에도 없다
+      // 맨 윗줄은 홈에만 있고, '뒤로' 버튼은 하단 메뉴가 없는 봄이와 이야기하기에만 있다
       assert.equal(await pg.locator("header").count(), url === "/" ? 1 : 0, `${url} 맨 윗줄`);
-      assert.equal(await pg.getByText("뒤로", { exact: true }).count(), 0, `${url} 뒤로`);
+      assert.equal(await pg.getByText("뒤로", { exact: true }).count(), url === "/buddy" ? 1 : 0, `${url} 뒤로`);
       if (url === "/settings") {
         assert.equal(await pg.locator("main button, main summary").last().textContent(), "또봄 떠나기"); // 맨 아래에 그대로 보인다
         assert.equal(await pg.getByText(/약 챙기기|계정 관리|차단한 이웃/).count(), 0);

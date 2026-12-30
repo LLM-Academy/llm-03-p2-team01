@@ -46,7 +46,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (key === "POST ai/sort") {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       const { kind, said, known } = sortInput(db, body);
-      return Response.json({ items: await sort(kind, said, known) });
+      return Response.json(await sort(kind, said, known));
     }
     if (key === "POST ai/buddy") {
       const me = await currentUser();

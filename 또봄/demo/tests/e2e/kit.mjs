@@ -35,7 +35,10 @@ const fake = http.createServer((req, res) => {
     // 가입 때 말씀 나누기
     if (rule.includes("분류 이름으로 바꾼다")) {
       ai.sorts.push(asked);
-      return send(200, { items: rule.includes("어떤 것을 좋아하세요") ? ["등산", "노래", "<b>"] : ["말벗", "낚시 친구", "낚시"] });
+      if (/거시기/.test(asked.contents[0].parts[0].text)) return send(200, { items: [], state: "unclear" });
+      if (/성당/.test(asked.contents[0].parts[0].text)) return send(200, { items: [], state: "private" });
+      if (/아무나/.test(asked.contents[0].parts[0].text)) return send(200, { items: [], state: "any" });
+      return send(200, { items: rule.includes("어떤 것을 좋아하세요") ? ["등산", "노래", "<b>"] : ["말벗", "낚시 친구", "낚시"], state: "found" });
     }
     if (rule.includes("짧은 댓글을 단다")) return send(200, { text: "손주 인사가 뜸해 서운하셨겠어요. 들려주셔서 고마워요." });
     if (rule.includes("친구에게 보낼 편지")) {

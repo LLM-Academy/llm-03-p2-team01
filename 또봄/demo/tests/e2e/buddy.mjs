@@ -29,19 +29,21 @@ export async function buddy() {
   // 들어가면 소리로 먼저 인사한다. 말하기 버튼은 없다
   await heard(HELLO);
   assert.equal(await g.evaluate(() => window.cut), 0); // 첫 소리를 취소하면 크롬이 인사를 말하지 않는다
-  assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["다시 듣기"]);
+  assert.deepEqual((await g.locator("main button, main a, main textarea").allTextContents()), ["뒤로", "다시 듣기"]);
+  assert.equal(await g.getByRole("navigation", { name: "주요 메뉴" }).count(), 0); // 하단 메뉴가 없다
   // 꽃이 잘리거나 대화 칸에 가리지 않는다. 그림에서 꽃은 가로 20~80%, 세로 23.6~44.5%에 있다
   for (const [width, height] of [[390, 844], [390, 660], [320, 568], [1280, 800], [430, 932]]) {
     await g.setViewportSize({ width, height });
-    const [img, box, bar] = await Promise.all([g.locator('img[src*="bomi-scene"]'), g.getByRole("region", { name: "대화" }), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    const [img, box, back] = await Promise.all([g.locator('img[src*="bomi-scene"]'), g.getByRole("region", { name: "대화" }), g.getByRole("link", { name: "뒤로" })].map((x) => x.boundingBox()));
     const top = img.y + img.height * 0.236, bottom = img.y + img.height * 0.445;
     assert.ok(top >= 0 && bottom <= box.y + 2, `${width}×${height} 꽃 ${top}~${bottom}, 대화 칸 ${box.y}`);
-    // 메뉴의 둥근 모서리 뒤까지 그림이 보인다. 화면(.page)을 넘은 그림은 잘린다
-    const [round, end] = await g.evaluate(() => [parseFloat(getComputedStyle(document.querySelector("nav")).borderTopLeftRadius), document.querySelector(".page").getBoundingClientRect().bottom]);
-    assert.ok(round > 0 && Math.min(end, img.y + img.height) >= bar.y + round - 1, `${width}×${height} 배경이 메뉴 모서리 뒤까지 이어져야 한다`);
+    // '뒤로'는 왼쪽 위에 있고, 그림은 화면 맨 아래까지 이어진다
+    assert.ok(back.x < width / 2 && back.y >= 0 && back.y < 20 && back.height >= 70, `${width}×${height} 뒤로 ${JSON.stringify(back)}`);
+    const end = await g.evaluate(() => document.querySelector(".page").getBoundingClientRect().bottom);
+    assert.ok(Math.min(end, img.y + img.height) >= height - 1, `${width}×${height} 배경이 화면 아래까지 이어져야 한다`);
     if (shots) await g.screenshot({ path: `${shots}/buddy-nav-${width}x${height}.png` });
     const hi = await g.getByText(HELLO).boundingBox();
-    assert.ok(hi.y + hi.height <= bar.y, `${width}×${height} 화면에서 첫인사가 가린다`);
+    assert.ok(hi.y + hi.height <= height, `${width}×${height} 화면에서 첫인사가 가린다`);
   }
   // 봄이는 줄기 밑동을 축으로 좌우 15도씩 흔들리고, 끝까지 기울어도 꽃이 옆으로 잘리지 않는다
   for (const [width, height] of [[390, 844], [320, 568], [430, 932], [1280, 800]]) {
@@ -109,8 +111,8 @@ export async function buddy() {
   await push("국을 끓였어요.");
   await g.evaluate(() => window.done());
   await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
-  const [end, nav] = await Promise.all([btn(g, "다 말했어요"), g.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  assert.ok(end.y + end.height <= nav.y, "듣는 칸의 버튼이 하단 메뉴에 가리지 않아야 한다");
+  const end = await btn(g, "다 말했어요").boundingBox();
+  assert.ok(end.y + end.height <= g.viewportSize().height, "듣는 칸의 버튼이 화면 안에 보여야 한다");
   await g.waitForTimeout(1000);
   assert.equal(await btn(g, "다 말했어요").count(), 1);
   await reply("국을 끓였어요.");
@@ -172,12 +174,12 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   assert.equal(await v.evaluate(() => window.mics), 0);
-  // 맨 윗줄과 '뒤로'가 없고(하단 메뉴로 나간다), 안내의 제목부터 보이며 보통 크기의 화면에서는 버튼까지 한 번에 보인다
-  const seen = () => Promise.all([v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  const [title, later, menu] = await seen();
+  // 맨 윗줄이 없고, 안내의 제목이 '뒤로'에 가리지 않으며, 보통 크기의 화면에서는 버튼까지 한 번에 보인다
+  const seen = () => Promise.all([v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("link", { name: "뒤로" })].map((x) => x.boundingBox()));
+  const [title, later, back] = await seen();
   assert.equal(await v.locator("header").count(), 0);
-  assert.ok(title.y >= 0, `제목 ${title.y}`);
-  assert.ok(later.y + later.height <= menu.y, `버튼 ${later.y + later.height}, 메뉴 ${menu.y}`);
+  assert.ok(title.y >= back.y + back.height, `제목 ${title.y}, 뒤로 ${back.y + back.height}`);
+  assert.ok(later.y + later.height <= 844, `버튼 ${later.y + later.height}`);
   await shot(v, "buddy-guest-consent");
   if (shots) await v.screenshot({ path: `${shots}/guest-844.png` });
   await v.setViewportSize({ width: 360, height: 640 });
@@ -185,13 +187,20 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   await v.waitForTimeout(300);
-  const [title2] = await seen();
-  assert.ok(title2.y >= 0 && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
+  const [title2, , back2] = await seen();
+  assert.ok(title2.y >= back2.y + back2.height && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
   if (shots) await v.screenshot({ path: `${shots}/guest-640.png` });
   await btn(v, "동의하고 이야기하기").click();
   await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
+  // '뒤로'를 누르면 홈으로 가고, 휴대폰 뒤로 가기로 대화 화면이 다시 열리지 않는다
+  await v.getByRole("link", { name: "뒤로" }).click();
+  await v.waitForURL((u) => u.pathname === "/");
+  await v.getByRole("navigation", { name: "주요 메뉴" }).waitFor();
+  await v.evaluate(() => history.back());
+  await v.waitForTimeout(500);
+  assert.equal(new URL(v.url()).pathname, "/");
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
 }
 
