@@ -608,7 +608,7 @@ test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하
   assert.deepEqual(welfareFor(db, { id: 4, gu: null }, base, now, []), base); // 받은 것이 없으면 적어 둔 소식만 보인다
 });
 
-test("노인 구인정보는 부산에서 접수 중인 것만 골라 혜택과 번갈아 보내고, 접수가 끝나면 뺀다", () => {
+test("노인 구인정보는 부산에서 접수 중인 것만 골라 혜택과 함께 하루 하나씩 보내고, 접수가 끝나면 뺀다", () => {
   const job = (id: string, more: Record<string, string> = {}) => Object.entries({ jobId: id, stmId: "B", organYn: "N", deadline: "접수중", frDd: "20270105", toDd: "20270112", workPlcNm: "부산 중구", oranNm: "가나&amp;다", recrtTitle: "[중앙동]병원 건물 청소원 모집 ★★", ...more }).map(([k, v]) => `<${k}>${v}</${k}>`).join("");
   const list = [job("K1"), job("K2", { workPlcNm: "부산 해운대구", recrtTitle: "부산 LG메트로시티 아파트 미화원 채용합니다. (장애인 우대)", frDd: "20270101" }), job("K3", { workPlcNm: "서울 중구" }), job("K4", { toDd: "20270109" }), job("K5", { stmId: "A" }), job("K6", { deadline: "마감" }), job("K7"), job("K8")];
   const now = Date.parse("2027-01-10T10:00:00+09:00");
@@ -621,9 +621,9 @@ test("노인 구인정보는 부산에서 접수 중인 것만 골라 혜택과 
   assert.ok(!JSON.stringify(jobs).includes("홍길동")); // 담당자 이름은 담지 않는다
   const benefit = (id: string) => ({ ...jobs[0], id, place: "전국", title: id, until: undefined });
   const got = (id: number, gu: string | null, day: number) => welfareFor(db, { id, gu }, [], now + day * DAY, [benefit("gov24-a"), benefit("gov24-b"), ...jobs]).map((w) => w.id);
-  assert.deepEqual(got(1, "해운대구", 0), ["gov24-a"]);
-  assert.deepEqual(got(1, "해운대구", 1), ["gov24-a", "job-K2"]); // 사는 구의 일자리부터 보낸다
-  assert.deepEqual(got(1, "해운대구", 2), ["gov24-a", "job-K2", "gov24-b"]);
+  assert.deepEqual(got(1, "해운대구", 0), ["gov24-a", "job-K2"]); // 사는 구의 일자리부터 보낸다
+  assert.deepEqual(got(1, "해운대구", 0), ["gov24-a", "job-K2"]); // 같은 날 다시 봐도 하나씩이다
+  assert.deepEqual(got(1, "해운대구", 1), ["gov24-a", "job-K2", "gov24-b", "job-K1"]);
   assert.deepEqual(got(1, "해운대구", 3), ["gov24-a", "gov24-b"]); // 접수가 끝난 일자리는 빠지고 새로 보내지도 않는다
   assert.deepEqual([got(2, "경남 김해시", 0), got(2, "경남 김해시", 1)], [["gov24-a"], ["gov24-a", "gov24-b"]]); // 부산 밖에는 일자리를 보내지 않는다
 });
@@ -896,6 +896,20 @@ test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
   assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
   assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
   assert.equal(joined(null, "누구와 타셨어요?"), "");
+});
+
+test("하루에 하나만 적던 복지 소식 기록을 지우지 않고 같은 날 둘을 적게 옮긴다", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "welfare-")), "old.sqlite");
+  const old = openDb(file);
+  old.exec("DROP TABLE welfare_sent; CREATE TABLE welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day), UNIQUE (user_id, news)); INSERT INTO welfare_sent VALUES (1, '2027-01-10', 'gov24-a', 5)");
+  old.close();
+  for (let k = 0; k < 2; k++) { // 두 번 열어도 그대로다
+    const now = openDb(file);
+    now.exec("INSERT OR IGNORE INTO welfare_sent VALUES (1, '2027-01-10', 'job-K1', 6)");
+    assert.deepEqual(now.prepare("SELECT news, at FROM welfare_sent ORDER BY at").all().map((r) => [r.news, r.at]), [["gov24-a", 5], ["job-K1", 6]]);
+    now.close();
+  }
+  fs.rmSync(path.dirname(file), { recursive: true });
 });
 
 test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
