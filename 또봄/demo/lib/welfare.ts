@@ -45,8 +45,47 @@ export function pick(list: Row[], conditions: Row[], now: number): Benefit[] {
   return found.sort((x, y) => near(x.item.place) - near(y.item.place) || y.edited.localeCompare(x.edited) || x.item.id.localeCompare(y.item.id)).map((x) => x.item);
 }
 
-// 받아 둔 혜택. 서버를 다시 켜도 쓰도록 파일에도 적는다.
-type Kept = { at: number; items: Benefit[] };
+// 한국노인인력개발원의 60세 이상 구인정보. 명세: https://www.data.go.kr/data/15015153/openapi.do  답은 XML로만 온다.
+const tag = (xml: string, name: string) => (xml.match(new RegExp(`<${name}>([^]*?)</${name}>`))?.[1] ?? "")
+  .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const itemsOf = (xml: string) => [...xml.matchAll(/<item>([^]*?)<\/item>/g)].map((m) => m[1]);
+const isJob = (id: string) => id.startsWith("job-");
+// "[서면] 쌍용스윗홈스카이 아파트 미화원 모집 ★★" → "아파트 미화원". 하는 일은 제목 끝에 나오므로, 휴대폰에서 구 이름까지 두 줄 안에 들어가게 끝의 낱말만 남긴다.
+function jobTitle(gu: string, title: string) {
+  const bare = title.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/[★☆◆◇■□●○▶♥!~]+/g, " ").replace(/\s+/g, " ").trim();
+  const plain = bare.replace(/^부산(광역시)?\s+/, "").replace(/\s*(직원)?\s*(채용|모집|구인)(\s*공고)?(합니다|해요)?[.\s]*$/, "").trim() || bare || "직원 모집";
+  let role = "";
+  for (const word of plain.split(" ").reverse()) {
+    if (role && role.length + word.length >= 10) break;
+    role = role ? `${word} ${role}` : word;
+  }
+  return `${gu} 일자리, ${role.length > 10 ? `${role.slice(0, 9)}…` : role}`;
+}
+// 부산에서 지금 접수하는 공고. 원문을 볼 수 있게 고용24(예전 워크넷)에 올라온 것만 쓴다.
+const openJobs = (list: string[], now: number) => list.filter((x) =>
+  tag(x, "stmId") === "B" && tag(x, "organYn") !== "Y" && tag(x, "deadline") === "접수중" && /^[A-Z\d]+$/i.test(tag(x, "jobId"))
+  && /^\d{8}$/.test(tag(x, "toDd")) && tag(x, "toDd") >= kstDay(now).replaceAll("-", "") && GUS.some((g) => tag(x, "workPlcNm") === `부산 ${g}`));
+// details: 공고 번호마다 받은 상세 정보. 나이를 확인하지 못한 공고는 보내지 않는다.
+export function pickJobs(list: string[], details: Map<string, string>, now: number): Benefit[] {
+  const [y, m, d] = kstDay(now).split("-").map(Number);
+  return openJobs(list, now).sort((a, b) => tag(b, "frDd").localeCompare(tag(a, "frDd")) || tag(a, "jobId").localeCompare(tag(b, "jobId"))).flatMap((x): Benefit[] => {
+    const id = tag(x, "jobId"), detail = details.get(id) ?? "", age = Number(tag(detail, "age"));
+    if (!(age > 0 && age <= AGE)) return [];
+    const gu = tag(x, "workPlcNm").slice(3), to = tag(x, "toDd"), tel = tag(detail, "clerkContt");
+    return [{
+      id: `job-${id}`, title: jobTitle(gu, tag(x, "recrtTitle")), place: gu,
+      url: `https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?${new URLSearchParams({ wantedAuthNo: id, infoTypeCd: "VALIDATION", infoTypeGroup: "tb_workinfoworknet" })}`,
+      ...(/^(0\d{1,2}-\d{3,4}|1\d{3})-\d{4}$/.test(tel) ? { tel, telName: "채용 문의" } : {}),
+      source: `한국노인인력개발원 구인정보, ${tag(x, "oranNm")} (${Number(to.slice(0, 4))}년 ${Number(to.slice(4, 6))}월 ${Number(to.slice(6))}일까지 접수)`,
+      until: `${to.slice(0, 4)}-${to.slice(4, 6)}-${to.slice(6)}`,
+      checked: `${y}년 ${m}월 ${d}일`,
+    }];
+  });
+}
+
+// 받아 둔 혜택과 일자리. 서버를 다시 켜도 쓰도록 파일에도 적는다.
+type Kept = { at: number; items: Benefit[]; jobsAt?: number; jobs?: Benefit[] };
 const store = globalThis as unknown as { ttobomWelfare?: { kept: Kept; tried: number; busy: boolean } };
 const FILE = path.join(DATA_DIR, "welfare.json");
 function state() {
@@ -71,39 +110,73 @@ async function download(name: string, key: string): Promise<Row[]> {
   }
   return rows;
 }
+async function senuri(name: string, key: string, query: Record<string, string>) {
+  const base = process.env.WELFARE_BASE_URL || "https://apis.data.go.kr";
+  const res = await fetch(`${base}/B552474/SenuriService/${name}?${new URLSearchParams({ serviceKey: key, ...query })}`, { signal: AbortSignal.timeout(30_000), cache: "no-store" });
+  if (!res.ok) throw new Error(String(res.status));
+  const xml = await res.text();
+  if (tag(xml, "resultCode") !== "00") throw new Error("모양이 다름");
+  return itemsOf(xml);
+}
+async function downloadJobs(key: string, now: number) {
+  // 접수하는 공고가 앞에, 끝난 공고 수십만 건이 뒤에 온다. 끝난 공고가 나오면 그만 받는다.
+  const list: string[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const rows = await senuri("getJobList", key, { pageNo: String(page), numOfRows: "500" });
+    list.push(...rows);
+    if (rows.length < 500 || tag(rows.at(-1)!, "deadline") !== "접수중") break;
+  }
+  const ids = [...new Set(openJobs(list, now).map((x) => tag(x, "jobId")))], details = new Map<string, string>();
+  // 한꺼번에 너무 많이 부르지 않게 다섯 개씩 받는다.
+  for (let i = 0; i < ids.length; i += 5) await Promise.all(ids.slice(i, i + 5).map(async (id) => details.set(id, (await senuri("getJobInfo", key, { id }))[0] ?? "")));
+  return pickJobs(list, details, now);
+}
 // 화면을 기다리게 하지 않고 뒤에서 부른다. 하루에 한 번 받고, 실패하면 한 시간 뒤에 다시 한다.
 export async function refreshWelfare(now = Date.now()) {
   const key = process.env.WELFARE_API_KEY?.trim();
   const s = state();
-  if (!key || s.busy || now - s.kept.at < DAY || now - s.tried < 3_600_000) return;
+  const [old, oldJobs] = [now - s.kept.at >= DAY, now - (s.kept.jobsAt ?? 0) >= DAY];
+  if (!key || s.busy || !(old || oldJobs) || now - s.tried < 3_600_000) return;
   s.busy = true;
   s.tried = now;
-  try {
+  // 한쪽을 받지 못해도 다른 쪽은 새로 적는다.
+  const save = async (name: string, get: () => Promise<Partial<Kept>>) => {
+    try {
+      s.kept = { ...s.kept, ...(await get()) };
+      fs.writeFileSync(FILE, JSON.stringify(s.kept));
+    } catch (e) {
+      // 주소에 키가 들어 있으므로 오류 내용을 그대로 남기지 않는다.
+      console.error(`${name} 받기 실패:`, e instanceof Error ? (/^\d+$/.test(e.message) ? e.message : e.name) : "알 수 없음");
+    }
+  };
+  if (old) await save("복지 소식", async () => {
     const [list, conditions] = await Promise.all([download("serviceList", key), download("supportConditions", key)]);
     const items = pick(list, conditions, now);
     if (!items.length) throw new Error("고른 것이 없음");
-    s.kept = { at: now, items };
-    fs.writeFileSync(FILE, JSON.stringify(s.kept));
-  } catch (e) {
-    // 주소에 키가 들어 있으므로 오류 내용을 그대로 남기지 않는다.
-    console.error("복지 소식 받기 실패:", e instanceof Error ? (/^\d+$/.test(e.message) ? e.message : e.name) : "알 수 없음");
-  } finally {
-    s.busy = false;
-  }
+    return { at: now, items };
+  });
+  // 부산에 접수 중인 공고가 없는 날도 있으므로 비어 있어도 그대로 적는다.
+  if (oldJobs) await save("일자리 소식", async () => ({ jobs: await downloadJobs(key, now), jobsAt: now }));
+  s.busy = false;
 }
 
-// 직접 적은 소식(base)과 회원에게 보낸 혜택을 오래된 것부터 준다. 오늘 보낸 것이 없으면 아직 보내지 않은 혜택을 하나 보낸다.
-export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: (News & { at: number })[], now = Date.now(), items = state().kept.items) {
+// 직접 적은 소식(base)과 회원에게 보낸 혜택을 오래된 것부터 준다. 오늘 보낸 것이 없으면 아직 보내지 않은 혜택이나 일자리를 하나 보낸다.
+export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: (News & { at: number })[], now = Date.now(), items = [...state().kept.items, ...(state().kept.jobs ?? [])]) {
   const sent = new Map(all<{ news: string; at: number }>(db, "SELECT news, at FROM welfare_sent WHERE user_id=?", me.id).map((r) => [r.news, r.at]));
   // 사는 곳을 적지 않은 회원에게는 부산과 전국 소식을, 부산 밖에 사는 회원에게는 전국 소식만 보낸다.
-  const places = [me.gu, !me.gu || (GUS as readonly string[]).includes(me.gu) ? "부산" : "", "전국"];
-  const mine = items.filter((b) => places.includes(b.place));
+  const busan = !me.gu || (GUS as readonly string[]).includes(me.gu);
+  const places = [me.gu, busan ? "부산" : "", "전국"];
+  const mine = items.filter((b) => !isJob(b.id) && places.includes(b.place));
+  // 일자리는 구마다 한두 건뿐이라 부산 회원 모두에게 보내되 사는 구의 것부터 보낸다. 접수가 끝나면 뺀다.
+  const jobs = busan ? items.filter((b) => isJob(b.id) && (!b.until || kstDay(now) <= b.until)).sort((x, y) => Number(y.place === me.gu) - Number(x.place === me.gu)) : [];
   const today = kstDay(now);
-  const next = mine.find((b) => !sent.has(b.id));
+  // 혜택과 일자리를 번갈아 보내고, 한쪽을 다 보냈으면 다른 쪽을 보낸다. 처음에는 혜택부터 보낸다.
+  const last = [...sent].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const next = (last && !isJob(last) ? [...jobs, ...mine] : [...mine, ...jobs]).find((b) => !sent.has(b.id));
   if (next && ![...sent.values()].some((at) => kstDay(at) === today)) {
     run(db, "INSERT OR IGNORE INTO welfare_sent (user_id, day, news, at) VALUES (?,?,?,?)", me.id, today, next.id, now);
     sent.set(next.id, now);
   }
-  const got = mine.filter((b) => sent.has(b.id)).map((b) => ({ ...b, title: shortTitle(b.id, b.title), at: sent.get(b.id)! }));
+  const got = [...mine, ...jobs].filter((b) => sent.has(b.id)).map((b) => ({ ...b, title: isJob(b.id) ? b.title : shortTitle(b.id, b.title), at: sent.get(b.id)! }));
   return [...base, ...got].sort((x, y) => x.at - y.at);
 }

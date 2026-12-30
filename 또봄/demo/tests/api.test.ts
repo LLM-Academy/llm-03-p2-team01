@@ -17,7 +17,7 @@ import { DAY, insert, one, openDb, openFestival, run, THEMES, type DB } from "..
 import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { usable } from "../lib/tidy.ts";
-import { pick, welfareFor } from "../lib/welfare.ts";
+import { pick, pickJobs, welfareFor } from "../lib/welfare.ts";
 import { SHORT_TITLES, shortTitle } from "../lib/welfare-titles.ts";
 
 let db: DB;
@@ -603,6 +603,26 @@ test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하
   assert.deepEqual([got(2, null, 0), got(3, "경남 김해시", 0)], [["gov24-b"], ["gov24-n"]]);
   const base = welfareNow(now).map((w) => ({ ...w, checked: "" }));
   assert.deepEqual(welfareFor(db, { id: 4, gu: null }, base, now, []), base); // 받은 것이 없으면 적어 둔 소식만 보인다
+});
+
+test("노인 구인정보는 부산에서 접수 중인 것만 골라 혜택과 번갈아 보내고, 접수가 끝나면 뺀다", () => {
+  const job = (id: string, more: Record<string, string> = {}) => Object.entries({ jobId: id, stmId: "B", organYn: "N", deadline: "접수중", frDd: "20270105", toDd: "20270112", workPlcNm: "부산 중구", oranNm: "가나&amp;다", recrtTitle: "[중앙동]병원 건물 청소원 모집 ★★", ...more }).map(([k, v]) => `<${k}>${v}</${k}>`).join("");
+  const list = [job("K1"), job("K2", { workPlcNm: "부산 해운대구", recrtTitle: "부산 LG메트로시티 아파트 미화원 채용합니다. (장애인 우대)", frDd: "20270101" }), job("K3", { workPlcNm: "서울 중구" }), job("K4", { toDd: "20270109" }), job("K5", { stmId: "A" }), job("K6", { deadline: "마감" }), job("K7"), job("K8")];
+  const now = Date.parse("2027-01-10T10:00:00+09:00");
+  const details = new Map(["K1", "K2", "K3", "K4", "K5", "K6"].map((id) => [id, `<age>60</age><clerk>홍길동</clerk><clerkContt>${id === "K1" ? "051-000-0000" : "담당자"}</clerkContt>`]));
+  details.set("K7", "<age>70</age>"); // 65세는 지원할 수 없다. K8은 상세 정보를 받지 못했다
+  const jobs = pickJobs(list, details, now);
+  assert.deepEqual(jobs.map((j) => [j.id, j.place, j.title, j.tel, j.until]), [["job-K1", "중구", "중구 일자리, 병원 건물 청소원", "051-000-0000", "2027-01-12"], ["job-K2", "해운대구", "해운대구 일자리, 아파트 미화원", undefined, "2027-01-12"]]);
+  assert.equal(jobs[0].source, "한국노인인력개발원 구인정보, 가나&다 (2027년 1월 12일까지 접수)");
+  assert.ok(jobs[0].url.startsWith("https://www.work24.go.kr/") && jobs[0].url.includes("wantedAuthNo=K1&"));
+  assert.ok(!JSON.stringify(jobs).includes("홍길동")); // 담당자 이름은 담지 않는다
+  const benefit = (id: string) => ({ ...jobs[0], id, place: "전국", title: id, until: undefined });
+  const got = (id: number, gu: string | null, day: number) => welfareFor(db, { id, gu }, [], now + day * DAY, [benefit("gov24-a"), benefit("gov24-b"), ...jobs]).map((w) => w.id);
+  assert.deepEqual(got(1, "해운대구", 0), ["gov24-a"]);
+  assert.deepEqual(got(1, "해운대구", 1), ["gov24-a", "job-K2"]); // 사는 구의 일자리부터 보낸다
+  assert.deepEqual(got(1, "해운대구", 2), ["gov24-a", "job-K2", "gov24-b"]);
+  assert.deepEqual(got(1, "해운대구", 3), ["gov24-a", "gov24-b"]); // 접수가 끝난 일자리는 빠지고 새로 보내지도 않는다
+  assert.deepEqual([got(2, "경남 김해시", 0), got(2, "경남 김해시", 1)], [["gov24-a"], ["gov24-a", "gov24-b"]]); // 부산 밖에는 일자리를 보내지 않는다
 });
 
 test("사는 곳은 두 사람 모두 허락했을 때만 소개에 쓴다", () => {

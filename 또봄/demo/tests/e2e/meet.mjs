@@ -55,18 +55,39 @@ export async function meet() {
   const under = async () => { const b = await btn(w, "친구 요청").boundingBox(); return b.y + b.height - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y; };
   const [l, c, r] = await Promise.all(["이전 이웃", "친구 요청", "다음 이웃"].map((n) => btn(w, n).boundingBox()));
   assert.ok(l.x < c.x && c.x < r.x && l.y === c.y && c.y === r.y, "이전 이웃, 친구 요청, 다음 이웃 순서");
-  const photo = await w.getByRole("article").locator(".aspect-square").boundingBox();
-  assert.ok(Math.abs(photo.width - photo.height) < 1 && photo.width > 250, `사진은 정사각형 ${photo.width}x${photo.height}`);
+  // 사진은 카드 폭을 채우되 320px보다 높아지지 않고, 이름은 사진 위에 얹는다
+  const [photo, card, title] = await Promise.all([w.locator("[data-photo]"), w.getByRole("article"), name].map((x) => x.boundingBox()));
+  assert.ok(Math.abs(photo.width - card.width) < 1 && photo.height <= 320 && photo.height > 250, `사진 ${photo.width}x${photo.height}`);
+  assert.ok(title.y > photo.y && title.y + title.height <= photo.y + photo.height, "이름은 사진 안에 있다");
   assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
-  // 낮은 화면에서도 사진은 200px보다 작아지지 않는다. 별명과 같은 점, 버튼은 내리지 않아도 보이고 나머지는 내려서 본다
+  // 화면이 낮으면 사진 높이를 줄인다. 700px까지는 숨기기도 내리지 않고 보이고, 더 낮아도 같은 점과 버튼은 바로 보인다
   for (const height of [844, 740, 700, 660]) {
     await w.setViewportSize({ width: 390, height });
     await w.waitForTimeout(100);
-    const [face, same, next, nav] = await Promise.all([w.getByRole("article").locator(".aspect-square"), w.getByText("나와 같은 점"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-    assert.ok(face.width >= 200, `높이 ${height}에서 사진 ${face.width}`);
+    const [face, hide, same, next, nav] = await Promise.all([w.locator("[data-photo]"), btn(w, "숨기기"), w.getByText("나와 같은 점"), btn(w, "다음 이웃"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(nav.y - next.y - next.height < 20, `높이 ${height}에서 버튼이 하단 메뉴 바로 위에 붙는다`);
+    assert.ok(face.height >= face.width * 0.73, `높이 ${height}에서 사진 ${face.height}`);
+    if (height >= 700) assert.ok(hide.y + hide.height <= next.y, `높이 ${height}에서 숨기기가 바로 보인다`);
     assert.ok(same.y + same.height <= next.y - 12 && next.y + next.height <= nav.y, `높이 ${height}에서 같은 점과 버튼이 바로 보인다`);
     if (height === 700) await shot(w, "meet-low");
   }
+  // 좁은 휴대폰부터 컴퓨터까지 세 버튼의 글자가 한 줄이고, 버튼 밖으로 나가지 않는다
+  for (const width of [320, 344, 360, 375, 390, 412, 430, 768, 1280]) {
+    await w.setViewportSize({ width, height: 844 });
+    await w.waitForTimeout(100);
+    for (const n of ["이전 이웃", "친구 요청", "다음 이웃"]) {
+      const b = await btn(w, n).evaluate((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const [t, box] = [r.getBoundingClientRect(), el.getBoundingClientRect()];
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        return { size, lines: Math.round(t.height / size), room: Math.min(t.left - box.left, box.right - t.right) };
+      });
+      assert.ok(b.size >= 19 && b.lines === 1 && b.room >= 2, `폭 ${width}에서 ${n} 한 줄 ${JSON.stringify(b)}`);
+    }
+    if ([320, 360, 430, 1280].includes(width)) await shot(w, `meet-w${width}`);
+  }
+  await w.setViewportSize({ width: 390, height: 844 });
   // 끝까지 내리면 숨기기가 버튼에 가리지 않는다
   await w.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const [hide, bar] = await Promise.all([btn(w, "숨기기"), btn(w, "다음 이웃")].map((x) => x.boundingBox()));

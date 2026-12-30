@@ -175,13 +175,14 @@ export async function letters({ a, b, box }) {
   await r.getByText("대화 화면으로 돌아갈게요.").waitFor();
   await r.getByRole("heading", { name: "정호 님과의 편지함" }).waitFor();
   const old = r.getByRole("listitem").filter({ hasText: "주말에 시장에 같이 가실래요" });
-  // 신고하기는 받은 편지마다 바로 아래에 작게 있다. 누르면 아래에서 창이 올라와 이유를 묻는다
+  // 신고하기는 받은 편지마다 편지지 안의 맨 아래에 작게 있다. 누르면 아래에서 창이 올라와 이유를 묻는다
   const sheetUp = r.getByRole("dialog"), blockUp = btn(r, "차단하기", true), leaveUp = btn(r, "대화방 나가기", true);
   assert.equal(await btn(r, "메뉴", true).count(), 0);
   assert.equal(await r.getByRole("button", { name: "편지 신고하기" }).count(), await r.getByRole("article", { name: "정호 님이 쓴 편지" }).count());
   const flag = btn(old, "편지 신고하기"), [flagBox, paperBox] = await Promise.all([flag, old.getByRole("article")].map((x) => x.boundingBox()));
-  assert.ok(flagBox.y >= paperBox.y + paperBox.height && flagBox.height >= 48, "신고하기는 편지 아래에 있고 누르기 쉬워야 한다");
-  assert.ok(flagBox.x - paperBox.x < 16, "신고하기는 편지 왼쪽에 맞춘다");
+  assert.ok(flagBox.y > paperBox.y && flagBox.y + flagBox.height <= paperBox.y + paperBox.height && flagBox.height >= 48, "신고하기는 편지지 안에 있고 누르기 쉬워야 한다");
+  assert.ok(flagBox.x > paperBox.x && flagBox.x - paperBox.x < 24, "신고하기는 편지지 왼쪽에 맞춘다");
+  assert.equal((await leaveUp.innerText()).trim(), "나가기");
   if (shots) await r.screenshot({ path: `${shots}/letters-top.png` });
   await flag.click();
   await sheetUp.getByText("어떤 점이 불편하셨어요?").waitFor();
@@ -211,12 +212,13 @@ export async function letters({ a, b, box }) {
   await r.goBack(); // 휴대폰 뒤로 가기는 창만 닫는다
   await sheetUp.waitFor({ state: "detached" });
   await old.waitFor();
-  // 대화창에는 '뒤로'가 없고, 맨 위 줄에 이름과 차단하기, 대화방 나가기가 겹치지 않고 한 줄에 있다
+  // 대화창에는 '뒤로'가 없고, 맨 위 줄에 이름이, 그 오른쪽 끝에 차단하기와 나가기가 겹치지 않고 붙어 있다
   assert.equal(await r.getByText("뒤로", { exact: true }).count(), 0);
   for (const width of [390, 360]) {
     await r.setViewportSize({ width, height: 844 });
     const top = await Promise.all([r.getByRole("heading", { name: "정호 님과의 편지함" }), blockUp, leaveUp].map((x) => x.boundingBox()));
-    assert.ok(top[0].y < 72 && [1, 2].every((i) => top[i].x >= top[i - 1].x + top[i - 1].width && Math.abs(top[i].y + top[i].height / 2 - top[0].y - top[0].height / 2) < 4) && top[2].x + top[2].width <= width, `폭 ${width}에서 맨 위 줄이 한 줄이어야 한다`);
+    assert.ok(top[0].y < 72 && top[0].height < 72 && [1, 2].every((i) => top[i].height >= 48 && top[i].x >= top[i - 1].x + top[i - 1].width && Math.abs(top[i].y + top[i].height / 2 - top[0].y - top[0].height / 2) < 4) && Math.abs(width - 15 - top[2].x - top[2].width) < 2, `폭 ${width}에서 이름 오른쪽 끝에 두 버튼이 붙어 있어야 한다`);
+    await shot(r, `letters-top-${width}`);
     assert.ok(top[1].height < 64 && top[2].height < 64, `폭 ${width}에서 버튼 글자가 세로로 쪼개지지 않아야 한다`);
     const [hello, stamp] = await Promise.all([old.getByText("박금자 님께,"), old.locator("svg").first()].map((x) => x.boundingBox()));
     assert.ok(hello.y < stamp.y + stamp.height && stamp.y < hello.y + hello.height, `폭 ${width}에서 받는 사람과 우표가 한 줄이어야 한다`);

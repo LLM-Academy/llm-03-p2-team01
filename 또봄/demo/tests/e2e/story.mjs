@@ -100,7 +100,7 @@ export async function daily() {
   await d.locator("main article").first().getByRole("link", { name: /^댓글/ }).click();
   await d.waitForURL(/posts/);
   await btn(d, "눌러서 말로 쓰기").waitFor();
-  await d.locator("header").getByText("뒤로").click();
+  await d.goBack();
   await d.waitForURL(/people\/2$/);
   await d.locator("header").getByText("뒤로").click();
   await d.waitForURL(/memory$/);
@@ -259,7 +259,10 @@ export async function daily() {
   if (shots) await peer.screenshot({ path: `${shots}/replies-open.png` });
   await btn(peer, "직접 작성할게요").click();
   assert.ok((await said.first().boundingBox()).y > await bottom(btn(peer, "댓글 올리기")));
-  await peer.locator("header").getByText("뒤로").click();
+  // 맨 위에 '뒤로', 누구께 답하는지, 받은 이야기를 두지 않는다
+  assert.equal(await peer.locator("header").count() + await peer.locator("main blockquote").count(), 0);
+  assert.ok((await peer.getByRole("heading", { level: 1 }).boundingBox()).height <= 1);
+  await peer.goBack();
   await peer.waitForURL(/memory$/); // 바로 이야기방으로 돌아온다
   await talk.waitFor();
   // 내 글의 댓글을 누르면 받은 댓글이 나오고, 답하기를 눌러야 쓰는 칸이 열린다. 뒤로는 그 칸만 닫는다
@@ -274,6 +277,10 @@ export async function daily() {
   await btn(d, "답하기", true).click();
   await btn(d, "직접 작성할게요").click();
   await d.getByRole("textbox").fill("네, 바람이 좋았어요.");
+  // 쓰던 글이 있을 때 뒤로를 누르면 한 번 묻고, 이어서 쓰면 그대로 남는다
+  await d.locator("header").getByText("뒤로").click();
+  await btn(d, "이어서 쓸게요").click();
+  assert.equal(await d.getByRole("textbox").inputValue(), "네, 바람이 좋았어요.");
   await btn(d, "댓글 올리기").click();
   await d.getByRole("listitem").filter({ hasText: "네, 바람이 좋았어요." }).getByText("정호 님에게").waitFor();
   await d.getByRole("heading", { name: "내 이야기에 달린 댓글" }).waitFor();
