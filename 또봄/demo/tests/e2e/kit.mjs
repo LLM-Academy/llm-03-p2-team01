@@ -63,7 +63,8 @@ export const ok = (t) => console.log("✔", t);
 
 export async function start() {
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  // .env.local에 진짜 키가 있어도 검사로 가입한 회원을 Supabase에 쌓지 않는다.
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: "", SUPABASE_SECRET_KEY: "", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (out += d));
   server.stderr.on("data", (d) => (out += d));
   for (let i = 0; ; i++) {

@@ -251,10 +251,16 @@ const view = (u: User) => ({
   id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, look: u.look, deco: decosOf(u),
 });
 
+// 같은 별명이 있으면 뒤에 번호를 붙여 구분한다(박금자, 박금자2, 박금자3). 번호까지 열 글자를 넘지 않게 한다. taken은 다른 곳에 쌓인 별명이다(lib/members.ts).
+export function freeNick(db: DB, base: string, taken = (nick: string) => !nick) {
+  let nick = base;
+  for (let n = 2; taken(nick) || one(db, "SELECT 1 FROM users WHERE nick=? AND status='active'", nick); n++) nick = `${base.slice(0, 10 - String(n).length)}${n}`;
+  return nick;
+}
 export function join(db: DB, b: Body) {
   if (b.over65 !== true) fail(422, "또봄은 만 65세 이상 어르신을 위한 곳이에요.");
   const p = profile(b);
-  if (one(db, "SELECT 1 FROM users WHERE nick=? AND status='active'", p.nick)) fail(409, "이미 있는 별명이에요. 다른 별명을 적어 주세요.");
+  p.nick = freeNick(db, p.nick);
   // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
   return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), created_at: Date.now() });

@@ -4,6 +4,7 @@ import { ApiError, bookInput, bookLeft, getUser, handle, join, session, sortInpu
 import { draft } from "@/lib/book";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
+import { dropMember, saveEdited, saveJoined } from "@/lib/members";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
 import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
@@ -37,9 +38,10 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       }
       const id = key === "POST members" ? join(db, body) : DEMO_USERS.includes(Number(body.id)) ? getUser(db, Number(body.id))?.id : 0;
       if (!id) throw new ApiError(404, "없는 회원이에요.");
+      if (key === "POST members") await saveJoined(db, id, String(body.nick).trim());
       await enter(id);
       await keep(id);
-      return Response.json({ id });
+      return Response.json({ id, nick: getUser(db, id)?.nick });
     }
     if (key === "POST ai/sort") {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
@@ -55,7 +57,9 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (key === "POST ai/book") return Response.json({ draft: await draft(bookInput(db, await currentUser(), body)) });
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
+    if (me && key === "DELETE me") await dropMember(me.id);
     const out = handle(db, me, req.method, path, body);
+    if (me && key === "PATCH me") await saveEdited(db, me.id, me.nick);
     if (me && path[0] === "me") await keep(me.id);
     return Response.json(out);
   });
