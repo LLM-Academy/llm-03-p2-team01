@@ -10,7 +10,7 @@ export async function friends(s) {
   assert.equal(await a.getByText("친구가 되고 싶어 해요").count(), 0);
   await shot(a, "inbox");
   await a.goto("/friends");
-  await a.locator("[aria-controls=finder]").filter({ hasText: /친구 요청\s*1개/ }).waitFor();
+  await a.locator("[aria-controls=finder]").filter({ hasText: /친구 요청.*1개/ }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
   // 제목 '내 친구'는 화면에 보이지 않고 화면 읽기 프로그램에만 들린다
   assert.deepEqual(await a.getByRole("heading", { name: /^(내 )?친구$/ }).allTextContents(), ["내 친구"]);

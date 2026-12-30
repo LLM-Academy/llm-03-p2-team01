@@ -9,18 +9,19 @@ import { api, Confirm, Loading, Name, Problem, useAction, useApi, wakeVoice, typ
 type Friends = { requests: { id: number; user: Person; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
-// 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 제목 옆에 개수가 붙고, 누르면 아래에 요청이 열린다. 없으면 누를 것이 없다고 글로만 알린다.
+// 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 요청이 열린다. 없으면 누를 것이 없다고 글로만 알린다.
 function Requests({ count, open, onClick }: { count: number; open: boolean; onClick: () => void }) {
-  const box = "flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl border-3 px-5 py-6 text-left";
+  const box = "flex w-full flex-wrap items-center gap-x-4 max-[359px]:gap-x-2 gap-y-2 rounded-3xl border-3 px-5 py-6 text-left";
   const body = (
     <>
       <span className={`grid size-[min(68px,16vw)] shrink-0 place-items-center rounded-full text-ink ${count ? "bg-sun" : "bg-butter"}`}><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={ASK} /></svg></span>
-      <span className="min-w-0 grow">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[max(19px,min(1.4rem,7.5vw))] leading-tight font-extrabold text-umber">
-          친구 요청{count ? <> <span className="rounded-full bg-coral px-3 py-0.5 text-[max(19px,min(1.2rem,6.5vw))] whitespace-nowrap text-white">{count}개</span></> : null}
+      <span className="min-w-0 flex-[1_1_4rem]">
+        <span className="block text-[max(19px,min(1.4rem,7.5vw))] leading-tight font-extrabold text-umber">
+          친구 요청
         </span>
         <span className={`mt-1 block text-[max(19px,min(1rem,6vw))] leading-snug ${count ? "font-bold underline underline-offset-4" : "text-soft"}`}>{!count ? "받은 요청이 없어요" : open ? "접기" : "펼치기"}</span>
       </span>
+      {count ? <span className="ml-auto grid h-[min(56px,14vw)] min-w-[min(56px,14vw)] shrink-0 place-items-center rounded-full bg-coral px-2 text-[max(24px,min(2rem,9vw))] leading-none font-extrabold text-white">{count}<span className="sr-only">개</span></span> : null}
     </>
   );
   if (!count) return <div className={`${box} border-line bg-white`}>{body}</div>;
@@ -82,7 +83,7 @@ export default function FriendsPage() {
             {data.friends.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 border-b border-line px-5 py-1 last:border-0">
                 <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
-                  <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} /></span>
+                  <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
                   <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
                 </Link>
                 <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />

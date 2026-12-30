@@ -112,10 +112,11 @@ export const Loading = ({ error, reload }: { error: string; reload: () => void }
 
 const FACES = ["#60584c", "#a0522d", "#5b6275", "#7d6212", "#4d6b66", "#8f5562"];
 // 지붕 아래 별명 첫 글자를 넣은 동그란 표시.
-export function House({ who, size = 56 }: { who: Person; size?: number }) {
+// square는 네모난 그림 자리에 넣을 때 쓴다. 동그라미 대신 모서리까지 색을 채운다.
+export function House({ who, size = 56, square }: { who: Person; size?: number; square?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-      <circle cx="26" cy="26" r="26" fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
+      <rect width="52" height="52" rx={square ? 0 : 26} fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
       <path d="M12 21 26 10l14 11" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       <text x="26" y="40" textAnchor="middle" fontSize="18" fontWeight="800" fill="#fff">{who.nick[0]}</text>
     </svg>

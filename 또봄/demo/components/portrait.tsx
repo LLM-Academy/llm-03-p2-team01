@@ -29,9 +29,9 @@ function Drawing({ look: l }: { look: Look }) {
   );
 }
 
-// 본인이 올린 사진, 가상 이웃의 그림, 별명 표시 차례로 보여준다.
-export default function Portrait({ who, photo }: { who: Person; photo: number | null }) {
+// 본인이 올린 사진, 가상 이웃의 그림, 별명 표시 차례로 보여준다. square면 별명 표시의 색을 자리 전체에 채운다.
+export default function Portrait({ who, photo, square }: { who: Person; photo: number | null; square?: boolean }) {
   if (photo) return <img src={`/api/media/${photo}`} alt={`${who.nick} 님이 올린 사진`} draggable={false} className="size-full object-cover" />;
   if (drawn(who.id)) return <Drawing look={LOOKS[who.id]} />;
-  return <span className="grid size-full place-items-center bg-butter"><House who={who} size={150} /></span>;
+  return <span className={`grid size-full place-items-center ${square ? "" : "bg-butter"}`}><House who={who} size={150} square={square} /></span>;
 }
