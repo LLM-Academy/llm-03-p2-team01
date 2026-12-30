@@ -169,10 +169,11 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   assert.equal(await v.evaluate(() => window.mics), 0);
-  // 안내의 제목이 '뒤로' 버튼에 가리지 않고, 보통 크기의 화면에서는 버튼까지 한 번에 보인다
-  const seen = () => Promise.all([v.getByRole("link", { name: "뒤로" }), v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-  const [back, title, later, menu] = await seen();
-  assert.ok(title.y >= back.y + back.height, `제목 ${title.y}, 뒤로 ${back.y + back.height}`);
+  // 맨 윗줄과 '뒤로'가 없고(하단 메뉴로 나간다), 안내의 제목부터 보이며 보통 크기의 화면에서는 버튼까지 한 번에 보인다
+  const seen = () => Promise.all([v.getByRole("heading", { name: "이야기하기 전에 알려 드려요" }), btn(v, "다음에 할게요"), v.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+  const [title, later, menu] = await seen();
+  assert.equal(await v.locator("header").count(), 0);
+  assert.ok(title.y >= 0, `제목 ${title.y}`);
   assert.ok(later.y + later.height <= menu.y, `버튼 ${later.y + later.height}, 메뉴 ${menu.y}`);
   await shot(v, "buddy-guest-consent");
   if (shots) await v.screenshot({ path: `${shots}/guest-844.png` });
@@ -181,8 +182,8 @@ export async function buddy() {
   await v.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await v.getByText("AI 회사(미국 구글)").waitFor();
   await v.waitForTimeout(300);
-  const [back2, title2] = await seen();
-  assert.ok(title2.y >= back2.y + back2.height && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
+  const [title2] = await seen();
+  assert.ok(title2.y >= 0 && title2.y < 200, `낮은 화면의 제목 ${title2.y}`);
   if (shots) await v.screenshot({ path: `${shots}/guest-640.png` });
   await btn(v, "동의하고 이야기하기").click();
   await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
@@ -207,8 +208,8 @@ async function book() {
   await shot(g, "book-offer");
   await g.getByText("지금 말씀하세요").waitFor(); // 여쭤보는 동안에도 대화를 이어 갈 수 있다
   await g.waitForTimeout(300);
-  const [up, name] = await Promise.all([g.locator("header").getByText("뒤로"), g.getByText("AI 말동무 봄이")].map((x) => x.boundingBox()));
-  assert.ok(name.y >= up.y + up.height, `AI 말동무 ${name.y}, 뒤로 ${up.y + up.height}`); // AI라는 표시가 가리지 않는다
+  const name = await g.getByText("AI 말동무 봄이").boundingBox();
+  assert.ok(name.y >= 0, `AI 말동무 ${name.y}`); // AI라는 표시가 화면 위로 밀려나지 않는다
   if (shots) await g.screenshot({ path: `${shots}/book-offer-view.png` });
   assert.equal((await (await g.request.get("/api/book")).json()).page, null);
   await btn(g, "인생 이야기에 남기기").click();

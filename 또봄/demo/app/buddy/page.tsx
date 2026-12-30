@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { HelpCard } from "@/components/buddy-note";
-import { useDraft, useMe } from "@/components/shell";
+import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
 import { api, Listen, message, Problem, readAloud, stopSound, wakeVoice } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
@@ -49,7 +49,6 @@ export default function BuddyTalk() {
   const refused = useRef(false);
   const from = useRef(0); // 이미 책에 남긴 말 다음부터 옮긴다
   const hush = useRef(false); // 책에 남기는 동안 마이크에 들어온 말은 버린다
-  useDraft(!!page);
   const alive = useRef(true);
   const foot = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
@@ -206,8 +205,8 @@ export default function BuddyTalk() {
       </div>
       {help ? <HelpCard help={help} /> : null}
       {asking ? (
-        // 제목부터 읽으시도록 '뒤로' 버튼 바로 아래에 맞춘다
-        <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)] gap-3! p-4! leading-snug">
+        // 제목부터 읽으시도록 화면 맨 위에 맞춘다
+        <div ref={notice} className="card scroll-mt-5 gap-3! p-4! leading-snug">
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
           <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 {guest ? "" : "‘인생 이야기에 남기기’를 누르신 이야기만 남고, 나머지는 "}남기지 않아요.</p>
@@ -217,7 +216,7 @@ export default function BuddyTalk() {
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
         </div>
       ) : page ? (
-        <div ref={notice} className="card scroll-mt-[calc(max(56px,2.8rem)+1.2rem)]">
+        <div ref={notice} className="card scroll-mt-5">
           <p className="font-bold text-umber">{BUDDY.name}가 이렇게 적었어요. 아직 남기지 않았어요.</p>
           <Listen text={page.text} auto={300} />
           <p className="whitespace-pre-line">{page.text}</p>
