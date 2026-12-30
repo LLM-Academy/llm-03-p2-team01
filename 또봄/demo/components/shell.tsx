@@ -95,7 +95,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           이야기방 목록도 맨 윗줄 없이 시작하고, 글을 쓰는 동안에만 '뒤로'가 나온다. */}
       {up && !(path === "/memory" && !step && !drafts) ? (
         // 놀이방과 봄이 화면은 배경이 맨 위까지 보이게 '뒤로'만 그 위에 띄운다.
-        <header className={`${["/games", "/buddy"].includes(path) ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-2`}>
+        <header className={`${["/games", "/buddy"].includes(path) ? "fixed" : "sticky top-0 bg-cream"} z-10 flex px-5 py-1`}>
           {leaving ? (
             <div role="alert" className="flex w-full flex-col gap-3 rounded-2xl bg-butter p-4">
               <p className="font-bold">쓰시던 내용이 지워져요. 그만 쓰실까요?</p>
@@ -120,7 +120,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, refresh: reload, setStep, setDrafts }}>{children}</Ctx>
       </main>
       {!joining ? (
-        <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl border-t-2 border-line bg-white pb-[env(safe-area-inset-bottom)]`}>
+        <nav aria-label="주요 메뉴" className={`sticky bottom-0 z-10 grid ${me ? "grid-cols-4" : "grid-cols-3"} overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)]`}>
           {/* 손님에게는 설정이 없다. 친구와 편지함을 누르면 가입 화면으로 간다. */}
           {(me ? [...NAV, last] : NAV).map((n) => {
             const on = n.href === "/" ? ["/", "/buddy", "/meet", "/games", "/memory", "/festival", "/welfare", "/scam", "/inbox", "/verify"].includes(path) || path.startsWith("/posts/") || path.startsWith("/people/") : path.startsWith(n.href) || (n === last && ["/care", "/book", "/meds", "/demo"].includes(path));

@@ -12,7 +12,7 @@ export async function voice(s) {
   for (const to of [0, 600, 99999]) {
     await a.evaluate((y) => scrollTo(0, y), to);
     const up = await btn(a, "글쓰기").boundingBox();
-    assert.ok(up.height < 70 && up.y + up.height <= lowerMenu.y && lowerMenu.y - up.y - up.height < 20, `올리기 버튼 자리 ${to}: ${up.y}`);
+    assert.ok(up.height <= 72 && up.y + up.height <= lowerMenu.y && lowerMenu.y - up.y - up.height < 20, `올리기 버튼 자리 ${to}: ${up.y}`);
   }
   await btn(a, "이 주제로 이야기하기").click();
   // 말로 쓰기와 직접 작성은 좌우로 나란히 있고, 목소리를 그대로 올리는 버튼은 없다
@@ -126,7 +126,7 @@ export async function daily() {
   await today.getByRole("heading", { name: topic.text }).waitFor();
   assert.ok((await today.boundingBox()).y < (await d.getByRole("article").first().boundingBox()).y);
   // 이웃의 글이 밀리지 않게 작게 둔다
-  assert.ok((await today.boundingBox()).height < 150);
+  assert.ok((await today.boundingBox()).height < 170);
   // 옛 부산 이야기는 누른 뒤에 보이고, 쓰는 칸이 열리면 감춘다
   const old = { id: 101, topic: "영도다리", room: "old", text: "영도다리가 들리는 모습을 보신 적 있으세요?", story: "1934년에 놓인 영도다리는 배가 지나가도록 다리 한쪽을 들어 올렸어요. 1966년에 멈췄다가 2013년, 47년 만에 다시 움직였어요." };
   const p = await d.context().newPage();

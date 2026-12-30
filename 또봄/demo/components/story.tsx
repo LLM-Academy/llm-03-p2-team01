@@ -7,7 +7,7 @@ import { api, Confirm, House, PostPhoto, Said, type Person, type PostView } from
 const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
 // 누르면 그 사람이 올린 글을 모아 보는 화면으로 간다. 떠난 이웃과 운영자는 그 화면이 없다. 내 글에만 옆에 버튼 모양을 붙이고, 이웃의 글에는 그 자리에 이웃 추가를 둔다.
-const See = () => <span className="inline-flex min-h-12 shrink-0 items-center rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber">내 글 보기</span>;
+const See = () => <span className="inline-flex min-h-(--tall) shrink-0 items-center rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber">내 글 보기</span>;
 const about = (who: Person, me: number) => who.id === me ? "내가 올린 글 모아 보기" : `${who.nick} 님이 올린 글과 친구 요청`;
 
 // 긴 이야기는 세 줄까지만 보이고, 더보기를 누르면 그 자리에서 나머지가 열린다. 줄 수는 화면 폭과 글자 크기에 따라 달라 그려진 높이로 잰다.

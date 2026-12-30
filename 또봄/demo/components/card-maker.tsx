@@ -14,7 +14,7 @@ const cell = (on: boolean) => `grid h-[max(48px,2.4rem)] min-w-0 cursor-pointer 
 const ERASER = "eraser";
 // 붓은 종이 바로 아래, 고치기는 그림 바로 아래에 같은 모양의 한 줄로 놓는다
 const BLOCK = "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(3.1rem,100%),1fr))] gap-1 rounded-2xl bg-butter p-px";
-const press = (on: boolean) => `${cell(on)} border-wheat h-auto! min-h-[max(48px,2.4rem)] px-0 text-center font-bold text-umber disabled:opacity-55`;
+const press = (on: boolean) => `${cell(on)} border-wheat h-auto! min-h-(--tall) px-0 text-center font-bold text-umber disabled:opacity-55`;
 // 확대하면 하단 메뉴까지 덮어 화면을 꽉 채운다. 가로로 넓은 화면에서는 종이를 왼쪽에, 도구를 오른쪽에 놓는다
 const FULL = "fixed inset-0 z-50 flex flex-col gap-1.5 overflow-auto overscroll-contain bg-cream p-1 landscape:grid landscape:grid-cols-[auto_18rem] landscape:grid-rows-[repeat(8,auto)_1fr] landscape:justify-center landscape:gap-x-3 landscape:[&>*]:col-start-2";
 const inside = (n: number) => Math.min(SIZE, Math.max(0, n));
@@ -153,7 +153,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
       <h1 className="sr-only">사진 만들기</h1>
       {/* 첫 칸은 화면 위에 떠 있는 '뒤로'의 자리다 */}
       <div className="flex flex-wrap justify-end gap-1">
-        {big ? null : <span aria-hidden="true" className="mr-auto h-[max(56px,2.8rem)] w-[6.1rem]" />}
+        {big ? null : <span aria-hidden="true" className="mr-auto h-(--tall) w-[6.1rem]" />}
         <button className={`btn line ${big ? "mr-auto px-4!" : "px-1!"}`} onClick={() => { if (big) shrinkBack(); else setBig(true); }}>{big ? "축소" : "확대"}</button>
         <button className="btn line px-1!" disabled={!past.length} onClick={undo}>되돌리기</button>
         <button className="btn main border-2 border-bark px-1!" disabled={busy || !font || blank} onClick={save}>저장</button>
@@ -171,17 +171,17 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
       </div>
       {big ? null : <div role="group" aria-label="글" className="flex flex-wrap gap-1.5">
         <textarea ref={write} rows={1} maxLength={60} aria-label="쓸 글" placeholder="여기에 글을 쓰세요" className="field min-w-0 flex-[99_1_7rem] min-h-[max(48px,2.4rem)]! resize-none px-3! py-1!" value={text?.text ?? ""} onChange={(e) => type(e.target.value)} />
-        {text ? <button className="btn line min-h-[max(48px,2.4rem)]! grow px-2!" onClick={() => { setChosen(undefined); write.current?.focus(); }}>새 글</button> : null}
+        {text ? <button className="btn line grow px-2!" onClick={() => { setChosen(undefined); write.current?.focus(); }}>새 글</button> : null}
       </div>}
       {text ? <div role="group" aria-label="글자 색"><p aria-hidden="true" className="font-bold">글자 색</p><Colors now={text.color} onPick={(color) => fix((t) => ({ ...t, color }) as Piece)} /></div> : null}
       <div role="group" aria-label="색" className="flex flex-col gap-1.5">
         {text ? <p aria-hidden="true" className="font-bold">칠할 색</p> : null}
         <Colors now={brush} onPick={(color) => { setBrush(color); setChosen(undefined); }} />
         {big ? null : <div className="grid grid-cols-2 gap-1.5">
-          <label className={`${cell(!!card.photo)} font-bold whitespace-nowrap has-focus-visible:outline-4 has-focus-visible:outline-coral`}>내 사진
+          <label className={`${cell(!!card.photo)} h-auto! min-h-(--tall) font-bold whitespace-nowrap has-focus-visible:outline-4 has-focus-visible:outline-coral`}>내 사진
             <input id="card-photo" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) act(async () => { const photo = await createImageBitmap(await shrink(f)); change((c) => ({ ...c, photo })); }); }} />
           </label>
-          <button className={`${cell(false)} font-bold whitespace-nowrap disabled:opacity-55`} disabled={!brush || brush === ERASER} onClick={() => { if (brush) change((c) => ({ ...c, color: brush, photo: null })); }}>채우기</button>
+          <button className={`${cell(false)} h-auto! min-h-(--tall) font-bold whitespace-nowrap disabled:opacity-55`} disabled={!brush || brush === ERASER} onClick={() => { if (brush) change((c) => ({ ...c, color: brush, photo: null })); }}>채우기</button>
         </div>}
       </div>
       <div role="group" aria-label="그림" className={CELLS}>{STICKERS.map((s) => <button key={s.id} aria-label={s.label} className={cell(false)} onClick={() => add((at) => ({ ...at, kind: "sticker", sticker: s.id, size: 300 }))}><StickerArt id={s.id} /></button>)}</div>
@@ -190,7 +190,7 @@ export default function CardMaker({ onClose }: { onClose: () => void }) {
       </div>
       {big ? null : <div role="group" aria-label="테두리" className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <p aria-hidden="true" className="flex-[0_0_3rem] font-bold whitespace-nowrap">테두리</p>
-        <div className="grid min-w-0 flex-[1_1_10rem] grid-cols-[repeat(auto-fit,minmax(min(3.4rem,100%),1fr))] gap-1.5">{FRAMES.map((f) => <button key={f.id} aria-pressed={card.frame === f.id} className={`${cell(card.frame === f.id)} h-auto! min-h-[max(48px,2.4rem)] font-bold`} onClick={() => change((c) => ({ ...c, frame: f.id }))}>{f.label}</button>)}</div>
+        <div className="grid min-w-0 flex-[1_1_10rem] grid-cols-[repeat(auto-fit,minmax(min(3.4rem,100%),1fr))] gap-1.5">{FRAMES.map((f) => <button key={f.id} aria-pressed={card.frame === f.id} className={`${cell(card.frame === f.id)} h-auto! min-h-(--tall) font-bold`} onClick={() => change((c) => ({ ...c, frame: f.id }))}>{f.label}</button>)}</div>
       </div>}
     </div>
   );

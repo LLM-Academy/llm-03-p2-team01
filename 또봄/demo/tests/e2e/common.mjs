@@ -36,13 +36,13 @@ export async function backward() {
   assert.equal(await back.count(), 0);
   await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click(); // 이야기방 목록에는 '뒤로'가 없다
   await at("/");
-  await k.getByRole("link", { name: /새 이웃 만나기/ }).click();
+  await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "친구" }).click();
   // 휴대폰 뒤로 가기도 열린 칸만 닫고, 한 번 더 누르면 앞 화면으로 간다
-  await btn(k, "신고·차단").click();
-  await btn(k, "닫기").waitFor();
+  await btn(k, "친구 끊기").click();
+  await btn(k, "아니요").waitFor();
   await k.evaluate(() => history.back());
-  await btn(k, "신고·차단").waitFor();
-  assert.equal(new URL(k.url()).pathname, "/meet");
+  await btn(k, "아니요").waitFor({ state: "detached" });
+  assert.equal(new URL(k.url()).pathname, "/friends");
   await k.evaluate(() => history.back());
   await at("/");
   await k.goto("/");

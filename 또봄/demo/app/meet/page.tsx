@@ -72,7 +72,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
       {/* 글자를 크게 키우면 버튼이 화면을 덮으므로 아래에 붙이지 않는다. */}
       <div className="contents @max-[12rem]:*:static @max-[12rem]:*:mt-0">
         <Pinned>
-          <div ref={bar}><button className="btn main min-h-[68px] w-full px-2! leading-tight whitespace-nowrap text-[max(19px,min(1.5rem,11vw))]" disabled={busy} onClick={onAsk}>친구 요청</button></div>
+          <div ref={bar}><button className="btn main w-full px-2! leading-tight whitespace-nowrap text-[max(19px,min(1.5rem,11vw))]" disabled={busy} onClick={onAsk}>친구 요청</button></div>
         </Pinned>
       </div>
     </>
