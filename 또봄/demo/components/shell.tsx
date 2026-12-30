@@ -85,8 +85,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const joining = path === "/onboarding";
-  // 나의 인생 이야기와 편지함의 대화창은 '뒤로'를 두지 않고 하단 메뉴로 나간다. 안쪽 단계를 열었을 때만 둔다.
-  const bare = path === "/book" || path.startsWith("/letters/");
+  // 새 이웃 만나기, 나의 인생 이야기, 편지함의 대화창은 '뒤로'를 두지 않고 하단 메뉴로 나간다. 안쪽 단계를 열었을 때만 둔다.
+  const bare = path === "/meet" || path === "/book" || path.startsWith("/letters/");
   const up = joining || (bare && !step) ? undefined : upFrom(path, trail.at(-2));
   const arrow = <><svg width="14" height="24" viewBox="0 0 16 28" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 4 3 14l10 10" /></svg>뒤로</>;
   return (
