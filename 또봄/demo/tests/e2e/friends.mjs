@@ -1,6 +1,6 @@
 // [친구] 받은 요청 수락, 친구 요청 보내기
 import assert from "node:assert/strict";
-import { btn, shot, ok } from "./kit.mjs";
+import { open, btn, shot, ok } from "./kit.mjs";
 
 // 두 회원이 친구가 된 편지함 주소를 s.box에 남긴다
 export async function friends(s) {
@@ -22,7 +22,31 @@ export async function friends(s) {
   await btn(a, "친구 할래요").click();
   await a.getByText("말순 님과 친구가 됐어요.").waitFor();
   assert.equal(new URL(a.url()).pathname, "/friends"); // 수락해도 편지함으로 넘어가지 않는다
-  ok("박금자 혼자서 받은 친구 요청 수락");
+  // 친구 요청 상자와 목록 사이에 친구 수와 순서 버튼이 있다. 방금 된 친구도 바로 세고, 처음에는 가나다순이다
+  const list = a.getByRole("region", { name: "친구 목록" });
+  await list.getByRole("listitem").filter({ hasText: "말순 님" }).waitFor();
+  const names = await list.locator("li b").allTextContents();
+  assert.ok(names.length > 1);
+  assert.deepEqual(names, [...names].sort((x, y) => x.localeCompare(y, "ko")));
+  const total = await list.getByText(`친구|${names.length}명`, { exact: true }).boundingBox();
+  assert.ok(total.y > (await a.locator("main").getByText("친구 요청", { exact: true }).boundingBox()).y && total.y < (await list.getByRole("listitem").first().boundingBox()).y, "친구 수 자리");
+  // 친구추가 순은 방금 친구가 된 이웃이 맨 위에 온다
+  await shot(a, "friends-name");
+  await btn(a, "친구추가 순").click();
+  const recent = await list.locator("li b").allTextContents();
+  assert.equal(recent[0], "말순 님");
+  assert.deepEqual(recent, (await (await a.request.get("/api/friends")).json()).friends.map((f) => `${f.user.nick} 님`));
+  await shot(a, "friends-recent");
+  await btn(a, "가나다 순").click();
+  assert.deepEqual(await list.locator("li b").allTextContents(), names);
+  ok("박금자 혼자서 받은 친구 요청 수락, 친구 수와 가나다 순·친구추가 순");
+
+  // 친구가 없는 새 회원에게도 0명이라고 보인다
+  const n = await open(0);
+  assert.equal((await n.request.post("/api/members", { data: { nick: "새내기", over65: true, interests: ["산책"] } })).status(), 200);
+  await n.goto("/friends");
+  await n.getByText("친구|0명", { exact: true }).waitFor();
+  await shot(n, "friends-zero");
 
   // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
   assert.equal(await a.getByText("추천 친구").count(), 0);
