@@ -8,56 +8,66 @@ import { useMe } from "@/components/shell";
 import { api, Loading, Problem, Safety, useAction, useApi, type Person } from "@/components/ui";
 
 type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; gu: string | null };
-const SMALL = 200; // 얼굴이 잘 보이게 사진은 이보다 작게 줄이지 않는다. 자리가 모자라면 아래로 내려서 본다.
-const GAP = 20; // 같은 점과 버튼 칸 사이
+const TALL = 320; // 얼굴이 너무 크게 다가오지 않게 사진 높이는 이보다 키우지 않는다.
+const LOW = 0.74; // 이름이 얼굴을 가리지 않게 사진 높이는 폭의 이 비율보다 줄이지 않는다. 자리가 모자라면 아래로 내려서 본다.
+const GAP = 30; // 숨기기 줄과 버튼 사이. 버튼 칸의 안쪽 여백까지 더한 값이라 화면이 스크롤되지 않는다
+// 아래 버튼 세 개. 글자를 화면 폭에 맞춰 19~30px로 바꿔 어느 휴대폰에서도 한 줄로 보인다. 46px은 버튼 사이와 테두리, 11.9는 네 글자와 빈칸 세 묶음의 폭이다.
+const FIT = "min-h-[68px] px-0.5! leading-tight whitespace-nowrap text-[max(19px,min(1.5rem,calc((100cqw-46px)/11.9)))] @max-[12rem]:text-[1.5rem]";
 
-// 나와 같은 점까지 내리지 않고 보이도록, 아래에 붙은 버튼에 가리는 만큼만 사진을 줄인다.
+// 숨기기와 신고·차단까지 내리지 않고 보이도록, 아래에 붙은 버튼에 가리는 만큼만 사진 높이를 줄인다.
 function useFit(note: string) {
   const box = useRef<HTMLDivElement>(null);
-  const same = useRef<HTMLParagraphElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     let on = true;
     const fit = () => {
       const el = box.current;
-      if (!on || !el || !same.current || !bar.current) return;
-      el.style.width = "100%";
-      const over = same.current.getBoundingClientRect().bottom + scrollY + GAP - bar.current.getBoundingClientRect().top;
-      if (over > 0) el.style.width = `${Math.max(SMALL, el.offsetWidth - over)}px`;
+      if (!on || !el || !end.current || !bar.current) return;
+      const wide = el.offsetWidth;
+      const tall = Math.min(TALL, wide);
+      el.style.height = `${tall}px`;
+      const over = end.current.getBoundingClientRect().bottom + scrollY + GAP - bar.current.getBoundingClientRect().top;
+      if (over > 0) el.style.height = `${Math.max(wide * LOW, tall - over)}px`;
     };
     fit();
     document.fonts.ready.then(fit);
     addEventListener("resize", fit);
     return () => { on = false; removeEventListener("resize", fit); };
   }, [note]);
-  return { box, same, bar };
+  return { box, end, bar };
 }
 
-// 사진, 별명, 같은 점을 먼저 보여준다. 넘기기와 친구 요청은 내리지 않아도 보이게 하단 메뉴 위에 붙인다.
+// 사진이 카드 위쪽을 채우고 그 위에 별명과 동네를 얹는다. 설명은 흰 바탕에 큰 글씨로 둔다. 넘기기와 친구 요청은 내리지 않아도 보이게 하단 메뉴 위에 붙인다.
 function Card({ who, note, onPrev, onNext, onAsk, busy, children }: { who: Neighbor; note: string; onPrev?: () => void; onNext: () => void; onAsk: () => void; busy: boolean; children: ReactNode }) {
-  const { box, same, bar } = useFit(note);
+  const { box, end, bar } = useFit(note);
+  const others = who.interests.filter((t) => !who.same.includes(t)); // 같은 점에 나온 취미는 다시 적지 않는다
   return (
     <>
-      <article className="relative overflow-hidden rounded-3xl bg-white shadow-[0_4px_16px_rgb(84_80_69/.16)]">
-        <div ref={box} className="relative mx-auto mt-[8px] aspect-square overflow-hidden rounded-3xl">
-          <Portrait who={who} photo={who.photo} />
+      {/* 컴퓨터처럼 넓고 낮은 화면에서는 카드 폭을 화면 높이에 맞춰 줄인다. */}
+      <article className="relative mx-auto w-full max-w-[400px] @min-[22rem]:max-w-[min(400px,43svh)] overflow-hidden rounded-3xl bg-white shadow-[0_4px_16px_rgb(84_80_69/.22)]">
+        <div ref={box} data-photo className="relative overflow-hidden">
+          {/* 그림은 정사각형 그대로 두고 아래쪽만 자른다. 올린 사진은 자리에 맞춰 채운다. */}
+          <div className={who.photo ? "size-full" : "aspect-square w-full"}><Portrait who={who} photo={who.photo} /></div>
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
+            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu ? <p className="text-[min(1.2rem,8vw)] leading-tight font-bold">{who.gu}</p> : null}
+          </div>
         </div>
         {!who.photo && drawn(who.id) ? <p className="absolute top-3 left-3 rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</p> : null}
-        <div className="flex flex-col gap-2 px-4 pt-2 pb-4">
-          <div className="flex flex-wrap items-baseline gap-x-3"><h2 className="text-[1.4rem]!">{who.nick} 님</h2>{who.gu ? <p>{who.gu}</p> : null}</div>
-          <p ref={same} className="leading-snug"><span className="font-bold text-bark">나와 같은 점 {who.same.length}개 </span>{who.same.join(", ")}</p>
-          <ul aria-label="좋아하는 것" className="flex flex-wrap gap-2">{who.interests.map((t) => <li key={t} className="rounded-full bg-butter px-3 py-1 font-bold text-umber">{t}</li>)}</ul>
+        <div className="flex flex-col gap-2 px-4 pt-2 pb-3 text-[1.3rem]">
+          <p className="leading-snug font-bold"><span className="text-bark">나와 같은 점 {who.same.length}개 </span>{who.same.join(", ")}</p>
+          {others.length ? <ul aria-label="좋아하는 것" className="flex flex-wrap gap-2">{others.map((t) => <li key={t} className="rounded-full bg-butter px-3 py-0.5 font-bold text-umber">{t}</li>)}</ul> : null}
         </div>
       </article>
-      {children}
+      <div ref={end} className="flex flex-col gap-3">{children}</div>
       {/* 글자를 크게 키우면 버튼이 화면을 덮으므로 붙이지 않고 한 줄에 하나씩 놓는다. */}
       <div className="contents @max-[12rem]:*:static @max-[12rem]:*:mt-0">
         <Pinned>
-          <div ref={bar} className="grid grid-cols-3 gap-3 @max-[12rem]:grid-cols-1">
+          <div ref={bar} className="grid grid-cols-3 gap-[10px] @max-[12rem]:grid-cols-1">
             {/* 첫 이웃에서도 자리를 지켜 "다음 이웃" 버튼이 움직이지 않게 한다. */}
-            <button className="btn line px-1! text-[1.5rem] leading-tight" disabled={!onPrev} onClick={onPrev}>이전 이웃</button>
-            <button className="btn main px-1! text-[1.5rem] leading-tight" disabled={busy} onClick={onAsk}>친구 요청</button>
-            <button className="btn line px-1! text-[1.5rem] leading-tight" onClick={onNext}>다음 이웃</button>
+            <button className={`btn line ${FIT}`} disabled={!onPrev} onClick={onPrev}>이전 이웃</button>
+            <button className={`btn main ${FIT}`} disabled={busy} onClick={onAsk}>친구 요청</button>
+            <button className={`btn line ${FIT}`} onClick={onNext}>다음 이웃</button>
           </div>
         </Pinned>
       </div>
@@ -86,7 +96,7 @@ export default function Meet() {
   });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
-    <div className="page @container gap-3! overflow-x-clip pb-0!">
+    <div className="page @container grow gap-3! overflow-x-clip pt-3! pb-0!">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h1>새 이웃 만나기</h1>{who ? <p className="font-bold text-soft" aria-label={`${data.picks.length}명 중 ${at + 1}번째`}>{at + 1} / {data.picks.length}</p> : null}</div>
       {sent ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{sent} 님께 친구 요청을 보냈어요. 수락하시면 친구가 돼요.</p> : null}
       {!me.verified ? <Gate /> : !data.on ? (
