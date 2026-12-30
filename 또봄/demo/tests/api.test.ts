@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
-import { nickOf } from "../lib/answer.ts";
+import { fixOf, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
@@ -473,8 +473,8 @@ test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
   status(422, () => call(1, "POST care", { name: "큰딸", phone: "123", agree: true, told: true }));
 });
 
-test("고를 수 있는 계정은 박금자, 정호, 운영자뿐이고, 박금자는 친구 요청으로 시작한다", () => {
-  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자", "정호", "또봄 운영자"]);
+test("고를 수 있는 계정은 박금자뿐이고, 친구 요청으로 시작한다", () => {
+  assert.deepEqual(session(db, getUser(db, 1)).users.map((u) => u.nick), ["박금자"]);
   assert.equal(unreadReplies(), 0); // 예시 고민 글에 달렸던 답장은 고민방과 함께 지웠다
   const [r] = call(1, "GET friends").requests;
   call(1, `PATCH connections/${r.id}`, { action: "accept" });
@@ -920,6 +920,11 @@ test("가입 때 말로 하신 대답을 알아듣고 주소는 시·군·구까
   const places: [string, string][] = [["해운대구 우동 1408번지 삼성아파트", "해운대구"], ["부산 진구 개금동", "부산진구"], ["서면에 살아예", "부산진구"], ["김해 살아요", "경남 김해시"], ["대구 중구요", "대구 중구"], ["부산 강서구 명지", "강서구"], ["서울 강서구", "서울 강서구"], ["중구요", "중구"], ["고성 살아요", ""], ["우리 식구랑 살아요", ""]];
   for (const [said, gu] of places) assert.equal(regionOf(said), gu, said);
   for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"]]) assert.equal(nickOf(said), nick, said);
+  const ages: [string, boolean | null][] = [["네", true], ["예 맞아요", true], ["네, 일흔둘이에요", true], ["72살입니다", true], ["만 65세 이상이에요", true], ["진작 넘었지요", true], ["예순다섯", true], ["52년생이라예", true], ["1950년생", true],
+    ["아니요", false], ["네 예순넷이에요", false], ["64세", false], ["아직 안 됐어요", false], ["65세 이상이 아니에요", false], ["안 넘었어요", false], ["1970년생", false], ["61년생", null], ["뭐라고요", null], ["", null]];
+  for (const [said, yes] of ages) assert.equal(over65Of(said, 2026), yes, said);
+  for (const [said, w] of [["다시 말해 주세요", "again"], ["뭐라고요?", "again"], ["그냥 둘러볼래요", "browse"], ["가입은 안 할래요", "browse"], ["해운대댁이요", null], ["친구들이 다시 이야기하자고 해서 요즘 산에도 가고 노래도 불러요", null]] as const) assert.equal(wants(said), w, said);
+  for (const [said, part] of [["별명이 틀렸어요", 1], ["제 이름은 그게 아니에요", 1], ["좋아하는 걸 바꿀래요", 2], ["사는 곳이 잘못됐어요", 3], ["산책을 좋아해요", null], ["동네 친구요", null], ["아니요", null]] as const) assert.equal(fixOf(said), part, said);
 });
 
 test("말씀 나누기는 하루 횟수가 있으며, 새 분류와 시·군·구만 저장한다", () => {

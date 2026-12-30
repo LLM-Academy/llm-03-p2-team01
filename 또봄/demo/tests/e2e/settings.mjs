@@ -26,20 +26,21 @@ export async function care({ a }) {
 }
 
 export async function admin({ op }) {
-  // 메뉴에는 없는 /demo에서 운영자로 바꿨다가 돌아올 수 있는지 확인
+  await op.goto("/admin");
+  await op.getByText("40%").first().waitFor();
+  await shot(op, "admin");
+  await btn(op, "승인하기").click();
+  await op.getByText("화분에게 불러 주는 노래").waitFor({ state: "detached" });
+  // 메뉴에는 없는 /demo에서 고를 수 있는 가상 회원은 박금자뿐이다. 정호나 운영자로는 들어갈 수 없다
   await op.goto("/demo");
   await btn(op, "박금자 화면 보기").click();
   await op.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
   await op.getByRole("heading", { name: "설정" }).waitFor();
   assert.equal(await op.getByText("시연용").count(), 0);
   await op.goto("/demo");
-  await op.getByRole("heading", { name: "시연용 가상 데이터" }).waitFor();
+  await btn(op, "박금자 (지금 보는 회원)").waitFor();
+  assert.equal(await op.getByRole("button", { name: /정호|운영자/ }).count(), 0);
+  for (const id of [2, 9]) assert.equal((await op.request.post("/api/demo/enter", { data: { id } })).status(), 404);
   await shot(op, "demo-tab");
-  await btn(op, "또봄 운영자 화면 보기").click();
-  await op.waitForURL(/admin/);
-  await op.getByText("40%").first().waitFor();
-  await shot(op, "admin");
-  await btn(op, "승인하기").click();
-  await op.getByText("화분에게 불러 주는 노래").waitFor({ state: "detached" });
-  ok("운영 화면 반복 교류율 40%, 작품 승인");
+  ok("운영 화면 반복 교류율 40%, 작품 승인, 고를 수 있는 가상 회원은 한 명");
 }

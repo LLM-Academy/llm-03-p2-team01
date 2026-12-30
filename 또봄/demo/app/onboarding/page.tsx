@@ -1,131 +1,143 @@
 "use client";
-import Link from "next/link";
-import { use, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { BuddyFace } from "@/components/buddy";
-import { useDictation } from "@/components/speech";
+import { use, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/shell";
-import { api, Confirm, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
-import { nickOf } from "@/lib/answer";
-import { GUS, LIKE_EXAMPLES, RELATIONS } from "@/lib/options";
+import { NOT_HEARD, useDictation } from "@/components/speech";
+import { api, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
+import { fixOf, nickOf, over65Of, wants } from "@/lib/answer";
+import { BUDDY } from "@/lib/options";
 import { regionOf } from "@/lib/region";
 
 const ASKS = [
-  { title: "만 65세 이상이세요?", hint: "", say: "" }, // 소리로 묻지 않고 큰 칸을 누르게 한다
+  { title: "만 65세 이상이세요?", hint: "“예” 또는 “아니요”", say: "만 65세 이상이세요? 예, 아니요로 말씀해 주세요." },
   { title: "어떻게 불러 드릴까요?", hint: "“해운대댁이라고 불러 주세요”", say: "어떻게 불러 드릴까요? 별명을 말씀해 주세요." },
   { title: "어떤 것을 좋아하세요?", hint: "“아침마다 산에 가고, 손주 옷도 떠 주고 그래요”", say: "어떤 것을 좋아하세요? 길게 말씀하셔도 돼요." },
   { title: "어디에 사세요?", hint: "“해운대구에 살아요”", say: "어디에 사세요? 무슨 구인지만 말씀해 주세요." },
   { title: "어떤 친구를 만나고 싶으세요?", hint: "“저녁에 이야기 나눌 사람이면 좋겠어요”", say: "어떤 친구를 만나고 싶으세요?" },
 ];
 const [AGE, NICK, LIKES, PLACE] = [0, 1, 2, 3]; // 질문 차례
-const LAST = ASKS.length;
-const LOST = ["", "별명을 듣지 못했어요. 다시 말씀해 주세요.", "좋아하시는 것을 찾지 못했어요. 즐겨 하시는 일을 다시 말씀해 주세요.", "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.", "어떤 친구가 좋으신지 다시 말씀해 주세요."];
+const DONE = ASKS.length; // 다 여쭙고 들어가는 때
+// 버튼이 없으므로, 못 알아들었을 때는 그대로 따라 하실 수 있는 말을 알려 드린다
+const LOST = [
+  "잘 듣지 못했어요. 만 65세가 넘으셨으면 “예”라고 말씀해 주세요.",
+  "별명을 듣지 못했어요. “해운대댁”처럼 별명만 말씀해 주세요.",
+  "좋아하시는 것을 찾지 못했어요. “산책”이나 “노래”처럼 말씀해 주세요.",
+  "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.",
+  "어떤 친구가 좋으신지 다시 말씀해 주세요. “말벗”이나 “산책 친구”처럼요.",
+];
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
 const LONG_PAUSE = 3000; // 좋아하는 것은 생각하며 길게 말씀하시므로 더 기다린다
-const TRIES = 3; // 이만큼 알아듣지 못하면 저절로 다시 묻기를 멈춘다
-const TOO_YOUNG = "또봄은 만 65세 이상 어르신을 위한 곳이에요. 죄송하지만 지금은 들어오실 수 없어요.";
+const TRIES = 3; // 이만큼 알아듣지 못하면 마이크를 끄고 쉰다. TV 소리를 계속 듣지 않게 하려는 것이다
+const TOO_YOUNG = "또봄은 만 65세 이상 어르신을 위한 곳이에요. 제가 잘못 들었으면 “예”, 둘러만 보시려면 “둘러볼래요”라고 말씀해 주세요.";
+const TAP = "화면을 한 번 누르시면 다시 여쭤볼게요.";
+const HELLO = `반가워요, ${BUDDY.name}예요! 저랑 잠깐 이야기하고 들어가요.`;
+// 말씀하신 것으로 회원이 된 것을 숨기지 않고 알린다
+const welcome = (nick: string) => `${nick} 님, 어서 오세요! 들려주신 말씀으로 또봄에 자리를 만들었어요. 이제 같이 둘러봐요.`;
+const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
-const Cell = ({ on, label, disabled = false, onClick }: { on: boolean; label: string; disabled?: boolean; onClick: () => void }) => (
-  <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className={`min-h-14 rounded-2xl border-2 px-1 leading-tight font-bold disabled:opacity-50 ${on ? "border-bark bg-bark text-white" : "border-line bg-white"}`}>{label}</button>
-);
-const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-2";
-
-// 다섯 질문이 함께 쓰는 칸. 크기와 모양은 홈의 '봄이와 이야기하기', '새 이웃 만나기'(components/home-tabs.tsx)와 맞춘다. 그림과 글자가 늘 같은 자리에서 시작하게 왼쪽부터 놓는다.
-const ICONS = {
-  yes: "M5 15l6 6L23 8",
-  no: "M7 7l14 14M21 7L7 21",
-  mic: "M14 4a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V8a4 4 0 0 1 4-4zM6 13.5a8 8 0 0 0 16 0M14 21.5V25",
-  pen: "M5 23l1.2-5.2L18.6 5.4a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L10.2 21.8z",
-  sound: "M5 11v6h4l6 5V6l-6 5zM19 10a6 6 0 0 1 0 8",
-  next: "M6 14h16M15 7l7 7-7 7",
-};
-const BOX = "flex w-full min-w-0 items-center gap-5 rounded-3xl px-[min(1.4rem,8%)] py-3 text-left";
-const TALL = "min-h-[calc((100svh-12.1rem)/3)]";
-const Round = ({ icon, className = "text-umber" }: { icon: keyof typeof ICONS; className?: string }) => (
-  <span className={`grid aspect-square w-[min(110px,13svh,32%)] shrink-0 place-items-center rounded-full bg-white ${className}`}><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg></span>
-);
-const NAME = "min-w-0 flex-1 text-[max(19px,min(1.35rem,7vw))] leading-tight font-extrabold";
-const NOTE = "mt-1 block text-[max(19px,min(.95rem,5vw))] font-normal";
-// 노란 칸은 먼저 권하는 일, 진한 칸은 다른 길이다. onClick이 없으면 적은 것을 보내고 다음으로 간다.
-function Tile({ icon, label, note, dark = false, tall = false, on, onClick }: { icon: keyof typeof ICONS; label: string; note: string; dark?: boolean; tall?: boolean; on?: boolean; onClick?: () => void }) {
-  const id = useId();
-  return (
-    <button type={onClick ? "button" : "submit"} aria-label={label} aria-describedby={id} aria-pressed={on} onClick={onClick} className={`${BOX} ${tall ? TALL : ""} shadow-[0_2px_10px_rgb(84_80_69/.08)] aria-pressed:ring-4 aria-pressed:ring-wheat aria-pressed:ring-offset-4 ${dark ? "bg-bark text-white active:bg-umber" : "bg-sun text-ink active:bg-gold"}`}>
-      <Round icon={icon} />
-      <span className={NAME}>{label}<span id={id} className={NOTE}>{note}</span></span>
-    </button>
-  );
-}
-// 누르는 칸이 아니라 지금 무엇을 하는지, 무엇을 적었는지 보여주는 칸
-const Panel = ({ icon, label, live = false, children }: { icon: keyof typeof ICONS; label: string; live?: boolean; children?: ReactNode }) => (
-  <div className={`${BOX} bg-butter`}>
-    <Round icon={icon} className={live ? "pulse text-coral" : "text-umber"} />
-    <div className="min-w-0 flex-1"><p role="status" className={`text-[max(19px,min(1.1rem,6vw))] leading-tight font-extrabold ${live ? "text-coral" : "text-umber"}`}>{label}</p>{children}</div>
+// 봄이가 서는 꽃밭. 크기와 자리는 봄이와 이야기하기(app/buddy/page.tsx의 SCENE, FLOWER)와 같다. 한쪽을 바꾸면 함께 맞춘다.
+const Scene = () => (
+  <div className="relative -z-10 -mx-5 min-h-[calc(var(--w)*.64)] grow" aria-hidden="true">
+    <div className="@container-size absolute inset-0">
+      <div className="absolute top-[calc(var(--t)-var(--d)*1.128)] left-1/2 w-[calc(var(--d)*1.671)] -translate-x-1/2 [--d:clamp(var(--w)*.6,(100cqh-3.4rem)/1.32,var(--w)*.7)] [--t:max(min(3.4rem,100cqh-var(--d)),(100cqh-var(--d)*1.32)*.7)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/character/bomi-scene.webp" alt="" width={864} height={2472} className="w-full max-w-none" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/character/bomi-flower.webp" alt="" width={816} height={816} className="rooted absolute top-[22.53%] left-[7.64%] w-[84.84%] max-w-none origin-[48.2%_95.2%]" />
+      </div>
+    </div>
   </div>
 );
 
 type Form = { over65: boolean | null; nick: string; interests: string[]; relation: string[]; gu: string };
 const EMPTY: Form = { over65: null, nick: "", interests: [], relation: [], gu: "" };
-const answers = (f: Form) => [f.over65 === null ? "" : f.over65 ? "만 65세 이상" : "아니요", f.nick.trim(), f.interests.join(", "), f.gu, f.relation.join(", ")];
+const answers = (f: Form) => [f.over65, f.nick, f.interests.length, f.gu, f.relation.length];
 
-// 나이에 답하면 질문을 소리로 읽고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 적은 것은 마지막에 모아 보여주고 고치게 한다.
-// 말로 할지 글로 할지 묻지 않는다. 같은 화면의 칸을 누르면 소리와 마이크를 멈추고 직접 적거나 고른다.
+// 봄이가 다섯 가지를 소리로 묻고, 저절로 듣고, 조용해지면 적은 뒤 다음 질문으로 간다. 다 들으면 따로 확인하는 단계 없이 회원으로 맞이하고 홈으로 간다.
+// 가입 절차처럼 느껴지지 않게 질문 번호를 보여주지 않는다. 적은 것은 봄이가 되짚어 말하고, "별명이 틀렸어요"라고 하시면 그것만 다시 여쭙는다. 나중에는 설정에서 고친다.
+// 사용자 요청(2026-12-30)으로 버튼과 적는 칸을 두지 않는다. 시연용 '가상 회원으로 보기' 하나만 예외다. 화면 아무 데나 누르는 것은 쉬다가 다시 이어 갈 때만 쓴다.
 // 가입 화면은 처음에 뜨지 않는다. 손님이 사람과 만나는 화면을 누르면 그 주소를 next로 들고 온다.
 export default function Onboarding({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const asked = use(searchParams).next;
   const after = typeof asked === "string" && /^\/(?!\/)/.test(asked) && !asked.startsWith("/onboarding") ? asked : "/";
   const { users } = useMe();
-  const [picking, setPicking] = useState("");
   const [step, setStep] = useState(0);
   const [f, setF] = useState(EMPTY);
   const [stop, setStop] = useState("");
   const [saying, setSaying] = useState(false);
   const [sorting, setSorting] = useState(false);
+  const [lead, setLead] = useState(""); // 질문 앞에 봄이가 건네는 말
+  const [started, setStarted] = useState(false);
   const { busy, act } = useAction();
   const title = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const greeted = useRef(false);
   const box = useRef(EMPTY); // 말이 끝난 순간의 최신 답
   const now = useRef(0); // 지금 질문
   const heard = useRef(-1); // 듣고 있는 질문. 그만 들으면 -1이라 늦게 온 말을 버린다
   const missed = useRef(0);
-  const deaf = useRef(false); // 마이크를 쓸 수 없는 때. 질문은 읽되 듣지는 않는다
-  const fixing = useRef(false); // 마지막 화면에서 별명만 바꾸러 온 때
-  useEffect(() => { if (step) title.current?.focus(); scrollTo(0, 0); }, [step]);
-  useEffect(() => () => stopSound(), []);
-  const set = (p: Partial<Form>) => { box.current = { ...box.current, ...p }; setF(box.current); setStop(""); };
+  const joined = useRef(false);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => { if (step) title.current?.focus({ preventScroll: true }); scrollTo(0, 0); }, [step]);
+  useEffect(() => () => { clearTimeout(pause.current); stopSound(); }, []);
+  const set = (p: Partial<Form>) => { box.current = { ...box.current, ...p }; setF(box.current); };
 
   const ear = useRef({ start: () => {}, stop: () => {} });
-  const say = (text: string, then?: () => void) => { setSaying(true); readAloud(text, () => { setSaying(false); then?.(); }); };
-  const quiet = () => { stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
-  const listen = () => { stopSound(); setSaying(false); if (deaf.current) return; heard.current = now.current; ear.current.start(); };
-  const ask = (lead = "") => say(`${lead} ${ASKS[now.current].say}`.trim(), listen);
-  // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 '이전'처럼 한 단계씩 돌아가게 한다.
-  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setStep(n); };
-  const forward = (lead = "") => {
-    const n = fixing.current ? LAST : now.current + 1;
-    if (n === LAST) fixing.current = false;
-    jump(n);
-    setStop("");
-    if (n === LAST) return say(`${lead} 다 적었어요. 맞는지 보시고, 또봄 들어가기를 눌러 주세요.`.trim());
-    if (!answers(box.current)[n]) ask(lead);
+  // 주소로 바로 열어 브라우저가 소리를 막는 때에는 눌러 달라고 하지 않는다. 질문은 글로 보이므로 읽지 않고 바로 이어 간다. still은 그때 글을 보여줄 시간이다.
+  const say = (text: string, then?: () => void, still = 0) => {
+    const end = () => { setSaying(false); then?.(); };
+    clearTimeout(pause.current);
+    setSaying(true);
+    if (navigator.userActivation?.hasBeenActive ?? true) readAloud(text, end); else pause.current = setTimeout(end, still);
   };
-  // 알아듣지 못했을 때. 몇 번 다시 여쭙고, 그래도 안 되면 멈추고 버튼을 보여준다.
+  const quiet = () => { clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
+  const listen = () => { heard.current = now.current; ear.current.start(); };
+  const ask = (lead = "") => { setStop(""); setLead(lead); say(`${lead} ${ASKS[now.current].say}`.trim(), listen); };
+  // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 한 단계씩 돌아가게 한다.
+  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setStep(n); };
+  const enter = () => act(async () => {
+    setStop("");
+    try {
+      await api("POST", "members", { ...box.current, over65: box.current.over65 === true });
+      joined.current = true;
+      markHere();
+      jump(DONE);
+      say(welcome(box.current.nick), () => location.assign(after), 4000);
+    } catch (e) {
+      const text = message(e).replace("적어 주세요", "말씀해 주세요");
+      // 별명이 겹치면 별명만 다시 여쭙는다.
+      if (text.includes("별명")) { set({ nick: "" }); jump(NICK); setLead(""); setStop(text); return say(text, listen); }
+      setStop(text);
+      say(`${text} ${TAP}`);
+    }
+  });
+  // 아직 답하지 않은 다음 질문으로 간다. 다 답하셨으면 들어간다.
+  const forward = (lead: string) => { const n = answers(box.current).findIndex((a) => !a); if (n < 0) return enter(); jump(n); ask(lead); };
+  // 알아듣지 못했을 때. 몇 번 다시 여쭙고, 그래도 안 되면 쉰다.
   const retry = (text: string) => {
     setStop(text);
     if (++missed.current < TRIES) say(text, listen);
-    else { missed.current = 0; say(`${text} 말하기를 누르고 말씀하시거나, 직접 적으셔도 돼요.`); }
+    else { missed.current = 0; say(`${text} ${TAP}`); }
   };
-
-  // 나이 질문의 답. 누르면 바로 별명으로 간다. 여러 번 눌려도 한 번만 넘어간다.
-  const old = (yes: boolean) => {
-    if (now.current !== AGE) return;
-    set({ over65: yes });
-    if (!yes) return setStop(TOO_YOUNG);
-    forward("안녕하세요, 또봄이에요.");
-  };
+  const greet = () => { greeted.current = true; setStarted(true); ask(after === "/" ? HELLO : `${HELLO} 그러면 이웃도 만나실 수 있어요.`); };
 
   const hear = async (said: string) => {
     const at = heard.current;
     if (at < 0 || at !== now.current) return;
     heard.current = -1;
+    const wish = wants(said);
+    if (wish === "again") return ask();
+    const fix = fixOf(said);
+    if (fix !== null && fix < at) { jump(fix); return ask("다시 여쭤볼게요."); }
+    if (at === AGE) {
+      if (wish === "browse") { markHere(); return location.assign("/"); }
+      const yes = over65Of(said, new Date().getFullYear());
+      if (yes === null) return retry(LOST[AGE]);
+      set({ over65: yes });
+      if (yes) return forward("고마워요.");
+      missed.current = 0;
+      setStop(TOO_YOUNG);
+      return say(TOO_YOUNG, listen);
+    }
     if (at === NICK) { const nick = nickOf(said); if (!nick) return retry(LOST[NICK]); set({ nick }); return forward(`${nick} 님, 반가워요.`); }
     if (at === PLACE) { const gu = regionOf(said); if (!gu) return retry(LOST[PLACE]); set({ gu }); return forward(`${gu}, 적어 두었어요.`); }
     setSorting(true);
@@ -137,139 +149,78 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       set(at === LIKES ? { interests: items } : { relation: items });
       forward(`${items.join(", ")}, 적어 두었어요.`);
     } catch (e) {
-      if (at === now.current) setStop(message(e));
+      if (at === now.current) retry(message(e));
     } finally {
       setSorting(false);
     }
   };
   const speech = useDictation(hear, (text) => {
     if (heard.current < 0 || !text) return;
-    // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 멈춘다.
-    if (text.startsWith("말씀을 듣지 못했어요")) { heard.current = -1; retry("말씀을 듣지 못했어요. 다시 말씀해 주세요."); return; }
-    // 마이크가 없거나 막혀 있으면 다음 질문부터는 듣지 않는다. 이 화면에는 '직접 작성할게요' 버튼이 없어 말을 바꾼다.
-    if (text.includes("직접 작성할게요")) deaf.current = true;
-    setStop(text.replace("‘직접 작성할게요’를 눌러 주세요", "아래에 직접 적어 주세요"));
-  }, { pause: step === LIKES ? LONG_PAUSE : PAUSE });
+    heard.current = -1;
+    // 아무 말씀이 없으면 다시 여쭙고, 마이크 문제면 까닭을 알리고 쉰다.
+    if (text === NOT_HEARD) return retry("말씀을 듣지 못했어요. 다시 말씀해 주세요.");
+    setStop(text);
+    say(`${text} ${TAP}`);
+  }, { typing: false, pause: step === LIKES ? LONG_PAUSE : PAUSE });
   useEffect(() => { ear.current = speech; });
-  const speak = () => { deaf.current = false; missed.current = 0; setStop(""); listen(); };
-  const rename = () => { quiet(); fixing.current = true; jump(NICK); setStop(""); ask(); };
+
+  const idle = !saying && !speech.on && !sorting && !busy && step < DONE;
+  const tap = () => { if (!idle) return; missed.current = 0; if (!greeted.current) return; if (answers(box.current).every(Boolean) && step === DONE - 1) enter(); else ask(); };
+
+  // 시연용. 이야기하지 않고 가상 회원 한 명(1번)으로 바로 들어간다. 다른 가상 회원과 운영자는 /demo에서 고른다.
+  const visit = () => { quiet(); act(async () => {
+    try {
+      await api("POST", "demo/enter", { id: 1 });
+      markHere();
+      location.assign(after);
+    } catch (e) {
+      setStop(message(e));
+    }
+  }); };
 
   const halt = useRef(quiet);
-  useEffect(() => { halt.current = quiet; });
+  const hello = useRef(greet);
+  useEffect(() => { halt.current = quiet; hello.current = greet; });
+  // 들어오면 봄이가 먼저 인사하고 묻는다.
+  useEffect(() => {
+    const wait = setTimeout(() => { if (!greeted.current) hello.current(); }, HELLO_WAIT);
+    return () => clearTimeout(wait);
+  }, []);
+  // 말씀이 늘어나도 대화 칸이 보이게 따라간다.
+  const talking = !!speech.live;
+  useEffect(() => { panel.current?.scrollIntoView({ block: "nearest" }); }, [step, saying, sorting, speech.on, talking, stop]);
   useEffect(() => {
     const pop = (e: PopStateEvent) => {
-      const n = (e.state as { step?: number } | null)?.step ?? 0;
       halt.current();
-      if (n === LAST) fixing.current = false;
-      now.current = n; missed.current = 0;
-      setSorting(false); setStop(""); setStep(n);
+      if (joined.current) return location.assign(after); // 이미 회원이 되셨다
+      now.current = (e.state as { step?: number } | null)?.step ?? 0;
+      missed.current = 0;
+      setSorting(false); setStop(""); setLead(""); setStep(now.current);
     };
     addEventListener("popstate", pop);
     return () => removeEventListener("popstate", pop);
-  }, []);
+  }, [after]);
 
-  const answer = answers(f);
-  const next = () => {
-    if (step < LAST) {
-      if (speech.on && speech.live) return speech.stop(); // 말씀하시던 중이면 거기까지 적고 넘어간다
-      if (!answer[step]) return setStop(LOST[step]);
-      quiet();
-      return forward();
-    }
-    act(async () => {
-      try {
-        await api("POST", "members", { ...f, over65: f.over65 === true });
-        markHere();
-        location.assign(after);
-      } catch (e) {
-        const text = message(e);
-        // 별명이 겹치면 별명만 다시 여쭙고 돌아온다.
-        if (text.includes("별명")) { quiet(); fixing.current = true; jump(NICK); say(text, listen); }
-        setStop(text);
-      }
-    });
-  };
-
-  const q = ASKS[step];
-  // 예시에서 여러 개를 고르는 칸. 말씀하셔서 새로 생긴 분류도 함께 보여준다.
-  const several = (k: "interests" | "relation", list: string[], note: string, max = Infinity) => (
-    <div key={k} className="flex flex-col gap-3">
-      <p className="text-center">{note}</p>
-      <div className={GRID}>{[...new Set([...list, ...f[k]])].map((t) => { const on = f[k].includes(t); return <Cell key={t} on={on} label={t} disabled={!on && f[k].length >= max} onClick={() => set({ [k]: on ? f[k].filter((x) => x !== t) : [...f[k], t] })} />; })}</div>
-    </div>
-  );
-  const byHand = [
-    null, // 나이는 늘 큰 칸으로 고른다
-    <input key="n" id="nick" aria-label="별명" className="field text-center text-[1.2rem]" maxLength={10} placeholder="예: 해운대댁" value={f.nick} onChange={(e) => set({ nick: e.target.value })} />,
-    several("interests", LIKE_EXAMPLES, "세 개까지 고르셔도 돼요.", 3),
-    <select key="g" id="gu" aria-label="사는 시·군·구" className="field" value={f.gu} onChange={(e) => set({ gu: e.target.value })}><option value="">골라 주세요</option>{[...new Set([...GUS, ...(f.gu ? [f.gu] : [])])].map((g) => <option key={g}>{g}</option>)}</select>,
-    several("relation", RELATIONS, "여러 개 고르셔도 돼요."),
-  ];
+  const pulse = <span className="pulse size-4 shrink-0 rounded-full bg-current" />;
+  const bar = "flex items-center gap-3 border-t-2 border-sun pt-3 text-[1.2rem] font-extrabold";
   return (
-    <>
-      {step === LAST ? null : (
-        <div className="head flex-row! items-center justify-center gap-3!">
-          <BuddyFace className="size-16 shrink-0" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="또봄" width={484} height={447} className="h-[3rem] w-auto" />
+    // cursor-pointer: 아이폰은 이것이 있어야 버튼이 아닌 곳을 누른 것도 알려 준다
+    <div className={`page relative isolate grow gap-4! overflow-clip bg-[#7d9c48] pt-0! [--w:min(100vw,30rem)] ${idle ? "cursor-pointer" : ""}`} onClick={tap}>
+      <Scene />
+      <div ref={panel} className="flex scroll-my-6 flex-col gap-3 rounded-3xl border-3 border-sun bg-butter/94 px-5 pt-3 pb-4 shadow-[0_4px_14px_rgb(42_38_32/.25)]">
+        <p className="font-bold text-umber">AI 말동무 {BUDDY.name}</p>
+        <div>
+          {step < DONE && (lead || !step) ? <p className="text-[1.2rem] leading-snug font-bold">{lead || HELLO}</p> : null}
+          <h1 ref={title} tabIndex={-1} className="text-[1.35rem]! leading-snug! outline-none!" style={{ boxShadow: "none" }}>{step < DONE ? ASKS[step].title : welcome(f.nick)}</h1>
         </div>
-      )}
-      <form className={`page grow bg-white! ${step === LAST ? "" : "sheet"}`} onSubmit={(e) => { e.preventDefault(); if (!sorting) next(); }}>
-        <p className="text-center font-bold text-soft">{step < LAST ? `질문 ${step + 1} / ${LAST}` : "마지막 확인"}</p>
-        <h1 ref={title} tabIndex={-1} className="text-center text-balance outline-none!" style={{ boxShadow: "none" }}>{step < LAST ? q.title : "이렇게 적었어요"}</h1>
-        {step < LAST ? (
-          <>
-            {step || after === "/" ? null : <p className="rounded-2xl bg-butter p-4 text-center font-bold">이웃과 만나려면 가입이 필요해요.</p>}
-            <div className="flex flex-col gap-3">
-              {step === AGE ? (
-                <>
-                  <Tile icon="yes" label="네" note="만 65세 이상이에요" tall on={f.over65 === true} onClick={() => old(true)} />
-                  <Tile icon="no" label="아니요" note="만 65세가 안 됐어요" dark tall on={f.over65 === false} onClick={() => old(false)} />
-                  <p className="text-center">‘네’를 누르면 마이크가 켜져요. 말로 하셔도, 글로 적으셔도 돼요.</p>
-                </>
-              ) : (
-                <>
-                  {/* 칸을 누르면 소리와 마이크를 멈춘다 */}
-                  <fieldset disabled={sorting} className="flex min-w-0 flex-col gap-3 rounded-3xl bg-butter p-5" onFocus={quiet} onClick={quiet}>
-                    <p className="text-center font-bold text-umber">{step === NICK ? "직접 적으셔도 돼요" : "직접 고르셔도 돼요"}</p>
-                    {byHand[step]}
-                  </fieldset>
-                  {sorting ? <Panel icon="pen" label="말씀을 나눠 적고 있어요" />
-                    : saying ? <Tile icon="sound" label="바로 말하기" note="질문을 읽고 있어요" dark onClick={speak} />
-                    : speech.on ? <Panel icon="mic" label="듣고 있어요" live><p className="mt-1 leading-snug">{speech.live || <span className="text-soft">{q.hint}</span>}</p></Panel>
-                    : <Tile icon="mic" label="말하기" note={q.hint} dark onClick={speak} />}
-                  <Tile icon="next" label="다음" note="다음 질문으로 가요" />
-                </>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <dl className="flex flex-col gap-3 rounded-3xl bg-butter p-5">
-              {["나이", "별명", "좋아하는 것", "사는 곳", "만나고 싶은 친구"].map((k, i) => (
-                <div key={k}><dt className="text-soft">{k}</dt><dd className="text-[1.1rem] font-extrabold break-all text-umber">{answer[i]}</dd></div>
-              ))}
-            </dl>
-          </>
-        )}
-        <Problem text={stop} />
-        <div className="mt-auto flex flex-col gap-2">
-          {step === LAST ? <><button type="button" className="btn min-h-24! w-full bg-bark text-[max(19px,min(1.5rem,9vw))]! text-white active:bg-umber" disabled={busy} onClick={rename}>별명을 바꿀래요</button><button className="btn main mt-2 min-h-24! w-full text-[max(19px,min(1.5rem,9vw))]!" disabled={busy}>또봄 들어가기</button></> : null}
-          {step && step < LAST && !sorting ? <button type="button" className="btn plain self-start" onClick={() => history.back()}>이전</button> : null}
-          {step ? null : <Link className="btn plain self-start" href="/" onClick={markHere}>가입하지 않고 둘러보기</Link>}
-        </div>
-        {step === 0 && users.length ? (
-          // 시연용 가상 회원. 첫 화면에 있던 회원 고르기를 여기로 옮겼다.
-          <details className="text-soft">
-            <summary className="flex min-h-12 cursor-pointer items-center font-bold">시연용: 가상 회원으로 보기</summary>
-            <div className="flex flex-col gap-2 pt-2">
-              <Problem text={picking} />
-              {users.map((u) => <button key={u.id} type="button" className="btn line" onClick={() => api("POST", "demo/enter", { id: u.id }).then(markHere).then(() => location.assign(u.id === 9 ? "/admin" : after), (e) => setPicking(message(e)))}>{u.nick}</button>)}
-              <Confirm label="시연 자료 처음으로 되돌리기" ask="시연 중 만든 이야기와 녹음이 모두 지워져요. 되돌릴까요?" yes="되돌릴게요" onYes={async () => { await api("POST", "demo/reset", {}); location.assign("/"); }} leaves />
-            </div>
-          </details>
-        ) : null}
-      </form>
-    </>
+        {stop ? <div className="rounded-xl bg-white"><Problem text={stop} /></div> : null}
+        {speech.live ? <div className="border-t-2 border-sun pt-3"><p className="font-bold text-umber">내 말씀</p><p>{speech.live}</p></div> : null}
+        {sorting || busy ? <p role="status" className={`${bar} text-umber`}>{pulse}{`${BUDDY.name}가 적고 있어요`}</p> : null}
+        {speech.on ? <p role="status" className={`${bar} text-coral`}>{pulse}{speech.ready ? "지금 말씀하세요" : "마이크를 켜고 있어요"}</p> : null}
+        {speech.on && !speech.live && step < DONE ? <p>예: {ASKS[step].hint}</p> : null}
+        {idle && started ? <p role="status" className="border-t-2 border-sun pt-3 font-bold">{TAP}</p> : null}
+      </div>
+      {step === AGE && users.some((u) => u.id === 1) ? <button type="button" className="btn line" disabled={busy} onClick={(e) => { e.stopPropagation(); visit(); }}>가상 회원으로 보기</button> : null}
+    </div>
   );
 }
