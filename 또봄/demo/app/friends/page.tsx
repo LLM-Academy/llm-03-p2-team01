@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Portrait from "@/components/portrait";
 import { useMe } from "@/components/shell";
 import { api, Confirm, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
@@ -51,9 +51,12 @@ export default function FriendsPage() {
   const { data, error, reload } = useApi<Friends>("friends", 5000);
   const [open, setOpen] = useState(false);
   const [made, setMade] = useState(""); // 방금 친구가 된 이웃
+  const [byName, setByName] = useState(true);
   const [blocked, setBlocked] = useState(false);
   const { busy, error: problem, act } = useAction();
   if (!data) return <Loading error={error} reload={reload} />;
+  // 서버는 최근에 친구가 된 순서로 보낸다. 처음에는 별명의 가나다순으로 보여준다.
+  const friends = byName ? [...data.friends].sort((a, b) => a.user.nick.localeCompare(b.user.nick, "ko")) : data.friends;
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1) setOpen(false); refresh(); await reload(); });
   return (
     <div className="page">
@@ -77,10 +80,21 @@ export default function FriendsPage() {
       ) : null}
       <Problem text={problem} />
       <section aria-label="친구 목록" className="-mt-3">
-        {data.friends.length ? (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+          <p className="text-[1.15rem] font-extrabold text-umber">친구<span className="mx-2 font-normal text-wheat" aria-hidden="true">|</span>{friends.length}명</p>
+          <div role="group" aria-label="친구 순서" className="flex flex-wrap items-center">
+            {[true, false].map((name) => (
+              <Fragment key={String(name)}>
+                {name ? null : <span className="mx-1 text-wheat" aria-hidden="true">|</span>}
+                <button className={`min-h-12 rounded-xl px-2 text-[max(19px,.95rem)] ${byName === name ? "bg-honey font-extrabold text-ink" : "text-soft underline underline-offset-4"}`} aria-pressed={byName === name} onClick={() => setByName(name)}>{name ? "가나다 순" : "친구추가 순"}</button>
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        {friends.length ? (
           // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 편지함과 같은 선으로 나눈다. 누르면 바로 대화방으로 간다.
           <ul className="-mx-5 border-y border-line bg-white">
-            {data.friends.map((c) => (
+            {friends.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 border-b border-line px-5 py-1 last:border-0">
                 <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
                   <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
