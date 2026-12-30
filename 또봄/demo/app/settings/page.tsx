@@ -30,11 +30,11 @@ export default function Settings() {
       <h1>설정</h1>
       {me.admin ? <p>운영자 계정에는 회원 설정이 없어요.</p> : (
         <>
-          {/* 내 정보, 자녀 연락처 등록, 나의 인생 이야기까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 10.4rem은 제목과 하단 메뉴의 높이다. */}
+          {/* 내 정보, 자녀 안부 알림, 나의 인생 이야기까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 10.4rem은 제목과 하단 메뉴의 높이다. */}
           <div className="-mt-2 flex min-h-[calc(100svh-10.4rem-env(safe-area-inset-bottom))] flex-col gap-3">
           <section aria-label="내 정보" className="card gap-3!">
             <div className="flex items-center gap-4">
-            <div className="aspect-square w-[min(6rem,36%)] shrink-0 overflow-hidden rounded-3xl [&_svg]:size-full"><Portrait who={me} photo={me.photo} /></div>
+            <div className="aspect-square w-[min(6rem,36%)] shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={me} photo={me.photo} /></div>
             <h2 className="min-w-0 text-[1.5rem]! break-all">{me.nick} 님</h2>
             </div>
             <dl className="flex w-full flex-col gap-1.5">{info.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 border-t border-line pt-1.5 leading-snug"><dt className="text-soft">{k}</dt><dd className="ml-auto text-right font-bold">{v || "아직 적지 않았어요"}</dd></div>)}</dl>
@@ -42,11 +42,11 @@ export default function Settings() {
             <button className="btn line w-full" onClick={() => { setSaved(false); setEditing(true); }}>내 정보 고치기</button>
             {editing ? <ProfilePopup key={me.id} me={me} onChange={refresh} onClose={() => setEditing(false)} onSaved={() => setSaved(true)} /> : null}
           </section>
-          <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! text-[max(19px,min(1.35rem,7vw))] shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
+          <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
             <span className="grid size-[min(3.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12.5 21h3" /></svg></span>
-            자녀 연락처 등록
+            자녀 안부 알림
           </Link>
-          <Link href="/book" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! text-[max(19px,min(1.35rem,7vw))] shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
+          <Link href="/book" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
             <span className="grid size-[min(3.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 7c-3-2-6-2.500-10-2.500V21c4 0 7 .5 10 2.500 3-2 6-2.500 10-2.500V4.500C20 4.500 17 5 14 7zM14 7v16.500" /></svg></span>
             나의 인생 이야기
           </Link>

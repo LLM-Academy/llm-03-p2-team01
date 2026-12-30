@@ -52,7 +52,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
   return (
     <>
       {/* 양옆에 화살표 자리를 25px씩 비운다. 컴퓨터처럼 넓고 낮은 화면에서는 카드 폭을 화면 높이에 맞춰 줄인다. */}
-      <article className="relative mx-auto w-[calc(100%-50px)] max-w-[400px] @min-[22rem]:max-w-[min(400px,43svh)] rounded-3xl bg-white shadow-[0_4px_16px_rgb(84_80_69/.22)]">
+      <article className="relative mx-auto w-[calc(100%-50px)] max-w-[400px] @min-[22rem]:max-w-[min(400px,43svh)] rounded-3xl bg-white shadow-[0_2px_10px_rgb(84_80_69/.08)]">
         <div ref={box} data-photo className="relative overflow-hidden rounded-t-3xl">
           {/* 그림은 정사각형 그대로 두고 아래쪽만 자른다. 올린 사진은 자리에 맞춰 채운다. */}
           <div className={who.photo ? "size-full" : "aspect-square w-full"}><Portrait who={who} photo={who.photo} /></div>
@@ -72,7 +72,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
       {/* 글자를 크게 키우면 버튼이 화면을 덮으므로 아래에 붙이지 않는다. */}
       <div className="contents @max-[12rem]:*:static @max-[12rem]:*:mt-0">
         <Pinned>
-          <div ref={bar}><button className="btn main w-full px-2! leading-tight whitespace-nowrap text-[max(19px,min(1.5rem,11vw))]" disabled={busy} onClick={onAsk}>친구 요청</button></div>
+          <div ref={bar}><button className="btn main big w-full px-2! leading-tight whitespace-nowrap" disabled={busy} onClick={onAsk}>친구 요청</button></div>
         </Pinned>
       </div>
     </>
@@ -98,18 +98,18 @@ export default function Meet() {
   });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
-    <div className="page @container grow gap-3! overflow-x-clip pt-3! pb-0!">
+    <div className="page @container grow gap-3! overflow-x-clip pb-0!">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h1>새 이웃 만나기</h1>{who ? <p className="font-bold text-soft" aria-label={`${data.picks.length}명 중 ${at + 1}번째`}>{at + 1} / {data.picks.length}</p> : null}</div>
       {sent ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{sent} 님께 친구 요청을 보냈어요. 수락하시면 친구가 돼요.</p> : null}
       {!me.verified ? <Gate /> : !data.on ? (
-        <div className="card"><p>이웃 소개를 켜시면 비슷한 이웃을 한 분씩 보여 드려요. 내 별명과 관심사, 올린 사진도 이웃에게 보여요.</p><Link href="/settings" className="btn main">설정에서 켜기</Link></div>
+        <div className="card"><p>이웃 소개를 켜시면 비슷한 이웃을 한 분씩 보여 드려요. 내 별명과 관심사, 올린 사진도 이웃에게 보여요.</p><Link href="/settings" className="btn main big">설정에서 켜기</Link></div>
       ) : who ? (
         <Card key={who.id} who={who} note={sent} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} busy={busy} problem={problem} onAsk={() => ask(who)} />
       ) : (
         <div className="card">
           <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : "오늘은 소개할 이웃이 더 없어요"}</h2>
           <p>하루에 세 분까지 소개해 드려요. 내일 다시 들러 주세요.</p>
-          {data.picks.length ? <button className="btn main" onClick={() => move(0)}>처음부터 다시 보기</button> : null}
+          {data.picks.length ? <button className="btn main big" onClick={() => move(0)}>처음부터 다시 보기</button> : null}
           {me.photo ? null : <Link href="/settings" className="btn line">내 사진 올리기</Link>}
         </div>
       )}

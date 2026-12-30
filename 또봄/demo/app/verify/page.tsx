@@ -49,7 +49,7 @@ function Camera({ onShot, onClose }: { onShot: (c: HTMLCanvasElement) => void; o
       <p className="text-center font-bold">신분증이 네모 안에 꽉 차게 맞춰 주세요. 뒷자리는 손가락으로 가려 주세요.</p>
       <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} className="aspect-[1.585] w-full rounded-2xl border-4 border-sun bg-umber object-cover" />
       <Problem text={error} />
-      <button className="btn main text-[1.2rem]" disabled={!ready} onClick={() => { const v = video.current!; onShot(draw(v, v.videoWidth, v.videoHeight, true)); }}>사진 찍기</button>
+      <button className="btn main big" disabled={!ready} onClick={() => { const v = video.current!; onShot(draw(v, v.videoWidth, v.videoHeight, true)); }}>사진 찍기</button>
       <button className="btn plain" onClick={onClose}>그만두기</button>
     </>
   );
@@ -120,7 +120,7 @@ export default function Verify() {
       <div className="page">
         <h1>{me.idOff ? "시연에서는 건너뛰어요" : me.verified ? "본인 확인을 마쳤어요" : "신분증을 확인하고 있어요"}</h1>
         <p role="status">{me.idOff ? "발표용 데모에서는 본인 확인 없이 모든 기능을 쓰실 수 있어요." : me.verified ? "이제 이웃에게 이야기를 남기고 친구가 되실 수 있어요." : "운영자가 확인하면 바로 쓰실 수 있어요. 그동안 이웃 이야기를 들어 보세요."}</p>
-        <button className="btn main" onClick={leave}>{me.verified ? "이어서 하기" : "돌아가기"}</button>
+        <button className="btn main big" onClick={leave}>{me.verified ? "이어서 하기" : "돌아가기"}</button>
       </div>
     );
   }
@@ -134,7 +134,7 @@ export default function Verify() {
           <p className="font-bold">{shot.found ? "뒷자리를 까맣게 가렸어요. 일곱 숫자가 모두 가려졌는지 꼭 봐 주세요. 보이는 숫자가 있으면 그 자리를 눌러 주세요." : "번호를 찾지 못했어요. 사진에서 주민번호 뒷자리를 눌러 까맣게 가려 주세요."}</p>
           <canvas ref={view} role="img" aria-label="뒷자리를 가린 신분증 사진" onPointerDown={mark} className="w-full rounded-2xl border-2 border-line" />
           <Problem text={error} />
-          <button className="btn main" disabled={busy || !(shot.found || marks)} onClick={send}>뒷자리가 안 보여요, 보내기</button>
+          <button className="btn main big" disabled={busy || !(shot.found || marks)} onClick={send}>뒷자리가 안 보여요, 보내기</button>
           <button className="btn line" disabled={busy} onClick={dismiss}>다시 찍기</button>
         </>
       ) : !me.agreed ? (
@@ -145,7 +145,7 @@ export default function Verify() {
           <p className="font-bold">아래는 고르지 않아도 돼요</p>
           <Check id="meet" on={agreed.meet} label="비슷한 이웃을 서로 소개받을래요. 내 별명과 관심사, 올린 사진이 이웃에게 보여요." onClick={() => setAgreed({ ...agreed, meet: !agreed.meet })} />
           <Problem text={stop || error} />
-          <button className="btn main" disabled={busy} onClick={() => { if (!agreed.share || !agreed.card) return setStop("위의 두 가지에 동의하셔야 이웃과 이야기하실 수 있어요."); setStop(""); act(async () => { await api("POST", "me/agree", agreed); refresh(); }); }}>동의하고 계속하기</button>
+          <button className="btn main big" disabled={busy} onClick={() => { if (!agreed.share || !agreed.card) return setStop("위의 두 가지에 동의하셔야 이웃과 이야기하실 수 있어요."); setStop(""); act(async () => { await api("POST", "me/agree", agreed); refresh(); }); }}>동의하고 계속하기</button>
         </>
       ) : (
         <>
@@ -156,7 +156,7 @@ export default function Verify() {
           <Problem text={stop} />
           {open ? <p className="rounded-2xl bg-butter px-4 py-3 font-bold text-umber">누구나 보는 시연용이라 실제 신분증은 받지 않아요. 견본으로 해 보세요.</p> : (
             <>
-              <button className="btn main" onClick={() => { setStop(""); setStage("camera"); }}>신분증 찍기</button>
+              <button className="btn main big" onClick={() => { setStop(""); setStage("camera"); }}>신분증 찍기</button>
               <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">사진첩에서 고르기
                 <input id="id-photo" type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
               </label>

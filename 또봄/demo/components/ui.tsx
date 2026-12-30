@@ -116,9 +116,9 @@ const FACES = ["#60584c", "#a0522d", "#5b6275", "#7d6212", "#4d6b66", "#8f5562"]
 export function House({ who, size = 56, square }: { who: Person; size?: number; square?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-      <rect width="52" height="52" rx={square ? 0 : 26} fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
+      <rect width="52" height="52" rx={square ? 0 : 19.8} fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
       <path d="M12 21 26 10l14 11" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <text x="26" y="40" textAnchor="middle" fontSize="18" fontWeight="800" fill="#fff">{who.nick[0]}</text>
+      <text x="26" y="40" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff">{who.nick[0]}</text>
     </svg>
   );
 }
@@ -174,9 +174,8 @@ export const wakeVoice = () => { stopSound(); if ("speechSynthesis" in window) s
 // 긴 글을 한 번에 읽으면 중간에 멎는 브라우저가 있어 문장이나 낱말 사이에서 나눠 읽는다.
 const pieces = (text: string) => (text.match(/[\s\S]{1,120}[.!?\n](?=\s|$)|[\s\S]{1,120}(?=\s|$)|[\s\S]{1,120}/g) ?? []).map((t) => t.trim()).filter(Boolean);
 // auto: 화면이 열리고 그 시간(ms)이 지나면 바로 읽는다. 편지를 눌러 펼쳤을 때와 봄이가 인생 이야기에 적은 글을 보여줄 때만 쓴다.
-// onChange: 소리가 나기 시작하거나 멎을 때마다 부른다(노래잔치에서 캐릭터를 움직인다).
 // onEnd: 멈추지 않고 끝까지 읽었을 때만 부른다. speaker: 말풍선 옆에 두는 스피커 모양.
-export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto, speaker = false, onStart, onEnd, onChange }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: number; speaker?: boolean; onStart?: () => void; onEnd?: () => void; onChange?: (on: boolean) => void }) {
+export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto, speaker = false, onStart, onEnd }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: number; speaker?: boolean; onStart?: () => void; onEnd?: () => void;}) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
   const stop = useRef<(() => void) | undefined>(undefined);
@@ -196,7 +195,6 @@ export function Listen({ text, voice, src, label = "듣기", className = "line",
       ended = true;
       halt();
       setOn(false);
-      onChange?.(false);
       if (stopCurrent === done) stopCurrent = undefined;
     };
     const finish = () => { if (!ended) { done(); whenDone.current?.(); } };
@@ -223,7 +221,6 @@ export function Listen({ text, voice, src, label = "듣기", className = "line",
     }
     stop.current = stopCurrent = done;
     setOn(true);
-    onChange?.(true);
     onStart?.();
   };
   const first = useRef(play);

@@ -45,7 +45,7 @@ export default function Book() {
   );
   return (
     <div className="page">
-      <h1 className="sr-only">나의 인생 이야기</h1>
+      <h1>나의 인생 이야기</h1>
       {page ? (
         <>
           <Sheet page={page} />

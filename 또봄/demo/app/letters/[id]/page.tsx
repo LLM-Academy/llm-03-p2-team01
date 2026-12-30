@@ -74,7 +74,7 @@ function RoomSheet({ user, id, panel, setPanel }: { user: Person; id: string; pa
         {panel.step === "block" ? <Ask title={`${user.nick} 님을 차단할까요?`} yes="차단하기" onYes={async () => { await api("POST", "blocks", { userId: user.id }); done(); }} onNo={dismiss} /> : null}
         {panel.step === "leave" ? <Ask title="대화방에서 나갈까요?" yes="나가기" onYes={async () => { await api("POST", `mailbox/${id}/leave`, {}); done(); }} onNo={dismiss} /> : null}
         <Problem text={error} />
-        {asking ? null : <button className="btn bg-butter text-[1.15rem] text-umber" onClick={dismiss}>닫기</button>}
+        {asking ? null : <button className="btn bg-butter text-umber" onClick={dismiss}>닫기</button>}
       </div>
     </dialog>
   );
@@ -87,7 +87,7 @@ function Erase({ id, nick, onDone }: { id: number; nick: string; onDone: () => v
   useEffect(() => { if (open) spot.current?.scrollIntoView({ block: "center" }); }, [open]); // 하단 메뉴에 가리지 않게 한다
   return (
     <div ref={spot} className="flex w-full flex-col items-end gap-2">
-      <button className="btn plain text-[1.15rem]" aria-expanded={open} onClick={() => { if (open) dismiss(); else setOpen(true); }}>편지 지우기</button>
+      <button className="btn plain" aria-expanded={open} onClick={() => { if (open) dismiss(); else setOpen(true); }}>편지 지우기</button>
       {open ? <Ask title={`${nick}님한테도 사라져요. 지울까요?`} yes="지우기" onYes={async () => { await api("DELETE", `letters/${id}`); onDone(); dismiss(); }} onNo={dismiss} /> : null}
     </div>
   );
@@ -202,7 +202,7 @@ export default function Letters() {
   if (writing) return (
     <div className="page">
       <h1>{user.nick} 님께 편지 쓰기</h1>
-      <Composer dictate letter tidy action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); }} />
+      <Composer letter tidy action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); }} />
     </div>
   );
 
@@ -245,7 +245,7 @@ export default function Letters() {
     <div className={`page grow gap-4! pb-12! ${SPRING}`}>
       <Spring />
       <div className="flex flex-col items-center gap-3 pt-2 text-center">
-        <span aria-hidden="true" className="size-24 overflow-hidden rounded-full border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} photo={null} square /></span>
+        <span aria-hidden="true" className="size-24 overflow-hidden rounded-[38%] border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} photo={null} square /></span>
         <h1>{user.nick} 님의 편지가 왔어요</h1>
       </div>
       <button className={`flex grow flex-col items-center justify-center gap-6 rounded-3xl px-5 py-6 text-[1.3rem] font-extrabold text-umber ${opening ? "opening card-fade" : ""}`} disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Cover seat={seat} to={me.nick} fly={fresh} />{problem ? <span className={PRESS}>편지를 눌러보세요!</span> : "편지를 열고 있어요…"}</button>
@@ -283,8 +283,8 @@ export default function Letters() {
                     <Top to={l.mine ? user.nick : me.nick} at={l.at} mine={l.mine} />
                     <p className={`text-[1.4rem] leading-[1.7em] whitespace-pre-wrap ${RULED} [--gap:1.7em] ${l.mine ? "[--rule:#ecd9a0]" : "[--rule:#e6dccb]"}`}>{l.text ?? "예전에 남긴 목소리"}</p>
                     <p className="text-right font-bold text-soft">- {l.mine ? "나" : user.nick} 올림</p>
-                    {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1.15rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
-                    {l.mine ? null : <button className="btn plain -my-2 -ml-2 self-start px-2! py-0! text-[max(19px,.95rem)] font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
+                    {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
+                    {l.mine ? null : <button className="btn plain -my-2 -ml-2 self-start px-2! py-0! font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
                   </article>
                 )}
                 {l.arrives ? <p className="px-2 text-right text-[1.05rem] font-bold text-soft">{arriveText(l.arrives)}에 도착해요</p> : null}
@@ -302,9 +302,9 @@ export default function Letters() {
           <Sealed width={150} />
           <h2 id="wait" role="status" className="text-balance">{user.nick} 님께 편지를 잘 보냈어요.</h2>
           {arrives ? <p className="font-bold text-umber">{arriveText(arrives)}에 도착해요.</p> : null}
-          <Link className="btn main w-full text-[1.15rem]" href="/memory">다른 이웃 소식 보기</Link>
+          <Link className="btn main big w-full" href="/memory">다른 이웃 소식 보기</Link>
         </section>
-      ) : <button className="btn main mt-auto text-[max(19px,min(1.55rem,8vw))] [&>svg]:size-[34px]" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
+      ) : <button className="btn main big mt-auto" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
     </div>
     </>
   );

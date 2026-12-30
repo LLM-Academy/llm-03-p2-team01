@@ -1,21 +1,4 @@
 export const INTERESTS = ["시장 나들이", "산책", "노래", "요리", "화초", "사진", "바둑·장기", "옛날이야기"];
-// 노래잔치에서 쓰는 내 캐릭터. 본인이 고른다. 옆 사람에게 잘리지 않고 머리부터 발끝까지 나오는 여섯 가지씩만 둔다. 그림은 public/character/full에 같은 이름으로 있다(design/character/cut_characters.cjs로 오려낸다). 처음부터 있던 다정한 모습은 이름 뒤에 아무것도 붙지 않는다.
-export const STYLES = { "": "다정한", "-classy": "점잖은", "-lively": "활기찬", "-trendy": "멋쟁이", "-hobby": "취미 많은", "-steady": "든든한" } as const;
-export const KINDS = { grandma: "할머니", grandpa: "할아버지" } as const;
-export type Kind = keyof typeof KINDS;
-export type Look = `${Kind}${keyof typeof STYLES}`;
-export const looksOf = (kind: Kind) => Object.entries(STYLES).map(([style, name]) => ({ look: `${kind}${style}` as Look, name }));
-// 캐릭터에 덧씌우는 꾸미기. 선글라스는 함께 쓰고 나머지는 할머니와 할아버지가 다르다. 머리에는 하나만 쓴다.
-export const DECOS = { sunglasses: "선글라스", fedora: "중절모", panama: "여름 모자", bowtie: "반짝이 넥타이", flower: "꽃모자", pin: "꽃핀", pearls: "진주 목걸이" } as const;
-export type Deco = keyof typeof DECOS;
-const DECOS_OF: Record<Kind, Deco[]> = { grandma: ["sunglasses", "flower", "pin", "pearls"], grandpa: ["sunglasses", "fedora", "panama", "bowtie"] };
-export const kindOf = (look: Look): Kind => (look.startsWith("grandma") ? "grandma" : "grandpa");
-export const decosFor = (look: Look) => DECOS_OF[kindOf(look)];
-const HEAD: Deco[] = ["fedora", "panama", "flower", "pin"];
-export const wear = (now: Deco[], d: Deco): Deco[] => (now.includes(d) ? now.filter((x) => x !== d) : [...now.filter((x) => !HEAD.includes(d) || !HEAD.includes(x)), d]);
-// 모르는 이름과 그 모습에 없는 꾸미기는 버리고 차례를 맞춘다. 머리에 쓰는 것이 둘이면 앞의 것만 남긴다.
-export const decosIn = (v: unknown, look: Look | null | undefined): Deco[] => (look ? decosFor(look) : []).filter((d) => Array.isArray(v) && v.includes(d)).filter((d, _, all) => !HEAD.includes(d) || d === all.find((x) => HEAD.includes(x)));
-export const LOOKS: Look[] = [...looksOf("grandma"), ...looksOf("grandpa")].map((l) => l.look);
 // 가입할 때와 설정에서 골라 보시라고 보여주는 취미 여섯 가지. 나머지는 말로 하시면 분류해 적는다.
 export const LIKE_EXAMPLES = ["시장 나들이", "산책", "노래", "요리", "화초", "바둑·장기"];
 export const RELATIONS = ["말벗", "취미 친구", "동네 친구", "산책 친구", "노래 친구", "밥 친구"];
@@ -35,7 +18,7 @@ export const CHEERS = { like: { face: "🌼", label: "꽃 한 송이" }, sad: { 
 export type Cheer = keyof typeof CHEERS;
 export const GUS = ["강서구", "금정구", "기장군", "남구", "동구", "동래구", "부산진구", "북구", "사상구", "사하구", "서구", "수영구", "연제구", "영도구", "중구", "해운대구"];
 export const REPORT_REASONS = ["돈·계좌·인증번호를 요구해요", "말이 불쾌해요", "다른 사람의 정보가 들어 있어요", "잘못된 정보 같아요", "정치 이야기예요", "그 밖의 이유"];
-export const MAX_MS: Record<string, number> = { talk: 60_000, festival: 90_000 };
+export const MAX_MS: Record<string, number> = { talk: 60_000 };
 export const MAX_BYTES = 10 * 1024 * 1024;
 // 급한 말씀에 보여주는 전화 안내
 export const HELP = {

@@ -29,9 +29,8 @@ export default function Games() {
     );
   }
   if (play === "photo") return <CardMaker onClose={() => { setPlay(null); scrollTo(0, 0); }} />;
-  // '뒤로'가 화면 위에 떠 있으므로 그 줄만큼 비우고 시작한다
   return (
-    <div className="page grow gap-4! pt-[calc(max(56px,2.8rem)+1.75rem)]!">
+    <div className="page grow gap-4!">
       <h1>놀이방</h1>
       {PLAYS.map((g) => (
         <button key={g.id} onClick={() => setPlay(g.id)} className={`flex min-h-40 min-w-0 grow flex-col items-center justify-center gap-3 rounded-3xl px-4 py-4 text-center shadow-[0_2px_10px_rgb(84_80_69/.08)] ${g.color}`}>

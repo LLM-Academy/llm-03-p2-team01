@@ -70,14 +70,13 @@ export async function narrow({ postId, box }) {
   await Promise.all(sizes.map(async (css, i) => {
     const p = await open(1, { viewport: { width: i ? 390 : 320, height: 700 } });
     const o = await open(9, { viewport: { width: i ? 390 : 320, height: 700 } });
-    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", box, "/festival", "/settings", "/demo", "/care", "/book", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
+    for (const [pg, url] of [...["/", "/buddy", "/meet", "/memory", "/welfare", "/scam", "/games", `/posts/${postId}`, "/people/1", "/friends", "/letters", "/inbox", box, "/settings", "/demo", "/care", "/book", "/verify", "/onboarding"].map((u) => [p, u]), [o, "/admin"]]) {
       if (url === "/onboarding") await talker(pg);
       await pg.goto(url);
       await pg.locator("h1, article, ol").first().waitFor();
       // 친구 요청 상자는 받은 요청이 있을 때만 펼칠 수 있다
       if (url === "/friends") for (const c of ["blocked", "finder"]) { const box = pg.locator(`[aria-controls=${c}]`); if (c === "blocked" || await box.count()) await box.click(); }
       if (url === "/memory") { await btn(pg, "이 주제로 이야기하기").waitFor(); if (i) await btn(pg, "글쓰기").click(); }
-      if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
       // 맨 윗줄은 홈에만 있고, '뒤로' 버튼은 어디에도 없다
       assert.equal(await pg.locator("header").count(), url === "/" ? 1 : 0, `${url} 맨 윗줄`);
       assert.equal(await pg.getByText("뒤로", { exact: true }).count(), 0, `${url} 뒤로`);
@@ -87,7 +86,7 @@ export async function narrow({ postId, box }) {
         if (!i) await shot(pg, "settings");
         // 사진과 이름, 그 아래 자녀 연락처와 맨 아래 떠나기만 먼저 보이고 나머지는 접혀 있다
         assert.equal(await pg.locator("details[open]").count(), 0);
-        if (i) assert.ok((await btn(pg, "내 정보 고치기").boundingBox()).y < (await pg.getByRole("link", { name: "자녀 연락처 등록" }).boundingBox()).y);
+        if (i) assert.ok((await btn(pg, "내 정보 고치기").boundingBox()).y < (await pg.getByRole("link", { name: "자녀 안부 알림" }).boundingBox()).y);
         for (const f of await pg.locator("details > summary").all()) await f.click();
         if (!i) await shot(pg, "settings-open");
         await btn(pg, "또봄 떠나기").waitFor();
@@ -125,7 +124,7 @@ export async function narrow({ postId, box }) {
       const broken = await pg.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((x) => x.decode().catch(() => {}))); return all.filter((x) => !x.naturalWidth).map((x) => x.src); });
       if (broken.length) problems.push(`${url}: 깨진 그림 ${broken.join(", ")}`);
       if (spill) problems.push(`${i ? "200%" : "320px"} ${url}: 버튼 밖으로 나온 그림 ${spill}개`);
-      if (["/", "/buddy", "/meet", "/festival", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
+      if (["/", "/buddy", "/meet", "/onboarding"].includes(url)) await shot(pg, `${url === "/" ? "home" : url.slice(1)}-${i ? "200" : "320"}`);
     }
   }));
   assert.deepEqual(problems, []);

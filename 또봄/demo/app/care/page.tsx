@@ -18,7 +18,7 @@ function Form({ onSaved }: { onSaved: () => Promise<unknown> }) {
       {check("agree", "하루 걸음 수를 안부 확인에 쓰고, 답이 없으면 자녀에게 알리는 데 동의해요.")}
       {check("told", "자녀에게 미리 이야기했어요.")}
       <Problem text={error} />
-      <button className="btn main" disabled={busy}>안부 알림 켜기</button>
+      <button className="btn main big" disabled={busy}>안부 알림 켜기</button>
     </form>
   );
 }
@@ -34,7 +34,7 @@ export default function CarePage() {
       <p>움직임이 거의 없는 날, 괜찮으신지 여쭤보고 답이 없으면 자녀에게 알려요.</p>
       {data.on ? (
         <>
-          <section className="flex flex-col gap-3 rounded-3xl border-2 border-bark bg-white p-5">
+          <section className="card gap-3!">
             <h2>안부 알림이 켜져 있어요</h2>
             <p>{data.name} · {data.phone.replace(/(\d{3})(\d{3,4})(\d{4})/, "$1-$2-$3")}</p>
             <p className="font-bold">오늘 걸음: {data.steps === null ? "아직 기록이 없어요" : `${data.steps.toLocaleString()}보`}</p>

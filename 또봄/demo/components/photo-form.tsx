@@ -23,7 +23,7 @@ export default function PhotoForm({ me, onSaved }: { me: Me; onSaved: () => void
       {src ? <img src={src} alt={next ? "고른 사진" : "지금 올라가 있는 내 사진"} className="aspect-square w-full rounded-2xl object-cover" /> : null}
       <p>{me.recommend ? "이웃 소개를 켠 이웃에게만 보여요." : "이웃 소개를 켜야 이웃에게 보여요."}</p>
       <Problem text={error} />
-      {next ? <button className="btn main" disabled={busy} onClick={save}>이 사진 올리기</button> : null}
+      {next ? <button className="btn main big" disabled={busy} onClick={save}>이 사진 올리기</button> : null}
       <label className="btn line cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral">{src ? "다른 사진 고르기" : "사진 고르기"}
         <input id="photo" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) act(async () => { const blob = await shrink(f); setNext({ blob, url: URL.createObjectURL(blob) }); }); }} />
       </label>

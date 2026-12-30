@@ -13,7 +13,7 @@ export default function Greet({ who, onDone, onCancel }: { who: Person; onDone: 
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-butter p-5">
       <h2>{who.nick} 님께 보낼 인사</h2>
-      <Composer dictate brief record={false} limit={200} audience={`${who.nick} 님만 볼 수 있어요.`} action="친구 요청 보내기" onSend={async (p) => { await api("POST", "connections", { userId: who.id, greeting: p.text }); dismiss(); onDone(); }} />
+      <Composer brief limit={200} audience={`${who.nick} 님만 볼 수 있어요.`} action="친구 요청 보내기" onSend={async (p) => { await api("POST", "connections", { userId: who.id, greeting: p.text }); dismiss(); onDone(); }} />
       <button className="btn plain" onClick={dismiss}>그만두기</button>
     </div>
   );
@@ -29,11 +29,11 @@ export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: 
   if (tie.state === "received") return <Link className="btn line" href="/friends"><Friend />친구 요청이 와 있어요</Link>;
   if (tie.state === "friend") return <Link className="btn line" href={`/letters/${tie.box}`} onClick={wakeVoice}><Envelope />편지함 열기</Link>;
   if (open) return <Greet who={who} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); onDone(); }} />;
-  return <button className="btn line" onClick={() => setOpen(true)}><Friend />친구 요청하기</button>;
+  return <button className="btn line" onClick={() => setOpen(true)}><Friend />친구 요청</button>;
 }
 
 // 이야기방에서는 인사말을 쓰지 않고 한 번에 요청한다. 받는 분이 어디서 보고 요청했는지 알 수 있게 정해 둔 인사가 함께 간다.
-const HELLO = "이야기방에서 글을 보고 반가워서 이웃 요청을 드려요.";
+const HELLO = "이야기방에서 글을 보고 반가워서 친구 요청을 드려요.";
 const CHIP = "inline-flex min-h-(--tall) shrink-0 items-center gap-1 rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber active:bg-butter";
 // 목록에서 이름 옆에 붙는 작은 버튼이라, 이름이 줄지 않게 그림을 뺀다.
 export function AddNeighbor({ who, tie, onDone }: { who: Person; tie: Tie; onDone: () => Promise<unknown> }) {
@@ -51,7 +51,7 @@ export function AddNeighbor({ who, tie, onDone }: { who: Person; tie: Tie; onDon
   };
   return (
     <>
-      <button type="button" className={CHIP} aria-label={`${who.nick} 님 이웃 추가`} disabled={busy} onClick={add}>이웃 추가</button>
+      <button type="button" className={CHIP} aria-label={`${who.nick} 님께 친구 요청`} disabled={busy} onClick={add}>친구 요청</button>
       {error ? <div className="w-full"><Problem text={error} /></div> : null}
     </>
   );

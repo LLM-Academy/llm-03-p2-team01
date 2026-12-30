@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
 import { api, Loading, Name, PostPhoto, Problem, Said, useAction, useApi, type Person, type PostView, type Voice } from "@/components/ui";
 
 type Rate = { num: number; den: number; unknown?: number };
-type Item = { photo?: number | null; id: number; title?: string; reason?: string; author: Person; text: string | null; voice: Voice };
-type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; ids: Item[]; unanswered: PostView[]; entries: Item[]; reports: Item[] };
+type Item = { photo?: number | null; id: number; reason?: string; author: Person; text: string | null; voice: Voice };
+type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; ids: Item[]; unanswered: PostView[]; reports: Item[] };
 const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number; note: string }) => {
   const v = r.den ? Math.round((r.num / r.den) * 100) : null;
   return (
@@ -20,7 +19,6 @@ const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number;
 export default function AdminPage() {
   const { data, error, reload } = useApi<Admin>("admin", 5000);
   const { busy, error: problem, act } = useAction();
-  const [notes, setNotes] = useState<Record<number, string>>({});
   if (!data) return <Loading error={error} reload={reload} />;
   const send = (method: string, path: string, b: object) => act(async () => { await api(method, path, b); await reload(); });
   const none = (list: unknown[], text: string) => (list.length ? null : <p className="pt-2 text-soft">{text}</p>);
@@ -43,12 +41,6 @@ export default function AdminPage() {
         <Gauge title="첫 답장 도달" r={data.metrics.firstReply} goal={60} note="첫 이야기를 올리고 48시간 안에 다른 회원의 답장을 받은 회원입니다." />
       </section>
       <section><h2>답장을 기다리는 이야기 {data.unanswered.length}개</h2>{none(data.unanswered, "모든 이야기에 답장이 있어요.")}{data.unanswered.map((p) => <div key={p.id} className="item"><Name who={p.author} at={p.at} /><PostPhoto post={p} /><Said text={p.text} voice={p.voice} /><Link className="btn line" href={`/posts/${p.id}`}>운영자로 답하기</Link></div>)}</section>
-      <section><h2>노래잔치 검토 {data.entries.length}개</h2>{none(data.entries, "검토할 작품이 없어요.")}{data.entries.map((e) => (
-        <div key={e.id} className="item"><Name who={e.author} /><p className="font-bold">{e.title}</p><Said text={e.text} voice={e.voice} />
-          <button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/entries/${e.id}`, { action: "approve" })}>승인하기</button>
-          <label className="flex flex-col gap-2 font-bold">보완할 내용<input id={`note-${e.id}`} className="field font-normal" value={notes[e.id] ?? ""} onChange={(x) => setNotes({ ...notes, [e.id]: x.target.value })} /></label>
-          <button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/entries/${e.id}`, { action: "revise", note: notes[e.id] })}>보완 요청하기</button>
-        </div>))}</section>
       <section><h2>신고 {data.reports.length}개</h2>{none(data.reports, "처리할 신고가 없어요.")}{data.reports.map((r) => <div key={r.id} className="item"><p className="font-bold text-coral">{r.reason}</p><Name who={r.author} />{/* eslint-disable-next-line @next/next/no-img-element */}
 {r.photo ? <img src={`/api/media/${r.photo}`} alt="신고된 사진" className="max-h-72 rounded-2xl object-contain" /> : null}<Said text={r.text} voice={r.voice} /><button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "hide" })}>내용 숨기기</button><button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "dismiss" })}>문제없음</button></div>)}</section>
       <Link href="/demo" className="btn line">회원 바꾸기</Link>

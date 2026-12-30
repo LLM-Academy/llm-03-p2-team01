@@ -6,7 +6,7 @@ import { api, Confirm, House, PostPhoto, Said, type Person, type PostView } from
 
 const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
-// 누르면 그 사람이 올린 글을 모아 보는 화면으로 간다. 떠난 이웃과 운영자는 그 화면이 없다. 내 글에만 옆에 버튼 모양을 붙이고, 이웃의 글에는 그 자리에 이웃 추가를 둔다.
+// 누르면 그 사람이 올린 글을 모아 보는 화면으로 간다. 떠난 이웃과 운영자는 그 화면이 없다. 내 글에만 옆에 버튼 모양을 붙이고, 이웃의 글에는 그 자리에 친구 요청을 둔다.
 const See = () => <span className="inline-flex min-h-(--tall) shrink-0 items-center rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber">내 글 보기</span>;
 const about = (who: Person, me: number) => who.id === me ? "내가 올린 글 모아 보기" : `${who.nick} 님이 올린 글과 친구 요청`;
 
@@ -42,7 +42,7 @@ export function Story({ post: p, me, onDone, named = false }: { post: PostView; 
   const when = ago(p.at);
   const who = <><House who={p.author} size={52} /><span className="min-w-0 flex-1"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block leading-snug text-soft">{when}</span></span></>;
   return (
-    <article className="item border border-line p-4!">
+    <article className="item p-4!">
       {!named ? <p className="text-soft">{when}</p> : p.author.id && !p.author.admin ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href={`/people/${p.author.id}`} className="flex min-w-[min(7rem,100%)] flex-1 flex-wrap items-center justify-between gap-2" aria-label={about(p.author, me)}><span className="flex min-w-[min(7rem,100%)] flex-1 items-center gap-2.5">{who}</span>{mine ? <See /> : null}</Link>
