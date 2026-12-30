@@ -88,8 +88,8 @@ export async function narrow({ postId, box }) {
       if (url === "/friends") for (const c of ["blocked", "finder"]) { const box = pg.locator(`[aria-controls=${c}]`); if (c === "blocked" || await box.count()) await box.click(); }
       if (url === "/memory") { await btn(pg, "이 주제로 이야기하기").waitFor(); if (i) await btn(pg, "글쓰기").click(); }
       if (url === "/festival") { await btn(pg, "다정한").or(btn(pg, "할머니")).first().waitFor(); if (css) await pg.addStyleTag({ content: css }); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "모습 고르기 넘침"); await btn(pg, "다정한").or(btn(pg, "든든한")).first().click(); assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "꾸미기 넘침"); await btn(pg, "잔치 들어가기").click(); await pg.getByText("번째 무대").waitFor(); }
-      assert.equal(await pg.locator("header").count(), ["/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
-      const inner = !["/", "/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url); // 글자 200%에서는 이야기방의 글쓰기를 열어 본다
+      assert.equal(await pg.locator("header").count(), ["/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url) ? 0 : 1, `${url} 맨 윗줄`);
+      const inner = !["/", "/buddy", "/inbox", "/meet", "/friends", "/letters", "/settings", "/demo", "/admin", "/onboarding", "/book", "/games", "/welfare", box, ...(i ? [] : ["/memory"])].includes(url); // 글자 200%에서는 이야기방의 글쓰기를 열어 본다
       assert.equal(await pg.locator("header").getByText("뒤로").count(), inner ? 1 : 0, `${url} 뒤로`);
       if (url === "/settings") {
         assert.equal(await pg.locator("main button, main summary").last().textContent(), "또봄 떠나기"); // 맨 아래에 그대로 보인다

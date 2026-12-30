@@ -1,4 +1,4 @@
-// [게임방] 들어오면 `시작하기` 없이 바로 솜뭉치 톡톡이 시작한다. 사진 만들기는 완성할 때까지 숨겨 photo.mjs를 돌리지 않는다. 처음에는 시간 없는 연습 세 단계를 하고, 마치면 판과 남은 시간이 나온다. 연습은 건너뛸 수 있고 다음부터는 바로 시작한다. 맨 위 '뒤로'로 홈에 돌아간다
+// [게임방] 들어오면 `시작하기` 없이 바로 솜뭉치 톡톡이 시작한다. 사진 만들기는 완성할 때까지 숨겨 photo.mjs를 돌리지 않는다. 처음에는 시간 없는 연습 세 단계를 하고, 마치면 판과 남은 시간이 나온다. 연습은 건너뛸 수 있고 다음부터는 바로 시작한다. '뒤로' 버튼은 없고 아래 메뉴의 홈으로 나간다
 import assert from "node:assert/strict";
 import { btn, ok } from "./kit.mjs";
 
@@ -8,10 +8,10 @@ export async function games({ a: p }) {
   await p.waitForURL(/games/);
   assert.equal(await btn(p, "사진 만들기").count(), 0);
   assert.equal(await btn(p, "다른 게임 고르기").count(), 0);
-  const back = p.locator("header").getByText("뒤로");
   const g = p.frameLocator('iframe[title="솜뭉치 톡톡"]');
   // 시작하기를 누르지 않아도 바로 연습이 나온다: 셋 맞추기, 넷 맞추기, 특수 솜뭉치 누르기
   await g.getByText("연습 1 / 3").waitFor();
+  assert.equal(await p.locator("header").count(), 0);
   assert.equal(await g.getByRole("button", { name: "시작하기" }).count(), 0);
   const frame = p.frames().find((f) => f.url().includes("somtok"));
   const tap = async (n, cells) => {
@@ -135,7 +135,7 @@ export async function games({ a: p }) {
   await p.reload();
   await g.getByText(/^\d+초$/).waitFor();
   assert.equal(await g.getByText("연습 1 / 3").isVisible(), false);
-  await back.click();
+  await p.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
   await p.waitForURL((u) => u.pathname === "/");
-  ok("게임방 열기, 연습, 단계 넘어가기, 카드 뒤집기·번쩍 찾기·다음은 누구 보너스, 건너뛰기, 시작, 뒤로");
+  ok("게임방 열기, 연습, 단계 넘어가기, 카드 뒤집기·번쩍 찾기·다음은 누구 보너스, 건너뛰기, 시작, 홈으로 나가기");
 }
