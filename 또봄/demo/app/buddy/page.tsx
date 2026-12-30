@@ -23,6 +23,16 @@ const REST = "지금은 쉬고 계신가 봐요. 마이크를 끌게요. 또 이
 const OFFER = "들려주신 말씀은 화면에서 인생 이야기에 남기기를 누르시면 정리해 드려요.";
 const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
+// 이 화면에는 하단 메뉴가 없고, 왼쪽 위의 '뒤로'로 홈에 나간다(사용자가 2026-12-30에 요청). 화면을 내려도 같은 자리에 보인다.
+// 대화 화면이 방문 기록에 남지 않게 홈으로 바꿔 넣어, 홈에서 휴대폰 뒤로 가기를 눌러도 다시 열리지 않는다.
+const Back = () => (
+  <div className="sticky top-3 z-20 -mb-4 h-0">
+    <Link href="/" replace className="btn line -ml-2 gap-1.5! px-4! shadow-[0_2px_10px_rgb(42_38_32/.25)]">
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d="M17 5l-9 9 9 9" /></svg>뒤로
+    </Link>
+  </div>
+);
+
 // 들어오면 봄이가 먼저 소리로 인사한다. 봄이가 말을 마치면 마이크가 저절로 켜져 통화하듯 누르지 않고 말로만 주고받는다. 가장 최근에 주고받은 말만 보여준다.
 // 대화는 이 화면에만 있다. 서버에 저장하지 않으며 화면을 나가면 지워진다. 회원이 인생 이야기에 남기기를 누르고 적은 글을 확인한 것만 저장한다.
 export default function BuddyTalk() {
@@ -117,7 +127,7 @@ export default function BuddyTalk() {
     else if (quiet.current < NUDGES.length) say(NUDGES[quiet.current++](last), true);
     else { setResting(true); readAloud(REST); }
   }, { typing: false, pause: PAUSE });
-  // 새 말이나 칸이 하단 메뉴에 가리지 않게 따라 내려간다.
+  // 새 말이나 칸이 화면 아래로 잘리지 않게 따라 내려간다.
   useEffect(() => { if (asking || page) notice.current?.scrollIntoView({ block: "start" }); else if (lines.length || error || speech.on) foot.current?.scrollIntoView({ block: "end" }); }, [lines, waiting, error, asking, page, offer, speech.on]);
   const listen = (again = false) => {
     hush.current = false;
@@ -186,19 +196,21 @@ export default function BuddyTalk() {
   };
   const refuse = () => { refused.current = true; pause(); resume("알겠어요. 남기지 않을게요. 편하게 이야기해 주세요."); };
 
-  if (me.admin) return <div className="page"><h1>{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
+  if (me.admin) return <div className="page"><Back /><h1 className="pt-20">{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
   const said = lines.findLast((l) => l.me)?.text;
   const retry = !!error && !!lines.at(-1)?.me;
   return (
-    // 하단 메뉴의 둥근 모서리(1.5rem) 뒤까지 배경이 이어지게 그만큼 아래로 늘린다
-    <div className="page relative isolate -mb-6 grow gap-4! overflow-clip bg-[#7d9c48] pt-0! pb-10! [--w:min(100vw,30rem)]">
+    <div className="page relative isolate grow gap-4! overflow-clip bg-[#7d9c48] pt-0! pb-[calc(1rem+env(safe-area-inset-bottom))]! [--w:min(100vw,30rem)]">
       <h1 className="sr-only">{BUDDY.name}와 이야기하기</h1>
+      <Back />
       <div className="relative -z-10 -mx-5 min-h-[calc(var(--w)*.64)] grow" aria-hidden="true">
         {/* 늘어나는 칸을 바로 재면 크롬에서 높이가 0으로 나와, 그 안을 채운 칸으로 잰다 */}
         <div className="@container-size absolute inset-0">
           <div className={`absolute left-1/2 -translate-x-1/2 ${SCENE}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/character/bomi-scene.webp" alt="" width={864} height={2472} className="w-full max-w-none" />
+            {/* 안내가 길어 그림보다 화면이 길어지면 뒤집은 그림을 이어 붙여 풀밭이 끊기지 않게 한다 */}
+            <div className="absolute inset-x-0 top-full aspect-[864/2472] -scale-y-100 bg-[url(/character/bomi-scene.webp)] bg-cover" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/character/bomi-flower.webp" alt="" width={816} height={816} className={`rooted absolute ${FLOWER}`} />
           </div>
@@ -206,8 +218,8 @@ export default function BuddyTalk() {
       </div>
       {help ? <HelpCard help={help} /> : null}
       {asking ? (
-        // 제목부터 읽으시도록 화면 맨 위에 맞춘다
-        <div ref={notice} className="card scroll-mt-5 gap-3! p-4! leading-snug">
+        // 제목부터 읽으시도록 '뒤로' 바로 아래에 맞춘다
+        <div ref={notice} className="card scroll-mt-[calc(var(--tall)+1.5rem)] gap-3! p-4! leading-snug">
           <h2>이야기하기 전에 알려 드려요</h2>
           <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
           <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 {guest ? "" : "‘인생 이야기에 남기기’를 누르신 이야기만 남고, 나머지는 "}남기지 않아요.</p>
@@ -217,7 +229,7 @@ export default function BuddyTalk() {
           <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
         </div>
       ) : page ? (
-        <div ref={notice} className="card scroll-mt-5">
+        <div ref={notice} className="card scroll-mt-[calc(var(--tall)+1.5rem)]">
           <p className="font-bold text-umber">{BUDDY.name}가 이렇게 적었어요. 아직 남기지 않았어요.</p>
           <Listen text={page.text} auto={300} />
           <p className="whitespace-pre-line">{page.text}</p>
@@ -270,7 +282,7 @@ export default function BuddyTalk() {
             : <p role="status" className="border-t-2 border-sun pt-3 font-bold">{resting ? REST : `이어서 이야기하시려면 ‘다시 듣기’를 눌러 주세요.`}</p>}
         </section>
       )}
-      <div ref={foot} className="-mt-4 scroll-mb-36" />
+      <div ref={foot} className="-mt-4 scroll-mb-8" />
     </div>
   );
 }
