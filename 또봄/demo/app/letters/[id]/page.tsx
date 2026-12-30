@@ -260,8 +260,8 @@ export default function Letters() {
     {/* '뒤로' 없이 이름을 크게 두고, 오른쪽 끝에 차단하기와 나가기를 작게 붙인다. 이름은 다른 화면의 맨 윗줄보다 5포인트(6.67px) 크다. 글자를 크게 키워 한 줄에 들어가지 않으면 버튼이 다음 줄로 내려간다. */}
     <div className="sticky top-0 z-20 flex flex-wrap items-center justify-end gap-2 border-b-2 border-line bg-cream py-2 pr-3 pl-5">
       <h1 className="line-clamp-3 min-w-0 flex-[1_1_6.5rem] text-[calc(max(19px,min(1.05rem,5.2vw))+6.67px)]!">{user.nick} 님과의 편지함</h1>
-      <button className="btn min-h-[48px]! shrink-0 border-2 border-line bg-white px-2! py-0! text-[max(19px,.95rem)] leading-[1.1] text-coral" aria-haspopup="dialog" onClick={() => setPanel({ step: "block" })}>차단하기</button>
-      <button className="btn min-h-[48px]! shrink-0 border-2 border-line bg-white px-2! py-0! text-[max(19px,.95rem)] leading-[1.1] text-coral" aria-label="대화방 나가기" aria-haspopup="dialog" onClick={() => setPanel({ step: "leave" })}>나가기</button>
+      <button className="btn shrink-0 border-2 border-line bg-white px-2! py-0! text-[max(19px,.95rem)] leading-[1.1] text-coral" aria-haspopup="dialog" onClick={() => setPanel({ step: "block" })}>차단하기</button>
+      <button className="btn shrink-0 border-2 border-line bg-white px-2! py-0! text-[max(19px,.95rem)] leading-[1.1] text-coral" aria-label="대화방 나가기" aria-haspopup="dialog" onClick={() => setPanel({ step: "leave" })}>나가기</button>
     </div>
     <RoomSheet user={user} id={id} panel={panel} setPanel={setPanel} />
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
@@ -284,7 +284,7 @@ export default function Letters() {
                     <p className={`text-[1.4rem] leading-[1.7em] whitespace-pre-wrap ${RULED} [--gap:1.7em] ${l.mine ? "[--rule:#ecd9a0]" : "[--rule:#e6dccb]"}`}>{l.text ?? "예전에 남긴 목소리"}</p>
                     <p className="text-right font-bold text-soft">- {l.mine ? "나" : user.nick} 올림</p>
                     {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1.15rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
-                    {l.mine ? null : <button className="btn plain -my-2 -ml-2 min-h-[48px]! self-start px-2! py-0! text-[max(19px,.95rem)] font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
+                    {l.mine ? null : <button className="btn plain -my-2 -ml-2 self-start px-2! py-0! text-[max(19px,.95rem)] font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
                   </article>
                 )}
                 {l.arrives ? <p className="px-2 text-right text-[1.05rem] font-bold text-soft">{arriveText(l.arrives)}에 도착해요</p> : null}
@@ -304,7 +304,7 @@ export default function Letters() {
           {arrives ? <p className="font-bold text-umber">{arriveText(arrives)}에 도착해요.</p> : null}
           <Link className="btn main w-full text-[1.15rem]" href="/memory">다른 이웃 소식 보기</Link>
         </section>
-      ) : <button className="btn main mt-auto min-h-16! text-[max(19px,min(1.55rem,8vw))] [&>svg]:size-[34px]" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
+      ) : <button className="btn main mt-auto text-[max(19px,min(1.55rem,8vw))] [&>svg]:size-[34px]" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
     </div>
     </>
   );

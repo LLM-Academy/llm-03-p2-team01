@@ -128,7 +128,7 @@ function Today({ topic: t, onTell }: { topic: Topic; onTell?: () => void }) {
     <section aria-label="오늘의 이야깃거리" className="rounded-2xl bg-butter px-4 pb-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <p className="text-[.95rem] text-umber">오늘의 이야깃거리</p>
-        <button type="button" className="-mr-2 flex min-h-12 items-center gap-1 px-2 font-bold text-umber" onClick={close}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>닫기</button>
+        <button type="button" className="-mr-2 flex min-h-(--tall) items-center gap-1 px-2 font-bold text-umber" onClick={close}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>닫기</button>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="min-w-[min(7rem,100%)] flex-1 text-[1.05rem]!">{t.text}</h2>
@@ -187,7 +187,7 @@ export default function FreeRoom() {
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다
         <Pinned>
-          <button className="btn main w-full border-2 border-bark text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
+          <button className="btn main w-full border-2 border-bark py-1! text-[min(1.15rem,8vw)]" onClick={() => { setDone(false); setAdding(true); scrollTo(0, 0); }}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5M17.600 3.600a2 2 0 1 1 2.800 2.800L11.800 15H9v-2.800z" /></svg>글쓰기
           </button>
         </Pinned>

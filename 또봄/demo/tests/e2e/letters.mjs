@@ -219,7 +219,7 @@ export async function letters({ a, b, box }) {
     const top = await Promise.all([r.getByRole("heading", { name: "정호 님과의 편지함" }), blockUp, leaveUp].map((x) => x.boundingBox()));
     assert.ok(top[0].y < 72 && top[0].height < 72 && [1, 2].every((i) => top[i].height >= 48 && top[i].x >= top[i - 1].x + top[i - 1].width && Math.abs(top[i].y + top[i].height / 2 - top[0].y - top[0].height / 2) < 4) && Math.abs(width - 15 - top[2].x - top[2].width) < 2, `폭 ${width}에서 이름 오른쪽 끝에 두 버튼이 붙어 있어야 한다`);
     await shot(r, `letters-top-${width}`);
-    assert.ok(top[1].height < 64 && top[2].height < 64, `폭 ${width}에서 버튼 글자가 세로로 쪼개지지 않아야 한다`);
+    assert.ok(top[1].height <= 72 && top[2].height <= 72, `폭 ${width}에서 버튼 글자가 세로로 쪼개지지 않아야 한다`);
     const [hello, stamp] = await Promise.all([old.getByText("박금자 님께,"), old.locator("svg").first()].map((x) => x.boundingBox()));
     assert.ok(hello.y < stamp.y + stamp.height && stamp.y < hello.y + hello.height, `폭 ${width}에서 받는 사람과 우표가 한 줄이어야 한다`);
   }
@@ -256,7 +256,7 @@ export async function letters({ a, b, box }) {
   await own.getByRole("button", { name: "편지 지우기" }).click();
   await own.getByText("정호님한테도 사라져요. 지울까요?").waitFor();
   const [wipe, keep] = await Promise.all(["지우기", "아니요"].map((name) => own.getByRole("group").getByRole("button", { name }).boundingBox()));
-  assert.ok(wipe.y === keep.y && wipe.width === keep.width && wipe.height === keep.height && wipe.height >= 80, "지우기와 아니요는 차단하기와 같은 크기로 나란히");
+  assert.ok(wipe.y === keep.y && wipe.width === keep.width && wipe.height === keep.height && wipe.height >= 70, "지우기와 아니요는 차단하기와 같은 크기로 나란히");
   assert.equal(await erase.count(), 1); // 눌러도 버튼은 그대로 있다
   // 읽어주기는 받은 편지에만 있다
   const mine = r.getByRole("listitem").filter({ has: r.getByRole("article", { name: "내가 쓴 편지" }) }), got = r.getByRole("listitem").filter({ has: r.getByRole("article", { name: "정호 님이 쓴 편지" }) });

@@ -49,7 +49,7 @@ function Camera({ onShot, onClose }: { onShot: (c: HTMLCanvasElement) => void; o
       <p className="text-center font-bold">신분증이 네모 안에 꽉 차게 맞춰 주세요. 뒷자리는 손가락으로 가려 주세요.</p>
       <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} className="aspect-[1.585] w-full rounded-2xl border-4 border-sun bg-umber object-cover" />
       <Problem text={error} />
-      <button className="btn main min-h-20! text-[1.2rem]" disabled={!ready} onClick={() => { const v = video.current!; onShot(draw(v, v.videoWidth, v.videoHeight, true)); }}>사진 찍기</button>
+      <button className="btn main text-[1.2rem]" disabled={!ready} onClick={() => { const v = video.current!; onShot(draw(v, v.videoWidth, v.videoHeight, true)); }}>사진 찍기</button>
       <button className="btn plain" onClick={onClose}>그만두기</button>
     </>
   );

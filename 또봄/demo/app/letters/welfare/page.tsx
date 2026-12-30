@@ -35,7 +35,7 @@ export default function WelfareRoom() {
             {i && letterDay(data.items[i - 1].at) === letterDay(w.at) ? null : <li className="self-center rounded-full bg-butter px-4 text-[1.15rem] text-umber">{letterDay(w.at)}</li>}
             <li id={`news-${w.id}`} className="flex scroll-mt-24 flex-col gap-2">
               <div className="flex items-center gap-2"><WelfareFace className="size-12" /><b>복지 소식 알리미</b></div>
-              <article className="flex flex-col gap-3 [&_.btn]:text-[calc(1.2rem-1px)] rounded-2xl rounded-tl-sm border border-line bg-white px-4 py-4">
+              <article className="flex flex-col gap-3 [&_.btn]:text-[calc(1.2rem-1px)] [&_.btn]:leading-snug rounded-2xl rounded-tl-sm border border-line bg-white px-4 py-4">
                 {/* 내용을 두 줄 안으로 요약한 제목이다(lib/welfare-titles.ts). */}
                 <h2 className="text-[min(calc(1.2rem+6.7px),9vw)]! leading-snug">{w.title}</h2>
                 <a className="btn main" href={w.url} target="_blank" rel="noreferrer">자세한 내용 보기</a>

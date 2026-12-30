@@ -121,7 +121,7 @@ export default function Festival() {
               <button type="button" className="btn plain" onClick={() => setPicking("look")}>모습 다시 고르기</button>
             </section>
           ) : null}
-          {picking === "look" ? null : <button className="btn main big" disabled={busy || (!look && !me.admin)} onClick={enter}>잔치 들어가기</button>}
+          {picking === "look" ? null : <button className="btn main text-[max(19px,min(1.5rem,9vw))]" disabled={busy || (!look && !me.admin)} onClick={enter}>잔치 들어가기</button>}
           <p className="text-center">{picking === "look" ? kind ? "마음에 드는 모습을 눌러 주세요." : "할머니와 할아버지 중에서 먼저 골라 주세요." : "객석에 앉아 노래를 들어요. 듣기만 하셔도 좋아요."}</p>
           <Problem text={problem} />
           <p className="text-soft">지금 보이는 이웃과 무대는 시연용 가상 자료예요.</p>
@@ -172,7 +172,7 @@ export default function Festival() {
           </section>
         ) : <p className="text-center font-bold">아직 무대가 비어 있어요. 첫 노래를 불러 주세요.</p>}
         <button type="button" className="btn plain text-[1.0667rem]" onClick={() => setMusic(!music)}>{music ? "배경음 끄기" : "배경음 켜기"}</button>
-        {!me.verified ? <Gate /> : data.open && !me.admin ? <button className="btn line min-h-20! text-[1.2rem]" onClick={() => { stopSound(); hush(); setSinging(true); }}><Mic />나도 부르기</button> : null}
+        {!me.verified ? <Gate /> : data.open && !me.admin ? <button className="btn line text-[1.2rem]" onClick={() => { stopSound(); hush(); setSinging(true); }}><Mic />나도 부르기</button> : null}
         {now && !now.own ? <Safety key={now.id} who={now.who} kind="entry" target={now.id} onBlocked={reload} /> : null}
         {data.mine.length ? (
           <section>
