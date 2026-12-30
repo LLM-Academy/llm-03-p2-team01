@@ -3,13 +3,13 @@ import { use, useEffect, useRef, useState } from "react";
 import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
 import { api, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
-import { fixOf, nickOf, over65Of, wants } from "@/lib/answer";
+import { fixOf, nickAnswer, nickOf, over65Of, wants } from "@/lib/answer";
 import { BUDDY } from "@/lib/options";
 import { regionOf } from "@/lib/region";
 
 const ASKS = [
   { title: "만 65세 이상이세요?", hint: "“예” 또는 “아니요”", say: "만 65세 이상이세요? 예, 아니요로 말씀해 주세요." },
-  { title: "어떻게 불러 드릴까요?", hint: "“해운대댁이라고 불러 주세요”", say: "어떻게 불러 드릴까요? 별명을 말씀해 주세요." },
+  { title: "평소에 불리는 별명이 있으세요?", hint: "“다들 해운대댁이라고 불러요”", say: "평소에 불리는 별명이 있으세요? 있으시면 알려 주세요." },
   { title: "어떤 것을 좋아하세요?", hint: "“아침마다 산에 가고, 손주 옷도 떠 주고 그래요”", say: "어떤 것을 좋아하세요? 길게 말씀하셔도 돼요." },
   { title: "어디에 사세요?", hint: "“해운대구에 살아요”", say: "어디에 사세요? 무슨 구인지만 말씀해 주세요." },
   { title: "어떤 친구를 만나고 싶으세요?", hint: "“저녁에 이야기 나눌 사람이면 좋겠어요”", say: "어떤 친구를 만나고 싶으세요?" },
@@ -24,6 +24,9 @@ const LOST = [
   "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.",
   "어떤 친구가 좋으신지 다시 말씀해 주세요. “말벗”이나 “산책 친구”처럼요.",
 ];
+// 별명이 있다고만, 또는 없다고 하셨을 때 이어서 여쭙는 말
+const NAMED = "좋아요! 뭐라고 불리세요?";
+const UNNAMED = "괜찮아요. 그럼 제가 뭐라고 불러 드릴까요? “해운대댁”처럼 편하게 지어 주세요.";
 const PAUSE = 2000; // 이만큼 조용하면 저절로 마치고 다음 질문으로 간다
 const LONG_PAUSE = 3000; // 좋아하는 것은 생각하며 길게 말씀하시므로 더 기다린다
 const TRIES = 3; // 이만큼 알아듣지 못하면 마이크를 끄고 쉰다. TV 소리를 계속 듣지 않게 하려는 것이다
@@ -31,7 +34,7 @@ const TOO_YOUNG = "또봄은 만 65세 이상 어르신을 위한 곳이에요. 
 const TAP = "화면을 한 번 누르시면 다시 여쭤볼게요.";
 const HELLO = `반가워요, ${BUDDY.name}예요! 저랑 잠깐 이야기하고 들어가요.`;
 // 말씀하신 것으로 회원이 된 것을 숨기지 않고 알린다
-const welcome = (nick: string) => `${nick} 님, 어서 오세요! 들려주신 말씀으로 또봄에 자리를 만들었어요. 이제 같이 둘러봐요.`;
+const welcome = (nick: string, same = false) => `${nick} 님, 어서 오세요! ${same ? "같은 별명을 쓰시는 분이 계셔서 번호를 붙였어요. " : ""}들려주신 말씀으로 또봄에 자리를 만들었어요. 이제 같이 둘러봐요.`;
 const HELLO_WAIT = 500; // 화면이 바뀌고 나서 인사한다
 
 // 봄이가 서는 꽃밭. 크기와 자리는 봄이와 이야기하기(app/buddy/page.tsx의 SCENE, FLOWER)와 같다. 한쪽을 바꾸면 함께 맞춘다.
@@ -61,11 +64,11 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const after = typeof asked === "string" && /^\/(?!\/)/.test(asked) && !asked.startsWith("/onboarding") ? asked : "/";
   const { users } = useMe();
   const [step, setStep] = useState(0);
-  const [f, setF] = useState(EMPTY);
   const [stop, setStop] = useState("");
   const [saying, setSaying] = useState(false);
   const [sorting, setSorting] = useState(false);
   const [lead, setLead] = useState(""); // 질문 앞에 봄이가 건네는 말
+  const [instead, setInstead] = useState(""); // 질문 대신 보여주는 봄이의 말
   const [started, setStarted] = useState(false);
   const { busy, act } = useAction();
   const title = useRef<HTMLHeadingElement>(null);
@@ -79,7 +82,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { if (step) title.current?.focus({ preventScroll: true }); scrollTo(0, 0); }, [step]);
   useEffect(() => () => { clearTimeout(pause.current); stopSound(); }, []);
-  const set = (p: Partial<Form>) => { box.current = { ...box.current, ...p }; setF(box.current); };
+  const set = (p: Partial<Form>) => { box.current = { ...box.current, ...p }; };
 
   const ear = useRef({ start: () => {}, stop: () => {} });
   // 주소로 바로 열어 브라우저가 소리를 막는 때에는 눌러 달라고 하지 않는다. 질문은 글로 보이므로 읽지 않고 바로 이어 간다. still은 그때 글을 보여줄 시간이다.
@@ -91,21 +94,21 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   };
   const quiet = () => { clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
   const listen = () => { heard.current = now.current; ear.current.start(); };
-  const ask = (lead = "") => { setStop(""); setLead(lead); say(`${lead} ${ASKS[now.current].say}`.trim(), listen); };
+  const ask = (lead = "") => { setStop(""); setInstead(""); setLead(lead); say(`${lead} ${ASKS[now.current].say}`.trim(), listen); };
   // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 한 단계씩 돌아가게 한다.
-  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setStep(n); };
+  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setInstead(""); setStep(n); };
   const enter = () => act(async () => {
     setStop("");
     try {
-      await api("POST", "members", { ...box.current, over65: box.current.over65 === true });
+      const { nick } = await api<{ nick: string }>("POST", "members", { ...box.current, over65: box.current.over65 === true });
+      const hi = welcome(nick, nick !== box.current.nick);
       joined.current = true;
       markHere();
       jump(DONE);
-      say(welcome(box.current.nick), () => location.assign(after), 4000);
+      setInstead(hi);
+      say(hi, () => location.assign(after), 4000);
     } catch (e) {
-      const text = message(e).replace("적어 주세요", "말씀해 주세요");
-      // 별명이 겹치면 별명만 다시 여쭙는다.
-      if (text.includes("별명")) { set({ nick: "" }); jump(NICK); setLead(""); setStop(text); return say(text, listen); }
+      const text = message(e);
       setStop(text);
       say(`${text} ${TAP}`);
     }
@@ -138,7 +141,19 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       setStop(TOO_YOUNG);
       return say(TOO_YOUNG, listen);
     }
-    if (at === NICK) { const nick = nickOf(said); if (!nick) return retry(LOST[NICK]); set({ nick }); return forward(`${nick} 님, 반가워요.`); }
+    if (at === NICK) {
+      const has = nickAnswer(said);
+      if (has) {
+        if (++missed.current >= TRIES) { missed.current = 0; setStop(LOST[NICK]); return say(`${LOST[NICK]} ${TAP}`); }
+        const text = has === "yes" ? NAMED : UNNAMED;
+        setStop(""); setLead(""); setInstead(text);
+        return say(text, listen);
+      }
+      const nick = nickOf(said);
+      if (!nick) return retry(LOST[NICK]);
+      set({ nick });
+      return forward(`${nick} 님, 반가워요.`);
+    }
     if (at === PLACE) { const gu = regionOf(said); if (!gu) return retry(LOST[PLACE]); set({ gu }); return forward(`${gu}, 적어 두었어요.`); }
     setSorting(true);
     try {
@@ -195,7 +210,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       if (joined.current) return location.assign(after); // 이미 회원이 되셨다
       now.current = (e.state as { step?: number } | null)?.step ?? 0;
       missed.current = 0;
-      setSorting(false); setStop(""); setLead(""); setStep(now.current);
+      setSorting(false); setStop(""); setLead(""); setInstead(""); setStep(now.current);
     };
     addEventListener("popstate", pop);
     return () => removeEventListener("popstate", pop);
@@ -211,7 +226,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
         <p className="font-bold text-umber">AI 말동무 {BUDDY.name}</p>
         <div>
           {step < DONE && (lead || !step) ? <p className="text-[1.2rem] leading-snug font-bold">{lead || HELLO}</p> : null}
-          <h1 ref={title} tabIndex={-1} className="text-[1.35rem]! leading-snug! outline-none!" style={{ boxShadow: "none" }}>{step < DONE ? ASKS[step].title : welcome(f.nick)}</h1>
+          <h1 ref={title} tabIndex={-1} className="text-[1.35rem]! leading-snug! outline-none!" style={{ boxShadow: "none" }}>{instead || ASKS[step]?.title}</h1>
         </div>
         {stop ? <div className="rounded-xl bg-white"><Problem text={stop} /></div> : null}
         {speech.live ? <div className="border-t-2 border-sun pt-3"><p className="font-bold text-umber">내 말씀</p><p>{speech.live}</p></div> : null}

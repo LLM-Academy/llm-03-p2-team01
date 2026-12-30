@@ -28,7 +28,7 @@ export async function join() {
   await talker(n);
   await n.goto("/onboarding");
   const say = (said) => tell(n, said);
-  const asks = (k) => n.getByRole("heading", { name: ["만 65세 이상이세요?", "어떻게 불러 드릴까요?", "어떤 것을 좋아하세요?", "어디에 사세요?", "어떤 친구를 만나고 싶으세요?"][k - 1] }).waitFor();
+  const asks = (k) => n.getByRole("heading", { name: ["만 65세 이상이세요?", "평소에 불리는 별명이 있으세요?", "어떤 것을 좋아하세요?", "어디에 사세요?", "어떤 친구를 만나고 싶으세요?"][k - 1] }).waitFor();
   const spoken = () => n.evaluate(() => window.read);
   // 들어오면 누르지 않아도 봄이가 인사하고 첫 질문(나이)을 여쭙고 듣는다
   const tap = () => n.getByRole("heading", { level: 1 }).click();
@@ -49,6 +49,11 @@ export async function join() {
   await asks(2);
   assert.equal(await n.getByText("동의").count(), 0); // 가입할 때는 동의를 묻지 않는다
   await shot(n, "onboarding");
+  // 별명이 없다고 하시거나 있다고만 하시면 이어서 여쭙는다
+  await say("없어요");
+  await n.getByRole("heading", { name: /그럼 제가 뭐라고 불러 드릴까요/ }).waitFor();
+  await say("네, 있어요");
+  await n.getByRole("heading", { name: "좋아요! 뭐라고 불리세요?" }).waitFor();
   // 묻고, 듣고, 2초 조용하면 다음 질문으로 간다
   const from = Date.now();
   await say("박금자라고 불러 주세요");
@@ -83,15 +88,12 @@ export async function join() {
   await say("해운대구요");
   await asks(5);
   await say("적적해서 이야기 나눌 사람이요");
-  // 다섯 가지를 다 들으면 따로 확인하지 않고 들어간다. 별명이 겹치면 별명만 다시 여쭙는다
-  await n.getByText("이미 있는 별명이에요").waitFor();
-  await say("해운대댁이라고 해 주세요");
-  // 회원이 된 것을 알려 드리고 저절로 홈으로 간다
-  await n.getByText("해운대댁 님, 어서 오세요!").waitFor();
+  // 다섯 가지를 다 들으면 따로 확인하지 않고 들어간다. 같은 별명이 있으면 번호를 붙이고 알려 드린다
+  await n.getByText("박금자2 님, 어서 오세요! 같은 별명을 쓰시는 분이 계셔서").waitFor();
   await shot(n, "onboarding-5");
   await n.getByRole("link", { name: "놀이방" }).waitFor();
   const { me } = await (await n.request.get("/api/session")).json();
-  assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["해운대댁", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
+  assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["박금자2", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
   // 새 분류는 설정에서도 보이고 저장된다
   await n.goto("/settings");
   await n.getByText("내 정보 고치기").click();
@@ -119,7 +121,7 @@ export async function join() {
   await m.addInitScript(() => Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ({ hasBeenActive: false }) }));
   await m.goto("/onboarding");
   await tell(m, "예");
-  await m.getByRole("heading", { name: "어떻게 불러 드릴까요?" }).waitFor();
+  await m.getByRole("heading", { name: "평소에 불리는 별명이 있으세요?" }).waitFor();
   await m.getByText("지금 말씀하세요").waitFor();
   assert.deepEqual([await m.evaluate(() => window.read), await m.getByText("화면을 한 번 누르시면").count()], [[], 0]);
   // 가상 회원으로 보기를 누르면 이야기하지 않고 바로 들어간다

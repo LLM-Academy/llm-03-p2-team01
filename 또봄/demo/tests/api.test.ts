@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, festivalOn, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
-import { fixOf, nickOf, over65Of, wants } from "../lib/answer.ts";
+import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, LOOKS, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
@@ -409,7 +409,10 @@ test("탈퇴하면 글과 음성이 지워지고 이웃에게 보이지 않는�
 test("가입은 만 65세 이상, 별명, 관심사가 필요하고 동의는 묻지 않는다", () => {
   status(422, () => join(db, { nick: "새이웃", interests: ["노래"] }));
   status(422, () => join(db, { nick: "새이웃", interests: [], over65: true }));
-  status(409, () => join(db, { nick: "박금자", interests: ["노래"], over65: true }));
+  // 같은 별명에는 번호를 붙이고, 번호까지 열 글자를 넘지 않는다
+  const named = (nick: string) => getUser(db, join(db, { nick, interests: ["노래"], over65: true }))!.nick;
+  assert.deepEqual([named("박금자"), named("박금자"), named("박금자2")], ["박금자2", "박금자3", "박금자22"]);
+  assert.deepEqual([named("가나다라마바사아자차"), named("가나다라마바사아자차")], ["가나다라마바사아자차", "가나다라마바사아자2"]);
 });
 
 test("반복 교류율은 기획안 검산 예시와 같은 2/5다", () => {
@@ -919,7 +922,8 @@ test("AI 회사가 바뀌면 예전 동의를 한 번만 거둔다", () => {
 test("가입 때 말로 하신 대답을 알아듣고 주소는 시·군·구까지만 남긴다", () => {
   const places: [string, string][] = [["해운대구 우동 1408번지 삼성아파트", "해운대구"], ["부산 진구 개금동", "부산진구"], ["서면에 살아예", "부산진구"], ["김해 살아요", "경남 김해시"], ["대구 중구요", "대구 중구"], ["부산 강서구 명지", "강서구"], ["서울 강서구", "서울 강서구"], ["중구요", "중구"], ["고성 살아요", ""], ["우리 식구랑 살아요", ""]];
   for (const [said, gu] of places) assert.equal(regionOf(said), gu, said);
-  for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"]]) assert.equal(nickOf(said), nick, said);
+  for (const [said, nick] of [["해운대댁이라고 불러 주세요", "해운대댁"], ["순이라고 불러줘", "순이"], ["제 별명은 동백이에요", "동백"], ["콩나물", "콩나물"], ["네, 해운대댁이에요", "해운대댁"], ["네, 있어요. 다들 순이라고 불러요", "순이"], ["친구들이 동백이라고 불러요", "동백"], ["해운대댁으로 불려요", "해운대댁"], ["다정이", "다정이"]]) assert.equal(nickOf(said), nick, said);
+  for (const [said, has] of [["네", "yes"], ["네, 있어요", "yes"], ["없어요", "no"], ["아니요", "no"], ["딱히 없는데요", "no"], ["네, 해운대댁이에요", null], ["별명은 없고 순이라고 불러 주세요", null], ["콩나물", null]] as const) assert.equal(nickAnswer(said), has, said);
   const ages: [string, boolean | null][] = [["네", true], ["예 맞아요", true], ["네, 일흔둘이에요", true], ["72살입니다", true], ["만 65세 이상이에요", true], ["진작 넘었지요", true], ["예순다섯", true], ["52년생이라예", true], ["1950년생", true],
     ["아니요", false], ["네 예순넷이에요", false], ["64세", false], ["아직 안 됐어요", false], ["65세 이상이 아니에요", false], ["안 넘었어요", false], ["1970년생", false], ["61년생", null], ["뭐라고요", null], ["", null]];
   for (const [said, yes] of ages) assert.equal(over65Of(said, 2026), yes, said);

@@ -1,11 +1,20 @@
 // 가입 질문에 말로 하신 대답을 알아듣는다. 정해 둔 말만 찾고 AI를 쓰지 않는다.
 export function nickOf(said: string): string {
   let t = said.replace(/[.,!?~]/g, " ").replace(/\s+/g, " ").trim();
-  t = t.replace(/^(?:음|어|저기)\s+/, "").replace(/^(?:(?:제|내|저의|나의)\s*)?(?:별명은|이름은|저는|나는|전|난)\s+/, "").replace(/^그냥\s+/, "");
+  // "네, 있어요. 다들 순이라고 불러요"의 앞부분을 뗀다
+  t = t.replace(/^(?:(?:음|어|저기|네|예|응|그럼요?|있어요|있습니다|있지요?|평소에는?|보통|다들|다|모두|(?:동네 )?사람들[이은]|친구들[이은]|남들[이은]|동네에서는?)\s+)+/, "").replace(/^(?:(?:제|내|저의|나의)\s*)?(?:별명은|이름은|저는|나는|전|난)\s+/, "").replace(/^그냥\s+/, "");
   const cut = /^(.+?)(이?)(?:라고|라꼬|라 ?카)(?:\s|불|해|하|$).*$/.exec(t);
   if (cut) t = cut[2] && cut[1].length > 1 ? cut[1] : cut[1] + cut[2];
-  else t = t.replace(/(?:으로|로)\s*(?:불러|해|할게|부탁|하).*$/, "").replace(/\s*(?:이에요|이예요|예요|에요|입니다|이라예|라예|이야|불러.*)$/, "");
+  else t = t.replace(/(?:으로|로)\s*(?:불러|불려|불리|불립|해|할게|부탁|하).*$/, "").replace(/\s*(?:이에요|이예요|예요|에요|입니다|이라예|라예|이야|불러.*)$/, "");
   return t.replace(/\s/g, "").slice(0, 10);
+}
+
+// 별명이 있는지만 답하셨을 때. 이름까지 말씀하셨으면 null이다.
+export function nickAnswer(said: string): "yes" | "no" | null {
+  const t = said.replace(/[.,!?~]/g, " ").replace(/\s+/g, " ").trim();
+  if (/라고|라꼬|불러|불려/.test(t)) return null;
+  if (/없|모르|^(?:아니|아뇨|글쎄)/.test(t)) return "no";
+  return /^(?:(?:네|예|응|그럼요?|물론이?지?요?|있어요|있습니다|있지요?|있죠|있는데요?|있긴 해요|별명이?)(?:\s+|$))+$/.test(t) ? "yes" : null;
 }
 
 const AGES: [RegExp, boolean][] = [
