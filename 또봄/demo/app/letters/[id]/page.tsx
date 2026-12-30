@@ -23,7 +23,6 @@ const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? 
 const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
 
 // 편지지 테마의 색. 이 화면에서만 쓴다.
-const DESK = "bg-[#f4eadb]"; // 편지를 올려 둔 바탕
 const PRESS = "w-full max-w-72 rounded-2xl bg-sun px-4 py-3 text-ink"; // 봉투 아래에서 누를 곳을 알린다
 // 줄 간격(--gap)에 맞춰 편지지의 줄을 긋는다. 색은 --rule이다.
 const RULED = "bg-[repeating-linear-gradient(transparent_0_calc(var(--gap)-2px),var(--rule)_calc(var(--gap)-2px)_var(--gap))]";
@@ -265,7 +264,8 @@ export default function Letters() {
     </div>
     <RoomSheet user={user} id={id} panel={panel} setPanel={setPanel} />
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
-    <div className={`page grow gap-5! pt-4! text-[1.2rem] ${DESK}`}>
+    <div className={`page grow gap-5! pt-4! text-[1.2rem] ${SPRING}`}>
+      <Spring plain />
       <p className="text-[1rem] leading-snug text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 편지지 안의 ‘편지 신고하기’를 눌러 주세요.</p>
       {letters.length ? null : <p className="text-soft">아직 편지가 없어요. 첫 편지를 써 보세요.</p>}
       <ol className="flex flex-col gap-5">
@@ -273,7 +273,7 @@ export default function Letters() {
           return (
             <Fragment key={l.id}>
               {i && letterDay(letters[i - 1].at) === letterDay(l.at) ? null : (
-                <li className="flex items-center gap-3 before:h-0.5 before:grow before:bg-line after:h-0.5 after:grow after:bg-line"><span className="rounded-full bg-[#eadfca] px-4 text-[1.05rem] font-bold text-umber">{letterDay(l.at)} {weekday.format(l.at)}</span></li>
+                <li className="flex items-center gap-3 before:h-0.5 before:grow before:bg-line after:h-0.5 after:grow after:bg-line"><span className="rounded-full bg-honey px-4 text-[1.05rem] font-bold text-umber">{letterDay(l.at)} {weekday.format(l.at)}</span></li>
               )}
               <li id={`letter-${l.id}`} className="flex max-w-full flex-col gap-2">
                 {l.sealed ? (

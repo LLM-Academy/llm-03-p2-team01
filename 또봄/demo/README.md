@@ -82,7 +82,7 @@ AI는 모두 Gemini(`gemini-3.5-flash-lite`)를 쓴다: 봄이와 이야기하�
 
 ## 복지 소식 받기 (선택)
 
-편지함의 복지 소식 알리미는 정부24의 혜택과 부산의 어르신 일자리를 번갈아 회원마다 하루 하나씩 보낸다(`lib/welfare.ts`).
+편지함의 복지 소식 알리미는 정부24의 혜택과 부산의 어르신 일자리를 회원마다 하루에 하나씩 함께 보낸다(`lib/welfare.ts`). 한쪽에 새로 보낼 것이 없는 날에는 다른 쪽만 보낸다.
 
 1. 공공데이터포털의 [대한민국 공공서비스(혜택) 정보](https://www.data.go.kr/data/15113968/openapi.do)와 [한국노인인력개발원 노인 구인정보](https://www.data.go.kr/data/15015153/openapi.do)에서 각각 활용신청을 한다.
 2. `.env.local`의 `WELFARE_API_KEY=` 뒤에 일반 인증키(Decoding)를 붙여 넣고 서버를 껐다 켠다.

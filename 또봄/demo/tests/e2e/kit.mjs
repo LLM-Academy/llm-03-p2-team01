@@ -13,10 +13,10 @@ export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
 export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [] };
 const fake = http.createServer((req, res) => {
-  // 노인 구인정보. 접수 중인 공고가 없는 날
+  // 노인 구인정보. 부산에서 접수 중인 공고가 하나 있다
   if (req.url.includes("SenuriService")) {
     res.writeHead(200, { "Content-Type": "application/xml" });
-    return res.end("<response><header><resultCode>00</resultCode></header><body><items/></body></response>");
+    return res.end("<response><header><resultCode>00</resultCode></header><body><items><item><jobId>K1</jobId><stmId>B</stmId><organYn>N</organYn><deadline>접수중</deadline><frDd>20261201</frDd><toDd>20991231</toDd><workPlcNm>부산 중구</workPlcNm><oranNm>가짜 회사</oranNm><recrtTitle>병원 건물 청소원 모집</recrtTitle><age>60</age></item></items></body></response>");
   }
   // 정부24 혜택
   if (req.method === "GET") {
