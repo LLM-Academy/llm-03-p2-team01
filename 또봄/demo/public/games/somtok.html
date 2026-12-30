@@ -45,7 +45,6 @@ h1{font:800 clamp(44px,13vw,60px)/1 "NanumSquare Web","Malgun Gothic",sans-serif
 #fg .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}#fg .pick button{aspect-ratio:auto;padding-bottom:6px;font-size:23px}#fg .pick canvas{height:auto;width:min(100%,var(--s)*.4);margin:auto}#fg .pick .no{opacity:.4}
 </style></head><body><canvas id="c" tabindex="0" aria-label="동물 퍼즐판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 자리를 바꿉니다."></canvas>
 <div id="hud" hidden><div id="row"><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div></div>
-<div class="pan" id="title"><div class="card"><h1>솜뭉치 톡톡</h1><p>같은 동물 셋을 맞춰<br>터트리는 놀이예요.</p><button class="go" id="go">시작하기</button></div></div>
 <div id="gd" hidden><div><b id="gn"></b><button id="skip">건너뛰기</button></div><p id="gm" aria-live="polite"></p></div>
 <div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>동물 <span id="tg"></span>마리를 터뜨려 보세요.</p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
 <div class="pan" id="bonus" hidden><div class="card" id="bs" role="status"><h1>보너스 게임!</h1></div><div class="card" id="bc" role="group" aria-label="카드 뒤집기"><p id="bm" aria-live="polite"></p><div id="mg"></div><button class="go" id="bg"></button></div><div class="card" id="fc" role="group" aria-label="번쩍 찾기"><p id="fm" aria-live="polite"></p><div id="fg"></div><button class="go" id="fn"></button><button class="sub" id="fs">건너뛰기</button></div></div>
@@ -231,10 +230,10 @@ function guess(b,k,q){const m=fl;if(m.step!=='line'||b.disabled)return;b.disable
 // ---------- 진행 ----------
 // 게임 중에는 시간만 보이므로 목표는 시작할 때 크게 알려 준다. 그동안 시간은 흐르지 않는다
 function start(){begin();wait=2.5;pops.push({c:MID,r:MID,t:2.5,s:`목표 ${goal()}마리!`,big:1})}
-function begin(){tut=null;$('gd').hidden=$('tend').hidden=true;try{ac=ac||new AudioContext();ac.resume()}catch{}$('title').hidden=$('end').hidden=true;$('hud').hidden=false;full=left=120;score=shown=combo=maxC=gauge=fever=idle=tick=cnt=0;sw=[];fx=[];pops=[];sel=hint=null;lastSwap=[];over=false;flash=pT=shake=0;fT=-9;deal();run=true;wait=1;cv.focus({preventScroll:true})}
+function begin(){tut=null;$('gd').hidden=$('tend').hidden=true;try{ac=ac||new AudioContext();ac.resume()}catch{}$('end').hidden=true;$('hud').hidden=false;full=left=120;score=shown=combo=maxC=gauge=fever=idle=tick=cnt=0;sw=[];fx=[];pops=[];sel=hint=null;lastSwap=[];over=false;flash=pT=shake=0;fT=-9;deal();run=true;wait=1;cv.focus({preventScroll:true})}
 const label=()=>{$('real').textContent=P.lv+'단계 시작하기';$('tg').textContent=goal()};
 function finish(){const lv=P.lv,w=goal(),win=cnt>=w;if(win)P.lv++;$('tip').hidden=win;const nw=score>P.best;P.best=Math.max(P.best,score);save();$('et').textContent=win?lv+'단계 성공!':'조금만 더 하면 돼요!';$('re').textContent=P.lv+(win?'단계 시작하기':'단계 다시 하기');label();const bon=win&&BONUS[lv];if(bon){$('hud').hidden=true;return bon()}$('big').textContent=fmt(score);$('info').textContent=`동물 ${cnt} / ${w}마리\n${nw?'최고 점수예요!':'최고 점수 '+fmt(P.best)}`;setTimeout(()=>{$('end').hidden=false;$('end').scrollTop=0;$('hud').hidden=true;[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.1))},350)}
-$('re').onclick=$('real').onclick=start;label();$('go').onclick=()=>P.tut||P.lv>1?start():practice();$('again').onclick=practice;$('skip').onclick=()=>{P.tut=true;save();start()};$('snd').onclick=()=>{P.snd=!P.snd;$('snd').textContent=P.snd?'소리 켬':'소리 끔';save()};$('snd').textContent=P.snd?'소리 켬':'소리 끔';
+$('re').onclick=$('real').onclick=start;label();$('again').onclick=practice;$('skip').onclick=()=>{P.tut=true;save();start()};$('snd').onclick=()=>{P.snd=!P.snd;$('snd').textContent=P.snd?'소리 켬':'소리 끔';save()};$('snd').textContent=P.snd?'소리 켬':'소리 끔';
 const at=e=>{const c=Math.floor((e.clientX-BX)/CS),r=Math.floor((e.clientY-BY)/CS);return inb(c,r)?G[c]?.[r]:null};
 cv.onpointerdown=e=>{cur=null;if(!run||down)return;const t=at(e);if(!ok(t)){sel=null;return}down={id:e.pointerId,t,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch{}};
 cv.onpointermove=e=>{if(!down||down.id!==e.pointerId)return;const a=e.clientX-down.x,b=e.clientY-down.y;if(Math.max(Math.abs(a),Math.abs(b))<CS*.33)return;const {t}=down;down=null;sel=null;const [i,j]=Math.abs(a)>Math.abs(b)?[Math.sign(a),0]:[0,Math.sign(b)];if(inb(t.c+i,t.r+j))swap(t,G[t.c+i][t.r+j])};
@@ -243,4 +242,7 @@ function pick(t){if(tut&&!lit(t))return;if(sel&&sel!==t&&swap(sel,t))return;if(t
 addEventListener('keydown',e=>{if(!run)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.code];if(!d&&e.code!=='Space')return;if(document.activeElement===$('snd')&&!d)return;e.preventDefault();cur=cur||[MID,MID];const t=G[cur[0]][cur[1]];if(!d){if(ok(t))pick(t);return}const n=[clamp(cur[0]+d[0],0,N-1),clamp(cur[1]+d[1],0,N-1)];if(sel&&sel===t)swap(t,G[n[0]][n[1]]);sel=null;cur=n});
 let last=0;function frame(n){const dt=Math.min(.04,(n-last)/1000||0);last=n;step(dt);music();draw();if(!$('hud').hidden)hud();requestAnimationFrame(frame)}addEventListener('resize',size);size();requestAnimationFrame(frame);document.addEventListener('visibilitychange',()=>{last=performance.now()});
 window.game={get goal(){return goal()},mega,start,practice,get tut(){return tut},step,swap,tap,moves,ok,draw,hud,finish,get G(){return G},get run(){return run},get over(){return over},get P(){return P},get mem(){return mem},get fl(){return fl},get st(){return{left,score,combo,maxC,fever,gauge,cnt}},geo:()=>({BX,BY,CS})};
+// 들어오면 바로 시작한다. 처음이면 연습부터, 연습을 마쳤거나 건너뛴 사람은 하던 단계부터 한다. 브라우저가 소리를 막아 두면 처음 누를 때 켠다
+addEventListener('pointerdown',()=>{if(ac?.state==='suspended')ac.resume()},true);
+P.tut||P.lv>1?start():practice();
 }</script></body></html>
