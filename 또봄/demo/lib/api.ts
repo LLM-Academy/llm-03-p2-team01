@@ -7,7 +7,7 @@ import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
-import { CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
+import { ANY, CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
 import { welfareFor } from "./welfare.ts";
@@ -168,9 +168,9 @@ function friendship(db: DB, me: User, id: number): { c: Conn; to: User } {
 
 // 추천 점수: 공통 관심사 하나에 20점(최대 40), 공개한 같은 구·군 20, 만나고 싶은 친구가 하나라도 같으면 10(여러 개여도 10)
 export function score(me: User, u: User) {
-  const common = tags(me).filter((t) => tags(u).includes(t));
+  const common = tags(me).filter((t) => t !== ANY.likes && tags(u).includes(t));
   const sameGu = !!me.show_gu && !!u.show_gu && !!me.gu && me.gu === u.gu;
-  const sameWants = wants(me).filter((r) => wants(u).includes(r));
+  const sameWants = wants(me).filter((r) => r !== ANY.friend && wants(u).includes(r));
   const points = Math.min(common.length * 20, 40) + (sameGu ? 20 : 0) + (sameWants.length ? 10 : 0);
   // 양쪽이 소개에 써도 된다고 한 사실만 담는다.
   const same = [...common, ...(sameGu ? [u.gu!] : []), ...sameWants];
@@ -343,10 +343,10 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
   const kind = b.kind === "likes" || b.kind === "friend" ? b.kind : fail(422, "질문을 다시 골라 주세요.");
   const said = str(b.text, 1000) || fail(422, "말씀을 다시 들려주세요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=0 AND name='sort'").filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= 300) fail(429, "오늘은 말씀을 나눠 정리하지 못해요. 직접 골라 주세요.");
+  if (today.length >= 300) fail(429, "지금은 말씀을 적지 못했어요. 한 번 더 말씀해 주세요.");
   log(db, 0, "sort", null);
   // 다른 회원이 만든 분류도 함께 써야 뜻이 같은 분끼리 이어진다.
-  const known = [...new Set(all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").flatMap(kind === "likes" ? tags : wants))].filter(isTag).slice(0, 60);
+  const known = [...new Set(all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").flatMap(kind === "likes" ? tags : wants))].filter((t) => isTag(t) && t !== ANY.likes && t !== ANY.friend).slice(0, 60);
   return { kind, said, known };
 }
 

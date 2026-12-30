@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
@@ -16,6 +16,7 @@ import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, run, type DB } from "../lib/db.ts";
 import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
+import { isFriend, isTag, sort } from "../lib/sort.ts";
 import { usable } from "../lib/tidy.ts";
 import { pick, pickJobs, welfareFor } from "../lib/welfare.ts";
 import { SHORT_TITLES, shortTitle } from "../lib/welfare-titles.ts";
@@ -1057,4 +1058,23 @@ test("박금자의 편지함에는 상태가 다른 가상 대화 세 개가 있
   assert.deepEqual(boxes.map((b) => [b.user.nick, b.unread]).sort(), [["복순", 0], ["영길", 1], ["옥자", 0]]);
   assert.deepEqual(boxes.map((b) => [b.user.nick, call(1, `GET mailbox/${b.id}`).wait]).filter(([, w]) => w).map(([n]) => n), ["복순"]);
   for (const id of [2, 3, 4, 5]) assert.ok(!call(id, "GET friends").picks.some((x: { id: number }) => [6, 7, 8].includes(x.id)));
+});
+
+test("카테고리에 없는 대답도 받고, 누구에게나 맞는 답은 같은 점으로 세지 않는다", async () => {
+  for (const t of ["TV 보기", "손주 보기", "이것저것", "커피"]) assert.ok(isTag(t), t);
+  for (const t of ["<b>", "", " 커피", "가".repeat(13)]) assert.ok(!isTag(t), t);
+  for (const t of ["또래 친구", "재미있는 친구", "누구나", "말벗"]) assert.ok(isFriend(t), t);
+  assert.ok(!isFriend("낚시"));
+  // AI를 쓸 수 없어도 딱히 없다거나 아무나 좋다는 대답은 받는다
+  const key = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    assert.deepEqual(await sort("likes", "딱히 없어요"), { items: ["이것저것"] });
+    assert.deepEqual(await sort("friend", "아무나 괜찮아요"), { items: ["누구나"] });
+    assert.deepEqual(await sort("likes", "산책이요"), { items: ["산책"] });
+    assert.deepEqual(await sort("likes", "거시기 있잖아"), { items: null });
+  } finally { if (key) process.env.GEMINI_API_KEY = key; }
+  const two = ["두루댁", "두루아재"].map((nick) => getUser(db, join(db, { nick, interests: ["이것저것"], relation: ["누구나"], over65: true }))!);
+  assert.deepEqual(score(two[0], two[1]), { points: 0, same: [] });
+  assert.ok(!sortInput(db, { kind: "friend", text: "아무나" }).known.includes("누구나"));
 });

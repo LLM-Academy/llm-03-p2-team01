@@ -130,6 +130,21 @@ export async function join() {
   await m.getByRole("link", { name: "놀이방" }).waitFor();
   assert.equal((await (await m.request.get("/api/session")).json()).me.id, 1);
   await m.close();
+  // 말씀이 카테고리에 맞지 않아도 붙잡지 않는다. 한 번 더 여쭙고 넘어가며, 아무나 좋다는 대답도 받는다
+  const w = await open(0);
+  await talker(w);
+  await w.goto("/onboarding");
+  await btn(w, "가상 회원으로 보기").waitFor();
+  const until = (text) => w.waitForFunction((t) => window.read.join(" ").includes(t), text);
+  for (const said of ["예", "두루댁이라고 불러 주세요", "성당에 다녀요"]) await tell(w, said);
+  await until("이웃에게 보일 수 있어 적지 않을게요");
+  await tell(w, "거시기 있잖아");
+  await until("좋아하시는 것은 천천히 알아갈게요");
+  for (const said of ["해운대구요", "아무나 괜찮아요"]) await tell(w, said);
+  await w.getByRole("link", { name: "놀이방" }).waitFor();
+  const { me: wide } = await (await w.request.get("/api/session")).json();
+  assert.deepEqual([wide.interests, wide.relation], [["이것저것"], ["누구나"]]);
+  await w.close();
   ok("버튼 없이 말로만 다섯 가지를 여쭙고 바로 들어가기, 분류와 시·군·구, 가입");
   // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
   await n.goto("/memory");

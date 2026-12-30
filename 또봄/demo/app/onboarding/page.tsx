@@ -4,7 +4,7 @@ import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
 import { api, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
 import { fixOf, nickAnswer, nickOf, over65Of, wants } from "@/lib/answer";
-import { BUDDY } from "@/lib/options";
+import { ANY, BUDDY } from "@/lib/options";
 import { regionOf } from "@/lib/region";
 
 const ASKS = [
@@ -20,10 +20,15 @@ const DONE = ASKS.length; // 다 여쭙고 들어가는 때
 const LOST = [
   "잘 듣지 못했어요. 만 65세가 넘으셨으면 “예”라고 말씀해 주세요.",
   "별명을 듣지 못했어요. “해운대댁”처럼 별명만 말씀해 주세요.",
-  "좋아하시는 것을 찾지 못했어요. “산책”이나 “노래”처럼 말씀해 주세요.",
+  "제가 잘 못 알아들었어요. 요즘 자주 하시는 일을 편하게 말씀해 주세요.",
   "무슨 구에 사시는지 다시 말씀해 주세요. “해운대구”처럼요.",
-  "어떤 친구가 좋으신지 다시 말씀해 주세요. “말벗”이나 “산책 친구”처럼요.",
+  "제가 잘 못 알아들었어요. 어떤 분이면 좋으실지 편하게 말씀해 주세요.",
 ];
+// 종교나 병처럼 이웃에게 보이면 안 되는 말씀만 하셨을 때
+const SECRET = "그 말씀은 이웃에게 보일 수 있어 적지 않을게요. 다른 것도 들려주세요.";
+// 두 번 여쭤도 못 알아듣거나 AI가 안 되면 붙잡지 않고 넘어간다. 나중에 설정에서 고친다
+const LATER = { likes: "좋아하시는 것은 천천히 알아갈게요.", friend: "어떤 친구든 반갑게 만나실 수 있게 할게요." };
+const WIDE = { likes: "이것저것 두루 좋아하시는군요.", friend: "누구든 반갑게 맞아 주시는군요." };
 // 별명이 있다고만, 또는 없다고 하셨을 때 이어서 여쭙는 말
 const NAMED = "좋아요! 뭐라고 불리세요?";
 const UNNAMED = "괜찮아요. 그럼 제가 뭐라고 불러 드릴까요? “해운대댁”처럼 편하게 지어 주세요.";
@@ -78,6 +83,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const now = useRef(0); // 지금 질문
   const heard = useRef(-1); // 듣고 있는 질문. 그만 들으면 -1이라 늦게 온 말을 버린다
   const missed = useRef(0);
+  const unsure = useRef(0); // 지금 질문에서 말씀은 들었지만 뜻을 알아듣지 못한 횟수
   const joined = useRef(false);
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { if (step) title.current?.focus({ preventScroll: true }); scrollTo(0, 0); }, [step]);
@@ -96,7 +102,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const listen = () => { heard.current = now.current; ear.current.start(); };
   const ask = (lead = "") => { setStop(""); setInstead(""); setLead(lead); say(`${lead} ${ASKS[now.current].say}`.trim(), listen); };
   // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 한 단계씩 돌아가게 한다.
-  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; setInstead(""); setStep(n); };
+  const jump = (n: number) => { history.pushState({ step: n }, ""); now.current = n; missed.current = 0; unsure.current = 0; setInstead(""); setStep(n); };
   const enter = () => act(async () => {
     setStop("");
     try {
@@ -155,16 +161,17 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
       return forward(`${nick} 님, 반가워요.`);
     }
     if (at === PLACE) { const gu = regionOf(said); if (!gu) return retry(LOST[PLACE]); set({ gu }); return forward(`${gu}, 적어 두었어요.`); }
+    const kind = at === LIKES ? "likes" : "friend";
+    const take = (items: string[], lead: string) => { set(kind === "likes" ? { interests: items } : { relation: items }); forward(lead); };
     setSorting(true);
     try {
-      const { items } = await api<{ items: string[] | null }>("POST", "ai/sort", { kind: at === LIKES ? "likes" : "friend", text: said.slice(0, 1000) });
+      const { items, secret } = await api<{ items: string[] | null; secret?: boolean }>("POST", "ai/sort", { kind, text: said.slice(0, 1000) });
       if (at !== now.current) return;
-      if (!items) return retry("지금은 말씀을 나눠 적지 못했어요. 다시 말씀해 주세요.");
-      if (!items.length) return retry(LOST[at]);
-      set(at === LIKES ? { interests: items } : { relation: items });
-      forward(`${items.join(", ")}, 적어 두었어요.`);
+      if (!items?.length) return unsure.current++ ? take([ANY[kind]], LATER[kind]) : retry(secret ? SECRET : LOST[at]);
+      take(items, items[0] === ANY[kind] ? WIDE[kind] : `${items.join(", ")}, 적어 두었어요.`);
     } catch (e) {
-      if (at === now.current) retry(message(e));
+      if (at !== now.current) return;
+      if (unsure.current++) take([ANY[kind]], LATER[kind]); else retry(message(e));
     } finally {
       setSorting(false);
     }
