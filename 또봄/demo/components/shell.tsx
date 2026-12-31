@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { useHomeFirst } from "./home-back";
 import { PlaceAsk, placeAnswer, usePlaceRefresh } from "./place";
 import { ENVELOPE, isHere, Loading, useApi } from "./ui";
 
@@ -46,6 +47,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { data, error, reload } = useApi<Session>("session", 5000);
   const router = useRouter();
+  const homing = useHomeFirst(path);
   const [drafts, setDrafts] = useState(0);
   const [leaving, setLeaving] = useState(""); // 쓰던 것이 있을 때 누른 메뉴의 주소
   if (leaving && !drafts) setLeaving("");
@@ -71,7 +73,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="card"><h1>초대받은 분만 들어오실 수 있어요</h1><p>받으신 초대 링크를 다시 눌러 주세요. 링크를 못 찾으시면 보내 주신 분께 말씀해 주세요.</p></div>
     </div>
   );
-  if (!data || first || gated) return <Loading error={error} reload={reload} />;
+  if (!data || first || gated || homing) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const bare = ["/onboarding", "/buddy"].includes(path); // 봄이와 말하는 두 화면에는 하단 메뉴를 두지 않는다
