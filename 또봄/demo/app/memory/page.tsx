@@ -7,7 +7,7 @@ import MemoryPicture from "@/components/memory-picture";
 import { Camera } from "@/components/camera";
 import { Pinned } from "@/components/pinned";
 import { useDraft, useMe } from "@/components/shell";
-import { Story } from "@/components/story";
+import { LIST, Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, useBackClose, type PostView } from "@/components/ui";
 import type { Topic } from "@/lib/daily";
 import type { Last } from "@/lib/room";
@@ -174,9 +174,8 @@ export default function FreeRoom() {
       <h1>이야기방</h1>
       {done ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">이야기를 올렸어요.</p> : null}
       <Today key={data.topic.id} topic={data.topic} onTell={me.admin ? undefined : () => { setDone(false); setTelling(data.topic); scrollTo(0, 0); }} />
-      <section className="-mt-3">
-        {data.posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}
-        {data.posts.length ? null : <p className="pt-4 text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
+      <section>
+        {data.posts.length ? <div className={LIST}>{data.posts.map((p) => <Story key={p.id} post={p} me={me.id} onDone={reload} named />)}</div> : <p className="text-soft">아직 이야기가 없어요. 첫 이야기를 들려주세요.</p>}
       </section>
       {me.admin ? null : (
         // 화면을 내려도 하단 메뉴 위에 늘 떠 있다. 글의 버튼을 가리지 않게 '댓글 쓰기'와 같은 자리에 같은 모양으로 둔다

@@ -36,13 +36,14 @@ const ago = (at: number) => {
   return m < 1 ? "방금 전" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : day.format(at);
 };
 
-// 이야기방의 글 한 장. 위에서부터 누가 언제, 글, 사진, 누르는 버튼(꽃, 댓글) 순서다. 댓글을 누르면 바로 쓰는 화면으로 간다. 글만 따로 여는 화면은 없다. named: 글쓴이의 이름을 함께 보여준다.
+// 이야기방의 글 하나. 카드로 띄우지 않고 화면 폭을 채운 줄로 이어지며, 글 사이는 선으로만 나눈다(목록은 LIST로 감싼다). 위에서부터 누가 언제, 글, 사진, 누르는 버튼(꽃, 댓글) 순서다. 댓글을 누르면 바로 쓰는 화면으로 간다. 글만 따로 여는 화면은 없다. named: 글쓴이의 이름을 함께 보여준다.
+export const LIST = "-mx-5 divide-y-2 divide-line border-y-2 border-line bg-white";
 export function Story({ post: p, me, onDone, named = false }: { post: PostView; me: number; onDone: () => Promise<unknown>; named?: boolean }) {
   const mine = p.author.id === me;
   const when = ago(p.at);
   const who = <><House who={p.author} size={52} /><span className="min-w-0 flex-1"><span className="block text-[1.15rem] leading-snug font-extrabold">{p.author.nick}{p.author.admin ? "" : " 님"}</span><span className="block leading-snug text-soft">{when}</span></span></>;
   return (
-    <article className="item p-4!">
+    <article className="flex flex-col gap-3 px-5 py-4">
       {!named ? <p className="text-soft">{when}</p> : p.author.id && !p.author.admin ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href={`/people/${p.author.id}`} className="flex min-w-[min(7rem,100%)] flex-1 flex-wrap items-center justify-between gap-2" aria-label={about(p.author, me)}><span className="flex min-w-[min(7rem,100%)] flex-1 items-center gap-2.5">{who}</span>{mine ? <See /> : null}</Link>
@@ -55,7 +56,7 @@ export function Story({ post: p, me, onDone, named = false }: { post: PostView; 
         <Said text={null} voice={p.voice} read={false} />
       </div>
       <PostPhoto post={p} />
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <div className="flex flex-col gap-2">
         <Cheers post={p} onDone={onDone}>
           {/* 뒤로를 누르면 이 목록으로 돌아온다 */}
           <Link href={`/posts/${p.id}`} className={TOOL}>
