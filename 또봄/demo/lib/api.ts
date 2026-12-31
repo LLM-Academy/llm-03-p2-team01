@@ -11,7 +11,7 @@ import { band, blur, isSpot, KMS, kmBetween, START_KM } from "./near.ts";
 import { ANY, CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
-import { welfareFor } from "./welfare.ts";
+import { isJob, welfareFor } from "./welfare.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -479,7 +479,7 @@ export function setNewsRead(db: DB, id: number, news: string[]) {
 // 복지 소식 알리미가 보낸 소식과 아직 보지 않았는지
 const welfare = (db: DB, me: User) => {
   const seen = new Set(all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=?", me.id).map((r) => r.news));
-  return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id) }));
+  return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id), job: isJob(w.id) }));
 };
 
 // 솜뭉치 톡톡 순위. 한 판이라도 마친 회원의 별명과 최고 점수만 보인다. 떠났거나 나와 차단한 이웃은 빼고 센다. 점수가 같으면 먼저 낸 회원이 앞이다.
@@ -787,8 +787,9 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   // 편지함 맨 위의 복지 소식 알리미. 읽기만 하는 대화방이라 보내는 주소가 없다.
   "GET welfare": ({ db, me }) => ({ items: welfare(db, me) }),
-  "POST welfare/read": ({ db, me }) => {
-    for (const w of welfare(db, me)) if (w.unread) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
+  // job을 보내면 그 탭(복지는 false, 일자리는 true)의 소식만 읽은 것으로 적는다.
+  "POST welfare/read": ({ db, me, b }) => {
+    for (const w of welfare(db, me)) if (w.unread && (typeof b.job !== "boolean" || w.job === b.job)) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
     return { ok: true };
   },
 
