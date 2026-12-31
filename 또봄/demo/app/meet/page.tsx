@@ -5,9 +5,10 @@ import Gate from "@/components/gate";
 import { Pinned } from "@/components/pinned";
 import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
+import { KMS, kmName } from "@/lib/near";
 import { api, Loading, Problem, useAction, useApi, type Person } from "@/components/ui";
 
-type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; gu: string | null };
+type Neighbor = Person & { same: string[]; photo: number | null; interests: string[]; gu: string | null; km: number | null };
 const TALL = 320; // 얼굴이 너무 크게 다가오지 않게 사진 높이는 이보다 키우지 않는다.
 const LOW = 0.74; // 이름이 얼굴을 가리지 않게 사진 높이는 폭의 이 비율보다 줄이지 않는다. 자리가 모자라면 아래로 내려서 본다.
 const GAP = 30; // 카드와 버튼 사이. 버튼 칸의 안쪽 여백까지 더한 값이라 화면이 스크롤되지 않는다
@@ -57,7 +58,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
           {/* 그림은 정사각형 그대로 두고 아래쪽만 자른다. 올린 사진은 자리에 맞춰 채운다. */}
           <div className={who.photo ? "size-full" : "aspect-square w-full"}><Portrait who={who} photo={who.photo} face /></div>
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
-            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu ? <p className="text-[min(1.2rem,8vw)] leading-tight font-bold">{who.gu}</p> : null}
+            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.km ? <p className="text-[min(1.2rem,8vw)] leading-tight font-bold">{[who.gu, who.km && kmName(who.km)].filter(Boolean).join(" · ")}</p> : null}
           </div>
         </div>
         <Arrow onClick={onPrev} />
@@ -80,7 +81,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
 }
 
 export default function Meet() {
-  const { me } = useMe();
+  const { me, refresh } = useMe();
   const { data, error, reload } = useApi<{ on: boolean; picks: Neighbor[] }>("meet");
   const [at, setAt] = useState(0);
   const [sent, setSent] = useState("");
@@ -96,6 +97,9 @@ export default function Meet() {
     scrollTo(0, 0);
     await new Promise((done) => setTimeout(done, 1000));
   });
+  // 가까이에 소개할 이웃이 모자라면 다음 거리로 넓혀 찾는다.
+  const wider = me.near ? KMS[KMS.indexOf(me.near) + 1] : undefined;
+  const widen = (km: number) => act(async () => { await api("POST", "me/spot", { km }); setAt(0); setSent(""); refresh(); await reload(); });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
     <div className="page @container grow gap-3! overflow-x-clip pb-0!">
@@ -107,8 +111,10 @@ export default function Meet() {
         <Card key={who.id} who={who} note={sent} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} busy={busy} problem={problem} onAsk={() => ask(who)} />
       ) : (
         <div className="card">
-          <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : "오늘은 소개할 이웃이 더 없어요"}</h2>
+          <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : me.near ? `${kmName(me.near)}에는 소개할 이웃이 없어요` : "오늘은 소개할 이웃이 더 없어요"}</h2>
           <p>하루에 세 분까지 소개해 드려요. 내일 다시 들러 주세요.</p>
+          {wider !== undefined && data.picks.length < 3 ? <button className="btn main big" disabled={busy} onClick={() => widen(wider)}>{wider ? `${wider}km까지 넓혀 찾기` : "거리 상관없이 찾기"}</button> : null}
+          <Problem text={problem} />
           {data.picks.length ? <button className="btn main big" onClick={() => move(0)}>처음부터 다시 보기</button> : null}
           {me.photo ? null : <Link href="/settings" className="btn line">내 사진 올리기</Link>}
         </div>

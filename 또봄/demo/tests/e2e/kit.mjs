@@ -116,10 +116,12 @@ export async function report(e) {
   if (shots && browser) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, `fail-${i}.png`) }).catch(() => {});
 }
 
-export async function open(uid, opts = {}) {
+// first: 앱을 처음 시작한 기기. 아니면 위치를 묻는 첫 화면에 이미 대답한 것으로 한다
+export async function open(uid, { first, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"], baseURL: URL_, ...opts });
   if (uid) await ctx.addCookies([{ name: "ttobom_demo_user", value: String(uid), url: URL_ }]);
   await ctx.route("**/asr/**", (r) => r.fulfill({ status: 404 })); // 기기 안에서 글로 바꾸는 모델은 받지 않고 가짜 인식기를 쓴다
+  if (!first) await ctx.addInitScript(() => { try { if (!localStorage.getItem("ttobom-place")) localStorage.setItem("ttobom-place", "no"); } catch {} });
   const page = await ctx.newPage();
   page.setDefaultTimeout(12_000);
   page.on("pageerror", (e) => problems.push(e.message));
