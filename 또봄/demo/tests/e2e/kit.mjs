@@ -154,6 +154,8 @@ export async function open(uid, { first, ...opts } = {}) {
   return page;
 }
 export const btn = (p, name, exact = false) => p.getByRole("button", { name, exact }).first();
+// 홈 앞에 남은 기록이 없다. 이때 휴대폰 뒤로 가기를 누르면 앱이 꺼진다
+export const homeOnly = (p) => p.waitForFunction(() => location.pathname === "/" && navigation.currentEntry.index === 0 && document.querySelector("header"));
 export const shot = (p, name) => (shots ? p.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }) : null);
 // 정해 둔 말을 차례로 알아듣는 가짜 음성 인식기
 export const listen = (p, said) => p.addInitScript((lines) => {
