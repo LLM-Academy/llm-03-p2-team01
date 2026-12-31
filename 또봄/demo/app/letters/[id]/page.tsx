@@ -200,7 +200,7 @@ export default function Letters() {
   const arrives = data.letters.find((l) => l.mine)?.arrives; // 방금 보낸 편지가 도착할 때
 
   if (writing) return (
-    <div className="page">
+    <div className="page gap-3!">
       <h1>{user.nick} 님께 편지 쓰기</h1>
       <Composer letter tidy action="편지 보내기" placeholder="하고 싶은 이야기를 적어 주세요" onSend={async (p) => { await api("POST", `mailbox/${id}/letters`, p); await reload(); setLast(0); closeWriting(); }} />
     </div>
