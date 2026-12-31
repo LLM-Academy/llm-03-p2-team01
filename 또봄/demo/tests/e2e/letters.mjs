@@ -11,7 +11,7 @@ export async function welfare() {
   await row.getByText("복지 소식 알리미").waitFor();
   await row.getByText("개의 새 소식").waitFor();
   const [band, head] = await Promise.all([row, w.getByRole("heading", { name: "편지함", exact: true })].map((x) => x.boundingBox()));
-  assert.ok(head.y < 40 && head.height > 20 && band.y >= head.y + head.height && band.x < 1 && band.width >= w.viewportSize().width - 1, "제목 아래에 복지 소식이 화면 폭만큼 이어진다");
+  assert.ok(head.width <= 1 && band.y < 40 && band.x < 1 && band.width >= w.viewportSize().width - 1, "제목은 화면에 없고 맨 위에 복지 소식이 화면 폭만큼 이어진다");
   await shot(w, "mailbox-welfare");
   await row.getByRole("link").click();
   await w.waitForURL(/letters\/welfare$/);

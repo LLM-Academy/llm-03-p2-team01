@@ -14,6 +14,7 @@ export async function friends(s) {
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
   // 제목은 '친구' 하나다
   assert.deepEqual(await a.getByRole("heading", { name: /^(내 )?친구$/ }).allTextContents(), ["친구"]);
+  assert.ok((await a.getByRole("heading", { name: "친구", exact: true }).boundingBox()).width <= 1, "제목은 읽어 주는 기능에만 남긴다");
   await shot(a, "friends-folded");
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");

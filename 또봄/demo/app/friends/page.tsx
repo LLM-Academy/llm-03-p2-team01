@@ -59,7 +59,8 @@ export default function FriendsPage() {
   const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1) setOpen(false); refresh(); await reload(); });
   return (
     <div className="page">
-      <h1>친구</h1>
+      {/* 제목은 화면에 적지 않고 읽어 주는 기능에만 남긴다. 하단 메뉴가 지금 화면을 알려 준다(사용자가 2026-12-31에 요청). */}
+      <h1 className="sr-only">친구</h1>
       <Requests count={data.requests.length} open={open} onClick={() => setOpen(!open)} />
       {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
       {data.requests.length ? (

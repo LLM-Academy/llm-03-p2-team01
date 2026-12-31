@@ -18,7 +18,8 @@ export default function MailboxPage() {
   const { welfare } = data;
   return (
     <div className="page grow">
-      <h1>편지함</h1>
+      {/* 제목은 읽어 주는 기능에만 남긴다(사용자가 2026-12-31에 요청). */}
+      <h1 className="sr-only">편지함</h1>
       {/* 화면 폭을 채운 줄이 여백 없이 이어지고, 둘째 사람부터 이름이 시작하는 자리에서 짧고 옅은 선을 긋는다(화면을 가로지르는 선은 끊기는 느낌이라 사용자가 2026-12-31에 고름). 맨 위 복지 소식만 바탕색이 다르다. */}
       <ul className="-mx-5 flex flex-col bg-white">
         <li className="bg-butter">

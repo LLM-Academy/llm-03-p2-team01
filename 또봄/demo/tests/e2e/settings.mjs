@@ -5,6 +5,17 @@ import { btn, shot, ok } from "./kit.mjs";
 export async function care({ a }) {
   await a.goto("/");
   await a.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "설정" }).click();
+  // 제목은 화면에 없고, 나의 인생 이야기까지 내리지 않고 보인다
+  const book = a.getByRole("link", { name: "나의 인생 이야기" });
+  await book.waitFor();
+  assert.ok((await a.getByRole("heading", { name: "설정", exact: true }).boundingBox()).width <= 1);
+  for (const [width, height] of [[390, 844], [390, 740], [390, 664], [360, 640]]) {
+    await a.setViewportSize({ width, height });
+    await a.waitForTimeout(100);
+    const [b, nav] = await Promise.all([book, a.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(b.y + b.height <= nav.y, `${width}x${height}에서 나의 인생 이야기가 ${b.y + b.height - nav.y}px 가린다`);
+  }
+  await a.setViewportSize({ width: 390, height: 844 });
   await a.getByRole("link", { name: "자녀 안부 알림" }).click();
   await a.locator("#care-name").fill("큰딸");
   await a.locator("#care-phone").fill("010-0000-0000");
