@@ -92,7 +92,7 @@ function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
           ) : <button className={`btn line ${BIG}`} disabled={busy} onClick={() => act(async () => go(2))}><svg aria-hidden="true" viewBox="0 0 26 26" className="size-[clamp(2rem,6svh,3rem)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>사진 없이 쓰기</button>}
         </>
       ) : step === 2 ? (
-          <Composer side action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
+          <Composer side fill action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />
       ) : (
         <>
           <Problem text={error} />
@@ -138,7 +138,7 @@ const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknow
   <div className="page grow gap-3! pt-1! pb-0!">
     <p className="font-bold text-soft">오늘의 이야깃거리</p>
     <h1 className="-mt-2 text-[1.3rem]!">{t.text}</h1>
-    <Composer side pin audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
+    <Composer side fill pin audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
       {t.story ? (
         <div className="flex flex-col gap-2 [.card:has(textarea)~&]:hidden">
           <div className="flex flex-wrap items-start gap-3">

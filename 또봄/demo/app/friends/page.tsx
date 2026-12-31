@@ -80,10 +80,10 @@ export default function FriendsPage() {
       <section aria-label="친구 목록" className="-mt-3">
         <p className="mb-3 text-[1.15rem] font-extrabold text-umber">친구<span className="mx-2 font-normal text-wheat" aria-hidden="true">|</span>{friends.length}명</p>
         {friends.length ? (
-          // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 편지함과 같은 선으로 나눈다. 누르면 바로 대화방으로 간다.
-          <ul className="-mx-5 border-y border-line bg-white">
+          // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 편지함처럼 선을 두지 않는다. 누르면 바로 대화방으로 간다.
+          <ul className="-mx-5 bg-white py-2">
             {friends.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-3 border-b border-line px-5 py-1 last:border-0">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 px-5 py-1">
                 <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
                   <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
                   <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>

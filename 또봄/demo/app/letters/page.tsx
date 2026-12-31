@@ -19,8 +19,8 @@ export default function MailboxPage() {
   return (
     <div className="page grow">
       <h1>편지함</h1>
-      {/* 화면 폭을 채운 줄이 여백 없이 이어지고, 줄 사이는 선으로만 나눈다. 맨 위 복지 소식만 바탕색이 다르다. */}
-      <ul className="-mx-5 flex flex-col divide-y-2 divide-line border-y-2 border-line bg-white">
+      {/* 화면 폭을 채운 줄이 여백 없이 이어지고, 줄 사이에 선을 두지 않는다(사용자가 2026-12-31에 요청). 맨 위 복지 소식만 바탕색이 다르다. */}
+      <ul className="-mx-5 flex flex-col bg-white">
         <li className="bg-butter">
           <Link href="/letters/welfare" className={ROW}>
             <WelfareFace className="size-16 min-[480px]:row-span-2" />

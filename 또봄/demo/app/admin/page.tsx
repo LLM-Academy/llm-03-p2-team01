@@ -8,7 +8,7 @@ type Admin = { metrics: { members: number; repeat: Rate; firstReply: Rate }; ids
 const Gauge = ({ title, r, goal, note }: { title: string; r: Rate; goal: number; note: string }) => {
   const v = r.den ? Math.round((r.num / r.den) * 100) : null;
   return (
-    <div className="flex flex-col gap-2 border-b border-line py-5">
+    <div className="flex flex-col gap-2 py-5">
       <h3 className="font-bold">{title}</h3>
       <p className="text-[2.4rem] leading-none font-extrabold text-bark">{v === null ? "측정 전" : `${v}%`} <span className="text-[1rem] font-semibold text-soft">{r.den}명 중 {r.num}명</span></p>
       <div className="relative h-4 rounded-full bg-butter" aria-hidden="true"><div className="h-full rounded-full bg-bark" style={{ width: `${v ?? 0}%` }} /><div className="absolute -inset-y-1 w-1 bg-coral" style={{ left: `${goal}%` }} /></div>
