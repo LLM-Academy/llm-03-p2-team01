@@ -23,7 +23,7 @@ button:focus-visible{outline:3px solid var(--dp);outline-offset:2px}
 h1{font:800 clamp(44px,13vw,60px)/1 "NanumSquare Web","Malgun Gothic",sans-serif;margin:0 0 8px;color:var(--dp)}h2{font:800 27px/1.2 "NanumSquare Web","Malgun Gothic",sans-serif;margin:0 0 4px}p{margin:0 0 12px}
 .go{background:#ffbc00;color:var(--ink);font-size:23px;width:100%;min-height:58px;box-shadow:0 5px 0 #c98f00}.go:active{transform:translateY(3px);box-shadow:0 2px 0 #c98f00}
 #big{font-size:50px;line-height:1.05;color:var(--dp);font-variant-numeric:tabular-nums}
-#info{white-space:pre-line}#re{margin-bottom:16px}
+#re{margin-bottom:16px}
 .sub{background:#fff;border:2px solid #89734c;font-size:21px;width:100%;min-height:52px;margin-top:16px}
 #gd{position:fixed;left:50%;transform:translateX(-50%);height:86px;background:#fff;border-radius:20px;padding:4px 14px;display:grid;grid-template-rows:24px 1fr;box-shadow:0 3px 0 #d9cfbc}
 #gd div{display:flex;align-items:center;justify-content:space-between;color:var(--dp)}#skip{position:absolute;right:4px;top:-60px;background:#fff;border:2px solid #89734c;color:var(--ink);min-height:48px;padding:0 16px;font-size:19px}#gm{margin:0;font-size:21px;line-height:1.2;align-self:center}
@@ -44,16 +44,18 @@ h1{font:800 clamp(44px,13vw,60px)/1 "NanumSquare Web","Malgun Gothic",sans-serif
 #fg.line{display:flex;flex-direction:column;justify-content:space-evenly;width:100%}#fg .row{display:grid;gap:3px;background:#fff1c4;border-radius:18px;padding:12px 6px}#fg .row{align-items:center}#fg .row>*{aspect-ratio:1;min-width:0}#fg .row>canvas{height:auto}
 #fg .row b{display:grid;place-items:center;border:3px dashed var(--dp);border-radius:14px;background:#fff;color:var(--dp);font-size:30px}#fg .row .hit{border-style:solid}
 #fg .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}#fg .pick button{aspect-ratio:auto;padding-bottom:6px;font-size:23px}#fg .pick canvas{height:auto;width:min(100%,var(--s)*.4);margin:auto}#fg .pick .no{opacity:.4}
+#rl{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}#rl li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;min-height:52px;padding:6px 14px;border-radius:16px;background:#faf8f3;text-align:left;font-size:21px}#rl li.me{background:#ffe48a}#rl span{overflow-wrap:anywhere}#rl b{font-variant-numeric:tabular-nums}#rn{margin:16px 0 0;overflow-wrap:anywhere}#rn:empty{display:none}@media(max-height:560px){#rk .card{padding:14px 20px}#rl{gap:5px;margin:0 0 8px}#rl li{min-height:40px;padding:2px 14px}}
 </style></head><body><canvas id="c" tabindex="0" aria-label="동물 퍼즐판. 방향키로 고르고 스페이스를 누른 뒤 방향키로 자리를 바꿉니다."></canvas>
 <div id="hud" hidden><div id="row"><button id="snd">소리 켬</button></div><div class="br" id="tm"><i></i><b></b></div></div>
 <div id="gd" hidden><div><b id="gn"></b><button id="skip">건너뛰기</button></div><p id="gm" aria-live="polite"></p></div>
 <div class="pan" id="tend" hidden><div class="card"><h2>연습을 마쳤어요!</h2><p>동물 <span id="tg"></span>마리를 터뜨려 보세요.</p><button class="go" id="real">진짜로 시작하기</button><button class="sub" id="again">한 번 더 연습하기</button></div></div>
 <div class="pan" id="bonus" hidden><div class="card" id="bs" role="status"><h1>보너스 게임!</h1></div><div class="card" id="bc" role="group" aria-label="카드 뒤집기"><p id="bm" aria-live="polite"></p><div id="mg"></div><button class="go" id="bg"></button></div><div class="card" id="fc" role="group" aria-label="번쩍 찾기"><p id="fm" aria-live="polite"></p><div id="fg"></div><button class="go" id="fn"></button><button class="sub" id="fs">건너뛰기</button></div></div>
-<div class="pan" id="end" hidden><div class="card"><h2 id="et"></h2><div id="big"></div><p id="info"></p><button class="go" id="re"></button><p id="tip">특수 솜뭉치 둘을 맞바꾸면<br>합체해서 크게 터져요.</p></div></div>
+<div class="pan" id="end" hidden><div class="card"><h2 id="et"></h2><div id="big"></div><p id="info"></p><button class="go" id="re"></button></div></div>
+<div class="pan" id="rk" hidden><div class="card" role="dialog" aria-label="솜뭉치 톡톡 순위"><ol id="rl"></ol><button class="go" id="rx">1단계부터 다시 하기</button><button class="sub" id="ri">친구 초대하기</button><p id="rn" aria-live="polite"></p></div></div>
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d'),N=5,MID=(N-1)/2,TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmt=n=>Math.floor(n).toLocaleString('ko-KR'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY='somtok-1';let P={lv:1,best:0,snd:true};try{const q=JSON.parse(localStorage.getItem(KEY));if(q)P={...P,...q}}catch{}const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch{}};
-// 단계 목표: 1단계는 30마리, 한 단계마다 10마리씩 는다. 채우면 시간이 남아도 판을 끝내고 다음 단계로 간다. 못 채우면 같은 단계를 다시 한다
+// 단계 목표: 1단계는 30마리, 한 단계마다 10마리씩 는다. 채우면 시간이 남아도 판을 끝내고 다음 단계로 간다. 못 채우면 1단계부터 다시 한다
 const goal=()=>20+P.lv*10;
 // ---------- 동물 그림: 토끼 곰 병아리 개구리 펭귄 고양이 ----------
 const COL=[['#ffd3df','#ff9dba','#d9658a'],['#e3b48c','#c98a5f','#8d5638'],['#fff0a0','#ffd23f','#d79a16'],['#c5f0a4','#83d06c','#479444'],['#a9d8ff','#5fa9ec','#2f6db5'],['#fffaf0','#fdeccb','#c79a5b']];
@@ -234,7 +236,20 @@ function guess(b,k,q){const m=fl;if(m.step!=='line'||b.disabled)return;b.disable
 function start(){begin();wait=2.5;pops.push({c:MID,r:MID,t:2.5,s:`목표 ${goal()}마리!`,big:1})}
 function begin(){tut=null;$('gd').hidden=$('tend').hidden=true;try{ac=ac||new AudioContext();ac.resume()}catch{}$('end').hidden=true;$('hud').hidden=false;full=left=120;score=shown=combo=maxC=gauge=fever=idle=tick=cnt=0;sw=[];fx=[];pops=[];sel=hint=null;lastSwap=[];over=false;flash=pT=shake=0;fT=-9;deal();run=true;wait=1;cv.focus({preventScroll:true})}
 const label=()=>{$('real').textContent=P.lv+'단계 시작하기';$('tg').textContent=goal()};
-function finish(){const lv=P.lv,w=goal(),win=cnt>=w;if(win)P.lv++;$('tip').hidden=win;const nw=score>P.best;P.best=Math.max(P.best,score);save();$('et').textContent=win?lv+'단계 성공!':'조금만 더 하면 돼요!';$('re').textContent=P.lv+(win?'단계 시작하기':'단계 다시 하기');label();const bon=win&&BONUS[lv];if(bon){$('hud').hidden=true;return bon()}$('big').textContent=fmt(score);$('info').textContent=`동물 ${cnt} / ${w}마리\n${nw?'최고 점수예요!':'최고 점수 '+fmt(P.best)}`;setTimeout(()=>{$('end').hidden=false;$('end').scrollTop=0;$('hud').hidden=true;[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.1))},350)}
+// 순위: 한 판을 마치면 점수가 저절로 올라간다. 서버에는 회원마다 최고 점수만 둔다. sent는 방금 보낸 점수이며, 순위는 그것이 저장된 뒤에 불러온다
+let sent=null;
+async function rank(b){let r;try{r=await fetch('/api/games/rank',b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})}catch{throw Error('연결이 끊겼어요. 인터넷을 확인하고 다시 눌러 주세요.')}const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(r.status===401?'가입하시면 이웃과 순위를 볼 수 있어요.':d.error||'잠시 문제가 생겼어요. 다시 눌러 주세요.');return d}
+function ranks(d){const l=d.top.concat(d.mine&&!d.top.some(t=>t.me)?[d.mine]:[]);
+ $('rl').replaceChildren(...l.map(t=>{const li=document.createElement('li');for(const [e,s]of[['b',t.place+'위'],['span',t.nick+(t.me?' (나)':t.sample?' (예시)':'')],['b',fmt(t.score)+'점']]){const n=document.createElement(e);n.textContent=s;li.append(n)}if(t.me)li.className='me';return li}));
+ $('rn').textContent=d.mine?'':d.ready?'점수를 내면 순위에 올라가요.':'본인 확인을 마치고 한 판을 하시면 순위에 올라가요.'}
+async function show(){try{await sent;ranks(await rank())}catch(e){$('rl').replaceChildren();$('rn').textContent=e.message}}
+// 순위 창. 목표를 못 채워 놀이가 끝났을 때만 결과 창 대신 뜬다. 단계를 깬 화면에는 순위를 두지 않는다
+function board(){$('rk').hidden=false;$('rk').scrollTop=0;$('rl').replaceChildren();$('rn').textContent='순위를 불러오고 있어요.';show()}
+$('rx').onclick=()=>{$('rk').hidden=true;start()};
+// 친구 초대: 휴대전화의 공유 창을 열어 보낼 곳을 본인이 고른다. 저절로 보내지 않고, 누구에게 보냈는지도 알지 못한다. 공유 창이 없으면 글과 링크를 복사한다
+let asking=false;$('ri').onclick=async()=>{if(asking)return;asking=true;const url=location.origin+'/games',text='또봄에서 솜뭉치 톡톡 같이 해요!'+(P.best?` 제 최고 점수는 ${fmt(P.best)}점이에요.`:''),tell=s=>{$('rn').textContent=s};
+ try{if(navigator.share)await navigator.share({title:'솜뭉치 톡톡',text,url});else{await navigator.clipboard.writeText(text+'\n'+url);tell('초대 글을 복사했어요. 문자나 카카오톡에 붙여 넣어 보내 주세요.')}}catch(e){if(e?.name!=='AbortError')tell('초대 글을 보내지 못했어요. 이 주소를 알려 주세요. '+url)}finally{asking=false}};
+function finish(){const lv=P.lv,win=cnt>=goal();P.lv=win?lv+1:1;const nw=score>P.best;P.best=Math.max(P.best,score);save();if(score)sent=rank({score}).catch(()=>{});$('et').textContent=lv+'단계 성공!';$('re').textContent=P.lv+'단계 시작하기';label();const bon=win&&BONUS[lv];if(bon){$('hud').hidden=true;return bon()}$('big').textContent=fmt(score);$('info').textContent=nw?'최고 점수예요!':'최고 점수 '+fmt(P.best);setTimeout(()=>{$('hud').hidden=true;if(!win)return board();$('end').hidden=false;$('end').scrollTop=0;[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.1,0,i*.1))},350)}
 $('re').onclick=$('real').onclick=start;label();$('again').onclick=practice;$('skip').onclick=()=>{P.tut=true;save();start()};$('snd').onclick=()=>{P.snd=!P.snd;$('snd').textContent=P.snd?'소리 켬':'소리 끔';save()};$('snd').textContent=P.snd?'소리 켬':'소리 끔';
 const at=e=>{const c=Math.floor((e.clientX-BX)/CS),r=Math.floor((e.clientY-BY)/CS);return inb(c,r)?G[c]?.[r]:null};
 cv.onpointerdown=e=>{cur=null;if(!run||down)return;const t=at(e);if(!ok(t)){sel=null;return}down={id:e.pointerId,t,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch{}};
