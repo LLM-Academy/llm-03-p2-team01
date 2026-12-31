@@ -37,7 +37,7 @@ export default function Settings() {
             <div className="aspect-square w-[min(6rem,36%)] shrink-0 overflow-hidden rounded-[38%] border border-black [&_svg]:size-full"><Portrait who={me} photo={me.photo} /></div>
             <h2 className="min-w-0 text-[1.5rem]! break-all">{me.nick} 님</h2>
             </div>
-            <dl className="flex w-full flex-col gap-1.5">{info.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 border-t border-line pt-1.5 leading-snug"><dt className="text-soft">{k}</dt><dd className="ml-auto text-right font-bold">{v || "아직 적지 않았어요"}</dd></div>)}</dl>
+            <dl className="flex w-full flex-col gap-1.5">{info.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 pt-1.5 leading-snug"><dt className="text-soft">{k}</dt><dd className="ml-auto text-right font-bold">{v || "아직 적지 않았어요"}</dd></div>)}</dl>
             {saved ? <p role="status" className="font-bold text-bark">저장했어요.</p> : null}
             <button className="btn line w-full" onClick={() => { setSaved(false); setEditing(true); }}>내 정보 고치기</button>
             {editing ? <ProfilePopup key={me.id} me={me} onChange={refresh} onClose={() => setEditing(false)} onSaved={() => setSaved(true)} /> : null}

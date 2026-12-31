@@ -48,7 +48,14 @@ export async function welfare() {
 
 export async function letters({ a, b, box }) {
   await btn(b, "편지 쓰기").click();
+  // 두 버튼이 홈의 상자처럼 화면을 가득 채우고, 낮은 화면에서도 내리지 않고 보인다
   await btn(b, "눌러서 말로 쓰기").waitFor();
+  for (const height of [667, 844]) {
+    await b.setViewportSize({ width: 390, height });
+    const [say, type, nav] = await Promise.all([btn(b, "눌러서 말로 쓰기"), btn(b, "직접 작성할게요"), b.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
+    assert.ok(say.height >= 180 && Math.abs(say.height - type.height) < 2 && type.y + type.height <= nav.y && nav.y - type.y - type.height < 60, `편지 쓰기 버튼 ${height}: ${JSON.stringify([say, type, nav])}`);
+    if (shots) await b.screenshot({ path: `${shots}/letter-write-${height}.png` });
+  }
   assert.equal(await b.getByText("친구에게는 글만 가요").count(), 0); // 목소리 전송 안내는 처음 동의받을 때만 보여준다
   assert.equal(await b.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
   await btn(b, "직접 작성할게요").click();
