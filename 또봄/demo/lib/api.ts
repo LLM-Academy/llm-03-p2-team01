@@ -25,7 +25,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
+  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; store_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
@@ -246,7 +246,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
 });
 
 // 같은 별명이 있으면 뒤에 번호를 붙여 구분한다(박금자, 박금자2, 박금자3). 번호까지 열 글자를 넘지 않게 한다. taken은 다른 곳에 쌓인 별명이다(lib/members.ts).
@@ -261,17 +261,17 @@ export function join(db: DB, b: Body) {
   p.nick = freeNick(db, p.nick);
   // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
-  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), created_at: Date.now() });
+  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), store_at: b.store === true ? Date.now() : null, created_at: Date.now() });
 }
 
 // 시연용 배포는 서버가 여러 대로 나뉘고 저장한 것을 서로 나누지 않는다. 가입한 분이 사라지지 않게 회원 정보를 본인 브라우저의 쿠키에도 담아 두었다가 되살린다.
 // 글과 대화는 되살리지 못한다. 실제 서비스에서는 외부 데이터베이스를 쓰고 이것을 뺀다.
-const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at" } as const;
+const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at", store: "store_at" } as const;
 // 편지 글 정리의 AI 회사. 다른 회사일 때 담은 쿠키의 동의는 되살리지 않는다.
 const AI_COMPANY = "google";
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, ai: AI_COMPANY };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, store: !!u.store_at, ai: AI_COMPANY };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
@@ -852,9 +852,12 @@ function unread(db: DB, me: User) {
   return { news: replies, letters: messages + welfare(db, me).filter((w) => w.unread).length, requests };
 }
 
+// 바깥 보관소(Supabase)를 쓰는 서버인지. 쓰지 않으면 보관 동의를 여쭙지 않는다.
+export const storing = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
   idOff: skipId(),
+  storing: storing(),
   unread: me ? unread(db, me) : { news: 0, letters: 0, requests: 0 },
   users: all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").filter((u) => DEMO_USERS.includes(u.id) || u.id === me?.id).map((u) => ({ id: u.id, nick: u.nick })),
 });

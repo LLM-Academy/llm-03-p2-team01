@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
 import { ApiError, bookInput, keepBook, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
 import { draft } from "@/lib/book";
-import { dropBook, pullBook, pushBook } from "@/lib/book-store";
+import { dropBook, pullBook, pushBook, setStore } from "@/lib/book-store";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { dropMember, saveEdited, saveJoined } from "@/lib/members";
@@ -30,7 +30,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
     const key = `${req.method} ${at}`;
     if (key === "GET session") after(() => refreshWelfare()); // 대답을 보낸 뒤에 받는다
-    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
+    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, storing: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
@@ -72,6 +72,14 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (me && at === "book") {
       await mineOnly(me.id);
       if (key === "DELETE book") await dropBook(me.id); else await pullBook(db, me.id);
+    }
+    // 번호만 아는 다른 브라우저가 바깥에 둔 정보를 고치거나 지우지 못하게 한다
+    if (me && (key === "POST me/store" || (key === "PATCH me" && me.store_at))) await mineOnly(me.id);
+    if (me && key === "POST me/store") {
+      if (typeof body.on !== "boolean") throw new ApiError(422, "보관할지 다시 골라 주세요.");
+      await setStore(db, me.id, body.on);
+      await keep(me.id);
+      return Response.json({ ok: true });
     }
     const out = handle(db, me, req.method, path, body);
     if (me && key === "PATCH book" && !(await pushBook(db, me.id))) throw new ApiError(503, "지금은 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");

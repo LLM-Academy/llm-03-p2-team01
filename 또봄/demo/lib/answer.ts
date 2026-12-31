@@ -38,6 +38,15 @@ export function over65Of(said: string, year: number): boolean | null {
   return /^(?:네|예|응|그래|그럼|맞|당연|물론)/.test(t) ? true : null;
 }
 
+// 보관해도 되는지. 분명히 좋다고 하실 때만 true다. "네?"처럼 되묻거나 분명하지 않으면 null이다.
+export function storeOf(said: string): boolean | null {
+  if (/\?\s*$/.test(said)) return null;
+  const t = said.replace(/[.,!~]/g, " ").replace(/\s+/g, " ").trim();
+  if (/아니|아뇨|아닙|싫|(?:^|\s)안\s*(?:돼|되|됩|할|해|하)|않|말아|말고|하지\s*마|지\s*마세요|됐어|됐습|동의\s*(?:안|못)|남기지|필요\s*없/.test(t)) return false;
+  if (/모르|글쎄|나중|생각/.test(t)) return null;
+  return /^(?:네|예|응|그래|그럼|그러|그렇게|좋아|좋습|동의|맡아|보관해|해\s*(?:주|도)|돼요|됩니다|당연|물론)/.test(t) ? true : null;
+}
+
 // 가입 대화에서 질문의 답이 아닌 부탁. 다시 들려 달라거나, 가입하지 않고 둘러보겠다는 말씀이다.
 export function wants(said: string): "again" | "browse" | null {
   if (said.length > 25) return null; // 긴 말씀은 이야기 중에 나온 낱말로 본다

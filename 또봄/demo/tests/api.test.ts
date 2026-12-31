@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
-import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
+import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
@@ -1089,4 +1089,10 @@ test("카테고리에 없는 대답도 받고, 누구에게나 맞는 답은 같
   const two = ["두루댁", "두루아재"].map((nick) => getUser(db, join(db, { nick, interests: ["이것저것"], relation: ["누구나"], over65: true }))!);
   assert.deepEqual(score(two[0], two[1]), { points: 0, same: [] });
   assert.ok(!sortInput(db, { kind: "friend", text: "아무나" }).known.includes("누구나"));
+});
+
+test("보관해도 되는지는 분명히 좋다고 하실 때만 동의로 듣는다", () => {
+  for (const t of ["예", "네, 그러세요", "그렇게 해 주세요", "좋아요", "응 맡아 줘", "해도 돼요"]) assert.equal(storeOf(t), true, t);
+  for (const t of ["아니요", "싫어요", "네, 하지 마세요", "안 할래요", "그건 안 돼요", "필요 없어요", "됐어요"]) assert.equal(storeOf(t), false, t);
+  for (const t of ["네?", "글쎄요", "잘 모르겠어요", "네, 생각 좀 해 보고요", "괜찮아요", "오늘 날씨가 좋네"]) assert.equal(storeOf(t), null, t);
 });
