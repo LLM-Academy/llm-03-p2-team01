@@ -17,6 +17,9 @@ export async function friends(s) {
   await shot(a, "friends-folded");
   await a.locator("[aria-controls=finder]").click();
   await shot(a, "friends-open");
+  // 요청을 보낸 이웃의 얼굴이 이름 옆에 보인다
+  const face = await a.locator("#finder article").first().locator("img, svg").first().boundingBox();
+  assert.ok(face.width >= 96 && face.height >= 96, "요청한 이웃의 사진");
   assert.deepEqual(await a.locator("#finder article button").allTextContents(), ["친구 할래요", "다음에요"]);
   await btn(a, "친구 할래요").click();
   await a.getByText("말순 님과 친구가 됐어요.").waitFor();

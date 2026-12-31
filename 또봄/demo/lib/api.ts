@@ -643,7 +643,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
       on: !!me.recommend,
-      requests: mine.filter((c) => c.status === "pending" && c.requester !== me.id).map((c) => ({ id: c.id, user: card(db, c.requester), greeting: c.greeting })),
+      requests: mine.filter((c) => c.status === "pending" && c.requester !== me.id).map((c) => { const from = getUser(db, c.requester); return { id: c.id, user: card(db, c.requester), photo: from ? photoFor(me, from) : null, greeting: c.greeting }; }),
       picks: recommend(db, me),
       friends: mine.filter((c) => c.status === "accepted").map((c) => ({ id: c.id, user: card(db, other(c, me.id)) })),
       // 거절 여부는 신청한 사람에게 알리지 않는다.
