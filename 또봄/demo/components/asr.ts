@@ -6,6 +6,8 @@ type Note = { type: "ready" } | { type: "broken"; why: string } | { type: "heard
 // 끝난 까닭. browser는 이 기기에서 듣지 못해 브라우저의 음성 인식으로 바꿔야 한다는 뜻이다
 export type Trouble = "" | "not-allowed" | "audio-capture" | "browser";
 
+// 메아리 없애기를 켜면 안드로이드 크롬이 휴대전화를 통화 상태로 바꿔, 음량 버튼이 통화 음량을 조절한다. 봄이가 말할 때는 듣지 않으므로 끈다.
+export const MIC = { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true };
 const CACHE = "ttobom-asr-c2e03f2";
 const FILES = ["tinyasr-relaxed.wasm", "tinyasr.wasm", "ko.tzf.gz", "silero_vad.onnx.gz"].map((f) => `/asr/${f}`);
 const SLOW = 4_000; // 말씀이 끝나고 글이 나올 때까지 이보다 오래 걸리는 기기에서는 다음부터 쓰지 않는다(가정)
@@ -112,7 +114,7 @@ export function hearHere(on: { open(): void; text(t: string): void; end(why: Tro
     const woke = ctx.resume().catch(() => {});
     const added = ctx.audioWorklet.addModule("/asr-mic.js");
     added.catch(() => {});
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: MIC });
     if (over) return close();
     await added;
     await Promise.race([woke, new Promise((r) => setTimeout(r, 1500))]);
