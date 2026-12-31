@@ -12,12 +12,12 @@ import { open, problems, report, start, stop } from "./e2e/kit.mjs";
 import { letters, welfare } from "./e2e/letters.mjs";
 import { meet } from "./e2e/meet.mjs";
 import { admin, care } from "./e2e/settings.mjs";
-import { daily, dictation, voice } from "./e2e/story.mjs";
+import { daily, device, dictation, voice } from "./e2e/story.mjs";
 
 const features = {
   홈: [home, news],
   게임방: [games],
-  취미이야기방: [voice, daily, dictation],
+  취미이야기방: [voice, daily, dictation, device],
   친구: [friends],
   편지함: [welfare, letters],
   새이웃만나기: [meet],
@@ -44,7 +44,7 @@ try {
   const inOrder = async (list) => { for (const f of list) if (picked.has(f)) await f(s); };
   await inOrder([home, games, voice, friends, welfare, letters]);
   // 서로 다른 회원으로 하는 검사는 한꺼번에 한다.
-  await Promise.all([[care], [backward], [buddy], [admin], [join], [dictation], [daily], [news], [meet]].map(inOrder));
+  await Promise.all([[care], [backward], [buddy], [admin], [join], [dictation, device], [daily], [news], [meet]].map(inOrder));
   await inOrder([narrow]);
   assert.deepEqual(problems, []);
 } catch (e) {
