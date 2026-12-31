@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "postinstall": "node scripts/ocr.mjs",
+    "postinstall": "node scripts/ocr.mjs && node scripts/asr.mjs",
     "predev": "node scripts/presentation.mjs",
     "dev": "next dev -H 127.0.0.1",
     "prebuild": "node scripts/presentation.mjs",
