@@ -19,6 +19,15 @@ const SKIP = /유족|유가족|사망|북한이탈|산재|체육인|농지|영�
 const AGE = 65;
 const text = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").replace(/^[\s○●ㆍ•\-*]+/, "").trim() : "");
 
+// 신청기한은 사람이 자유롭게 적은 글이다. "2026.1.1.~2026.12.10."이나 "2026. 2. 20.까지"처럼 끝나는 날만 분명히 적힌 것에서 그날을 읽는다.
+// "예산 소진 시까지", "상시신청", 해나 달만 적은 것처럼 끝나는 날을 알 수 없으면 비워 두고 계속 보여 준다.
+const DATE = String.raw`(20\d\d)\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*[.일]?\s*(?:\([월화수목금토일]\))?`;
+const PERIOD = new RegExp(`^${DATE}\\s*[~∼]\\s*${DATE}\\s*(?:까지)?$`), UNTIL = new RegExp(`^${DATE}\\s*까지$`);
+export function dueOf(v: unknown): string | undefined {
+  const [y, m, d] = (text(v).match(PERIOD)?.slice(4) ?? text(v).match(UNTIL)?.slice(1) ?? []).map(Number);
+  return y && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : undefined;
+}
+
 export function pick(list: Row[], conditions: Row[], now: number): Benefit[] {
   const ages = new Map(conditions.map((c) => [c["서비스ID"], [Number(c.JA0110), Number(c.JA0111)]]));
   const day = kstDay(now).split("-").map(Number);
@@ -35,7 +44,7 @@ export function pick(list: Row[], conditions: Row[], now: number): Benefit[] {
     const [telName, tel] = text(r["전화문의"]).split("||").map((x) => x.split("/").map((y) => y.trim())).find((x) => /^[\d-]{3,13}$/.test(x[1] ?? "")) ?? [];
     const edited = text(r["수정일시"]).slice(0, 8);
     return [{ edited, item: {
-      id: `gov24-${id}`, title, place, url, tel, telName,
+      id: `gov24-${id}`, title, place, url, tel, telName, until: dueOf(r["신청기한"]),
       source: `정부24, ${org}${/^\d{8}$/.test(edited) ? ` (${edited.slice(0, 4)}년 ${Number(edited.slice(4, 6))}월 ${Number(edited.slice(6))}일 수정)` : ""}`,
       checked: `${day[0]}년 ${day[1]}월 ${day[2]}일`,
     } }];
@@ -167,10 +176,12 @@ export function welfareFor(db: DB, me: { id: number; gu: string | null }, base: 
   // 사는 곳을 적지 않은 회원에게는 부산과 전국 소식을, 부산 밖에 사는 회원에게는 전국 소식만 보낸다.
   const busan = !me.gu || (GUS as readonly string[]).includes(me.gu);
   const places = [me.gu, busan ? "부산" : "", "전국"];
-  const mine = items.filter((b) => !isJob(b.id) && places.includes(b.place));
-  // 일자리는 구마다 한두 건뿐이라 부산 회원 모두에게 보내되 사는 구의 것부터 보낸다. 접수가 끝나면 뺀다.
-  const jobs = busan ? items.filter((b) => isJob(b.id) && (!b.until || kstDay(now) <= b.until)).sort((x, y) => Number(y.place === me.gu) - Number(x.place === me.gu)) : [];
+  // 신청이나 접수가 끝난 소식은 새로 보내지 않고, 이미 보낸 것도 뺀다.
   const today = kstDay(now);
+  const open = items.filter((b) => !b.until || today <= b.until);
+  const mine = open.filter((b) => !isJob(b.id) && places.includes(b.place));
+  // 일자리는 구마다 한두 건뿐이라 부산 회원 모두에게 보내되 사는 구의 것부터 보낸다.
+  const jobs = busan ? open.filter((b) => isJob(b.id)).sort((x, y) => Number(y.place === me.gu) - Number(x.place === me.gu)) : [];
   // 혜택과 일자리를 따로 세어, 오늘 보내지 않은 쪽만 하나씩 보낸다.
   for (const list of [mine, jobs]) {
     const next = list.find((b) => !sent.has(b.id));

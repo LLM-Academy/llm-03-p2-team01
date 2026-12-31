@@ -18,7 +18,7 @@ import { nextDelivery } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { isFriend, isTag, sort } from "../lib/sort.ts";
 import { usable } from "../lib/tidy.ts";
-import { pick, pickJobs, welfareFor } from "../lib/welfare.ts";
+import { dueOf, pick, pickJobs, welfareFor } from "../lib/welfare.ts";
 import { SHORT_TITLES, shortTitle } from "../lib/welfare-titles.ts";
 
 let db: DB;
@@ -651,6 +651,17 @@ test("정부24 혜택은 어르신 것만 골라 사는 곳에 맞게 하루 하
   assert.deepEqual([got(2, null, 0), got(3, "경남 김해시", 0)], [["gov24-b"], ["gov24-n"]]);
   const base = welfareNow(now).map((w) => ({ ...w, checked: "" }));
   assert.deepEqual(welfareFor(db, { id: 4, gu: null }, base, now, []), base); // 받은 것이 없으면 적어 둔 소식만 보인다
+});
+
+test("신청기한이 지난 정부24 혜택은 보내지 않고, 이미 보낸 것도 뺀다", () => {
+  assert.deepEqual(["2026.1.1.~2026.12.10.", "2026-05-18~2026-06-12", "2026. 8. 3.(월) ~ 2026. 8. 26.(수)", "2026. 2. 20.까지", "2026년 1월 1일 ~ 2026년 3월 5일"].map(dueOf), ["2026-12-10", "2026-06-12", "2026-08-26", "2026-02-20", "2026-03-05"]);
+  // 끝나는 날이 분명하지 않으면 지우지 않는다
+  for (const v of ["상시신청", "2026.03.01 ~ 예산 소진 시까지", "2026.12.01.", "2026-08 ~ 2026-09", "2025.1.1. ~ 2025.12.23.(시군별 집행마감일 상이)", "2026.1.1.~2026.13.40.", "", undefined]) assert.equal(dueOf(v), undefined);
+  const now = Date.parse("2027-01-10T10:00:00+09:00");
+  const row = { 서비스ID: "due", 서비스명: "겨울 난방비", 서비스목적요약: "어르신을 도와 드려요.", 소관기관명: "부산광역시", 소관기관유형: "시도", 상세조회URL: "https://plus.gov.kr/x", 사용자구분: "개인", 신청기한: "2027.1.1.~2027.1.11." };
+  const items = pick([row], [{ 서비스ID: "due", JA0110: 65, JA0111: 120 }], now);
+  const got = (id: number, day: number) => welfareFor(db, { id, gu: null }, [], now + day * DAY, items).map((w) => w.id);
+  assert.deepEqual([got(1, 0), got(1, 1), got(1, 2), got(2, 2)], [["gov24-due"], ["gov24-due"], [], []]); // 마지막 날까지는 보인다
 });
 
 test("노인 구인정보는 부산에서 접수 중인 것만 골라 혜택과 함께 하루 하나씩 보내고, 접수가 끝나면 뺀다", () => {
