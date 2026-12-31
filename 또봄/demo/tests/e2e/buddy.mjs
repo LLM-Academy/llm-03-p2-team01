@@ -235,7 +235,7 @@ async function sound() {
 
 // 살아온 이야기를 들려주면 묻지 않고 뒤에서 인생 이야기에 적고, 대화는 그대로 이어 간다. 자녀에게 보여줄 이야기도 본인이 고른다
 async function book() {
-  const g = await open(4);
+  const g = await open(5);
   const lefts = () => ai.talks.filter((t) => t.systemInstruction.parts[0].text.includes("아직 듣지 못한 것부터")).map((t) => /여쭤본다: (.*?)\. 이 이름/.exec(t.systemInstruction.parts[0].text)[1]);
   await listen(g, ["어릴 때 영도에 살았어요"]);
   await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 100); }; });

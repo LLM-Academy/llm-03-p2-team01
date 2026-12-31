@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { HelpCard } from "@/components/buddy-note";
 import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
+import VoiceConsent from "@/components/voice-consent";
 import { api, message, Problem, readAloud, stopSound, wakeVoice } from "@/components/ui";
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
@@ -165,7 +166,7 @@ export default function BuddyTalk() {
     setAsking(false);
     listen();
     if (guest) setAgreed(true);
-    else api("POST", "me/talk", { on: true, speech: true }).then(refresh, (e) => setError(message(e)));
+    else api("POST", "me/speech", { on: true, all: true }).then(refresh, (e) => setError(message(e)));
   };
 
   if (me.admin) return <div className="page"><Back /><h1 className="pt-20">{BUDDY.name}와 이야기하기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
@@ -192,13 +193,17 @@ export default function BuddyTalk() {
       {asking ? (
         // 제목부터 읽으시도록 '뒤로' 바로 아래에 맞춘다
         <div ref={notice} className="card scroll-mt-[calc(var(--tall)+1.5rem)] gap-3! p-4! leading-snug">
-          <h2>이야기하기 전에 알려 드려요</h2>
-          <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
-          <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. {guest ? "또봄에는 남기지 않아요." : "살아오신 이야기와 생각은 따로 여쭙지 않고 ‘나의 인생 이야기’에 적어 두어요. 설정에서 보고 지우실 수 있어요. 나머지 이야기는 또봄에 남기지 않아요."}</p>
-          <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
-          {guest ? <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p> : null}
-          <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
-          <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
+          {guest ? (
+            <>
+              <h2>이야기하기 전에 알려 드려요</h2>
+              <p>봄이가 말을 마치면 마이크가 저절로 켜져요.</p>
+              <p>나누신 말씀은 AI 회사(미국 구글)에 보내져요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. 또봄에는 남기지 않아요.</p>
+              <p>말씀을 글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요.</p>
+              <p>가입하지 않으면 하루 {GUEST_LIMIT.each}번까지 이야기할 수 있어요.</p>
+              <button className="btn main" onClick={agree}>동의하고 이야기하기</button>
+              <button className="btn line" onClick={() => setAsking(false)}>다음에 할게요</button>
+            </>
+          ) : <VoiceConsent yes="동의하고 이야기하기" no="다음에 할게요" onYes={agree} onNo={() => setAsking(false)} />}
         </div>
       ) : (
         // 대화 칸. 풀밭이 살짝 비치는 연노란 바탕에 봄이의 말과 내 말을 함께 놓는다. 듣는 동안에도 봄이가 물은 말이 그대로 보인다.

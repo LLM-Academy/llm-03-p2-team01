@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import Gate from "./gate";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
+import VoiceConsent from "./voice-consent";
 import { api, Listen, message, Problem, stopSound } from "./ui";
 
 type Payload = { text: string; key: string };
@@ -73,7 +74,7 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
     setAsking(false);
     agreed.current = true;
     speech.start();
-    api("POST", "me/speech", { on: true, tidyLetter: tidy }).then(refresh, () => {});
+    api("POST", "me/speech", { on: true, all: true }).then(refresh, () => {});
   };
 
   useEffect(() => {
@@ -114,11 +115,7 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
   if (asking) {
     return (
       <div className="card">
-        <h2>말씀을 글로 바꿔 드릴까요?</h2>
-        <p>글로 바꾸는 동안 목소리가 구글이나 애플 같은 브라우저 회사의 서버로 보내져요. {brief || letter ? "상대에게는 글만 가요." : "또봄에는 글만 남아요."}</p>
-        {tidy ? <p>바뀐 글은 AI 회사(미국 구글)에 보내 읽기 쉽게 정리해요. 구글이 한동안 보관하고, 서비스를 고치는 데 쓰거나 사람이 읽어 볼 수 있어요. 이름, 전화번호, 주소는 말씀하지 마세요. {letter ? "보내기 전에 꼭 보여 드려요. 친구가 보낸 편지는 AI에 보내지 않아요." : "올리기 전에 꼭 보여 드려요."}</p> : null}
-        <button className="btn main" onClick={agree}>동의하고 말하기</button>
-        <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
+        <VoiceConsent yes="동의하고 말하기" no="직접 작성할게요" onYes={agree} onNo={() => { setAsking(false); setWriting(true); }} />
       </div>
     );
   }

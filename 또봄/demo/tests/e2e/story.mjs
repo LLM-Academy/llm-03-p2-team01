@@ -359,14 +359,26 @@ export async function dictation() {
   await btn(v, "글쓰기").click();
   await btn(v, "사진 없이 쓰기").click();
   await btn(v, "눌러서 말로 쓰기").click();
-  // 처음 한 번만 동의를 여쭙는다. 이야기방 이야기는 AI에 보내지 않는다
+  // 처음 한 번만 동의를 여쭙는다. 다른 곳에서 다시 여쭙지 않으므로 편지와 봄이까지 모두 알린다
   await v.getByText("브라우저 회사의 서버로").waitFor();
-  assert.equal(await v.getByText("AI 회사(미국 구글)").count(), 0);
+  for (const t of ["AI 회사(미국 구글)", "마이크가 저절로 켜져요", "나의 인생 이야기"]) await v.getByText(t).waitFor();
   assert.equal((await v.request.post("/api/ai/tidy", { data: { text: "잠", letter: true } })).status(), 403);
   await shot(v, "speech-consent");
   await btn(v, "동의하고 말하기").click();
   await v.getByText("어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요").waitFor();
   await shot(v, "speech-live");
+  // 여기서 한 번 동의했으므로 봄이와 이야기할 때는 묻지 않고 바로 듣는다
+  const w = await v.context().newPage();
+  await w.addInitScript(() => { speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(), 60); });
+  await listen(w, []);
+  await w.goto("/buddy");
+  await w.getByText("지금 말씀하세요").or(w.getByText("화면을 한 번 누르시면")).first().waitFor();
+  if (await w.getByText("화면을 한 번 누르시면").count()) await w.getByRole("heading", { level: 1 }).evaluate((e) => e.click());
+  await w.getByText("지금 말씀하세요").waitFor();
+  assert.equal(await w.getByText("말씀하시기 전에 알려 드려요").count(), 0);
+  const { me } = await (await v.request.get("/api/session")).json();
+  assert.deepEqual([me.speech, me.tidyLetter, me.talk], [true, true, true]);
+  await w.close();
   await btn(v, "다 말했어요").click();
   await v.getByText("이렇게 적었어요").waitFor();
   const box = v.getByRole("textbox");
