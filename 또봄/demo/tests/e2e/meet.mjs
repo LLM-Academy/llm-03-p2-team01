@@ -2,6 +2,70 @@
 import assert from "node:assert/strict";
 import { open, btn, shot, ok } from "./kit.mjs";
 
+// 위치는 처음 시작할 때 한 번만 여쭙고, 다음부터는 묻지 않고 새로 고친다. 정확한 좌표는 서버로 가지 않는다
+async function near() {
+  const geo = { geolocation: { latitude: 35.157812, longitude: 129.059034 }, permissions: ["microphone", "geolocation"] };
+  const [p, no] = await Promise.all([open(0, { first: true, ...geo }), open(0, { first: true })]);
+  const sent = [];
+  p.on("request", (r) => { if (r.url().endsWith("/api/me/spot")) sent.push(r.postDataJSON()); });
+  const join = (g, nick) => g.request.post("/api/members", { data: { nick, over65: true, recommend: true, interests: ["요리", "산책"], gu: "부산진구", showGu: true } });
+  for (const [g, nick] of [[p, "서면댁"], [no, "전포댁"]]) assert.equal((await join(g, nick)).status(), 200);
+  for (const [url, data] of [["agree", { share: true, card: true, meet: true }], ["id-sample", {}]]) assert.equal((await p.request.post(`/api/me/${url}`, { data })).status(), 200);
+  const ask = (g) => g.getByRole("heading", { name: "가까운 이웃을 찾아 드릴까요?" });
+  await p.goto("/");
+  await ask(p).waitFor();
+  assert.equal(sent.length, 0); // 대답하시기 전에는 보내지 않는다
+  await shot(p, "place-ask");
+  const saved = p.waitForResponse("**/api/me/spot");
+  await btn(p, "위치 허용하기").click();
+  await saved;
+  assert.deepEqual(sent, [{ lat: 35.16, lng: 129.06 }]);
+  // 다시 열면 묻지 않고 새로 고친다
+  await p.context().setGeolocation({ latitude: 35.17, longitude: 129.06 });
+  const again = p.waitForResponse("**/api/me/spot");
+  await p.reload();
+  await again;
+  await p.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
+  assert.equal(await ask(p).count(), 0);
+  assert.equal(sent.length, 2);
+  // 5km 안의 이웃만 나오고, 거리는 구간으로만 보인다
+  const picks = async () => (await (await p.request.get("/api/meet")).json()).picks;
+  assert.ok((await picks()).length && (await picks()).every((x) => [3, 5].includes(x.km)));
+  await p.getByRole("link", { name: /새 이웃 만나기/ }).click();
+  await p.getByText(/부산진구 · 3km 안/).first().waitFor();
+  await shot(p, "meet-near");
+  // 가까이에 이웃이 없으면 넓혀 찾는다
+  await p.request.post("/api/me/spot", { data: { lat: 37.57, lng: 126.98 } });
+  await p.context().setGeolocation({ latitude: 37.57, longitude: 126.98 });
+  await p.goto("/meet");
+  await p.getByText("5km 안에는 소개할 이웃이 없어요").waitFor();
+  await shot(p, "meet-none");
+  await btn(p, "10km까지 넓혀 찾기").click();
+  await btn(p, "거리 상관없이 찾기").click();
+  await p.getByRole("article").waitFor();
+  // 설정에서 끄면 지워지고 다시 열어도 묻거나 보내지 않는다
+  await p.goto("/settings");
+  await p.getByText("가까운 이웃 찾기").click();
+  await shot(p, "place-settings");
+  await btn(p, "위치 끄고 지우기").click();
+  await btn(p, "위치 켜기").waitFor();
+  const count = sent.length;
+  await p.goto("/");
+  await p.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
+  await p.waitForTimeout(300);
+  assert.equal(sent.length, count);
+  // 허용하지 않아도 그대로 쓰고, 다시 묻지 않는다
+  await no.goto("/");
+  await ask(no).waitFor();
+  await btn(no, "허용하지 않을래요").click();
+  await no.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
+  await no.reload();
+  await no.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
+  assert.equal(await ask(no).count(), 0);
+  for (const g of [p, no]) await g.request.delete("/api/me"); // 다른 검사의 소개 후보에 섞이지 않게 한다
+  ok("처음 한 번만 위치를 묻고 가까운 이웃 소개");
+}
+
 // 사진을 올린 두 회원이 서로를 넘겨 보며 친구 요청을 보낸다
 export async function meet() {
   const who = (nick) => ({ nick, over65: true, recommend: true, interests: ["화초", "사진"], gu: "기장군", showGu: true });
@@ -160,4 +224,5 @@ export async function meet() {
   const [got] = (await (await m.request.get("/api/friends")).json()).requests;
   assert.deepEqual([got.user.nick, got.greeting], ["대변항", ""]);
   ok("사진 올리기, 화살표로 이웃 넘기기, 인사말 없이 바로 친구 요청");
+  await near();
 }
