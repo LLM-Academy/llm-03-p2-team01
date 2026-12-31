@@ -501,6 +501,10 @@ export async function dictation() {
   assert.equal(await btn(v, "목소리 그대로 올리기").count(), 0);
   await btn(v, "직접 작성할게요").click();
   await v.getByRole("textbox").fill("저희 집 베란다에는 제라늄이 있어요.");
+  // 댓글에는 올리기와 지우고 다시만 둔다
+  await btn(v, "지우고 다시").waitFor();
+  assert.equal(await v.getByRole("button", { name: /들어 보기|이어서 말하기/ }).count() + await v.getByText("또봄 회원들이 볼 수 있어요.").count(), 0);
+  await shot(v, "comment-write");
   await btn(v, "댓글 올리기").click();
   await v.getByText("제라늄이 있어요").first().waitFor();
   ok("말로 이야기 쓰기(쉬었다 이어 말해도 합쳐짐), AI에는 보내지 않음, 직접 작성으로 답장");
