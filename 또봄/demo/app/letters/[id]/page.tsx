@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Composer from "@/components/composer";
@@ -20,7 +19,7 @@ const UNFOLD = 900; // 이어서 편지지가 다 펼쳐진 뒤에 읽기 시작
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // 보낸 편지가 도착하는 때. 예: 오늘 오후 6시, 내일 아침 6시
 const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}`;
-const STAY = 2500; // 다 읽은 뒤 대화 화면으로 돌아가기까지
+const STAY = 2500; // 다 읽은 뒤 다음 새 편지를 보여주기까지
 
 // 편지지 테마의 색. 이 화면에서만 쓴다.
 const PRESS = "w-full max-w-72 rounded-2xl bg-sun px-4 py-3 text-ink"; // 봉투 아래에서 누를 곳을 알린다
@@ -46,7 +45,7 @@ const Top = ({ to, at, mine = false }: { to: string; at: number; mine?: boolean 
     <Stamp mine={mine} />
   </div>
 );
-// 편지를 읽는 동안의 맨 윗줄. '뒤로'는 두지 않고 '다 봤어요'나 하단 메뉴로 나간다.
+// 편지를 읽는 동안의 맨 윗줄. '뒤로'는 두지 않고 휴대폰 뒤로 가기나 하단 메뉴로 나간다.
 const Bar = ({ title }: { title: string }) => (
   <div className="sticky top-0 z-20 flex min-h-[calc(max(56px,2.8rem)+1rem)] items-center justify-center border-b-2 border-line bg-cream px-5 py-2">
     <h1 className="line-clamp-2 min-w-0 text-center text-[max(19px,min(1.05rem,5.2vw))]!">{title}</h1>
@@ -129,11 +128,13 @@ export default function Letters() {
   const closeWriting = useBackClose(writing, () => setWriting(false));
   const sealed = data?.letters.filter((l) => l.sealed) ?? [];
   const arriving = opening || (fresh && (!!sealed.length || busy)); // 새 편지의 큰 봉투가 보인다
+  const more = fresh && !!sealed.length; // 이어서 열 새 편지가 남았다
+  // 마지막 편지는 답장하기를 누르실 수 있게 저절로 닫지 않는다.
   useEffect(() => {
-    if (!finished) return;
+    if (!finished || !more) return;
     const t = setTimeout(closeLetter, STAY);
     return () => clearTimeout(t);
-  }, [finished, closeLetter]);
+  }, [finished, more, closeLetter]);
   if (data && fresh && !reading && !busy && !sealed.length) setFresh(false);
   const open = (l: Letter) => act(async () => {
     await api("POST", `letters/${l.id}/open`, {});
@@ -174,7 +175,7 @@ export default function Letters() {
     return () => removeEventListener("resize", fit);
   }, [reading]);
   // 열지 못하면 저절로 다시 하지 않고 봉투를 눌러 열게 한다.
-  const next = fresh && !reading && !busy && !problem ? sealed.at(-1) : undefined;
+  const next = fresh && !reading && !writing && !busy && !problem ? sealed.at(-1) : undefined;
   const openNext = useRef(() => {});
   useEffect(() => { openNext.current = () => { if (next) open(next); }; });
   useEffect(() => {
@@ -197,7 +198,6 @@ export default function Letters() {
   if (!data || error) return <Loading error={error} reload={reload} />;
   const { user } = data;
   const letters = [...data.letters].reverse(); // 새 편지가 맨 아래에 온다
-  const arrives = data.letters.find((l) => l.mine)?.arrives; // 방금 보낸 편지가 도착할 때
 
   if (writing) return (
     <div className="page grow gap-3!">
@@ -223,12 +223,12 @@ export default function Letters() {
           </div>
         </div>
         {/* 안내가 나와도 편지가 밀리지 않게 맨 윗줄 아래에 띄운다. */}
-        {finished ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
+        {finished && more ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. 다음 편지를 보여 드릴게요.</p> : null}
         <Pinned>
-          <div className="after -mx-2 grid grid-cols-[repeat(auto-fit,minmax(min(4.4rem,45%),1fr))] gap-2 [&>button]:px-1! [&>button]:leading-tight">
+          {/* 듣기와 답장하기만 둔다(사용자가 2026-12-31에 요청). 읽는 동안에는 듣기가 멈추기로 바뀐다. */}
+          <div className="after grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3 [&>button]:px-1! [&>button]:text-[1.1rem] [&>button]:leading-tight">
             <Listen personal auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
-            {letter.voice ? null : <Listen personal text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
-            <button className="btn main" onClick={closeLetter}>다 봤어요</button>
+            {data.wait ? null : <button className="btn main" onClick={() => { stopSound(); setFinished(false); setReading(0); setWriting(true); }}>답장하기</button>}
           </div>
         </Pinned>
       </div>
@@ -296,14 +296,8 @@ export default function Letters() {
       {/* 친구가 편지를 보냈고 아직 도착하지 않았다. */}
       {data.coming ? <p role="status" className="px-2 text-center text-[1.05rem] font-bold text-soft">편지가 오는 중···</p> : null}
       <Problem text={problem} />
-      {data.wait ? (
-        <section aria-labelledby="wait" className="mt-auto flex flex-col items-center gap-3 rounded-3xl border-2 border-line bg-[#fffdf8] p-5 text-center shadow-md">
-          <Sealed width={150} />
-          <h2 id="wait" role="status" className="text-balance">{user.nick} 님께 편지를 잘 보냈어요.</h2>
-          {arrives ? <p className="font-bold text-umber">{arriveText(arrives)}에 도착해요.</p> : null}
-          <Link className="btn main big w-full" href="/memory">다른 이웃 소식 보기</Link>
-        </section>
-      ) : <button className="btn main big mt-auto" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
+      {/* 답장을 기다리는 동안에는 쓰기 버튼이 없다. 언제 도착하는지는 보낸 편지 아래에 적힌다. */}
+      {data.wait ? null : <button className="btn main big mt-auto" onClick={() => { stopSound(); setWriting(true); }}><Envelope />편지 쓰기</button>}
     </div>
     </>
   );
