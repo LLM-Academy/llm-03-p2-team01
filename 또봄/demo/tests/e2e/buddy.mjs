@@ -107,13 +107,13 @@ export async function buddy() {
   await shot(g, "buddy-rest");
   await btn(g, "다시 듣기").click();
   await heard("두부를 샀지요. 그러셨군요.");
-  // '다 말했어요'를 누르지 않아도 2초 조용하면 대답한다. 그 전에는 끊지 않는다
+  // '다 말했어요'를 누르지 않아도 5초 조용하면 대답한다. 그 전에는 끊지 않는다
   await push("국을 끓였어요.");
   await g.evaluate(() => window.done());
   await g.getByText("국을 끓였어요.", { exact: true }).waitFor();
   const end = await btn(g, "다 말했어요").boundingBox();
   assert.ok(end.y + end.height <= g.viewportSize().height, "듣는 칸의 버튼이 화면 안에 보여야 한다");
-  await g.waitForTimeout(1000);
+  await g.waitForTimeout(4000);
   assert.equal(await btn(g, "다 말했어요").count(), 1);
   await reply("국을 끓였어요.");
   // 잘못 알아들은 마지막 말은 다시 말하면 그 대답과 함께 바뀐다
