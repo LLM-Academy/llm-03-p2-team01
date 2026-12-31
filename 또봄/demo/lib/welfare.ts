@@ -88,10 +88,11 @@ export function pickJobs(list: string[], details: Map<string, string>, now: numb
 type Kept = { at: number; items: Benefit[]; jobsAt?: number; jobs?: Benefit[] };
 const store = globalThis as unknown as { ttobomWelfare?: { kept: Kept; tried: number; busy: boolean } };
 const FILE = path.join(DATA_DIR, "welfare.json");
+const SEED = path.join(/* turbopackIgnore: true */ process.cwd(), "welfare-seed", "welfare.json"); // 배포할 때 미리 받은 것(scripts/welfare.mjs)
 function state() {
   if (store.ttobomWelfare) return store.ttobomWelfare;
   let kept: Kept = { at: 0, items: [] };
-  try { kept = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { /* 아직 받은 적이 없다 */ }
+  for (const file of [FILE, SEED]) try { kept = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ file, "utf8")); break; } catch { /* 아직 받은 적이 없다 */ }
   return (store.ttobomWelfare = { kept, tried: 0, busy: false });
 }
 
