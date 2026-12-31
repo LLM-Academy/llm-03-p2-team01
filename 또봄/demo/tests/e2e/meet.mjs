@@ -45,7 +45,13 @@ async function near() {
   await p.getByRole("article").waitFor();
   // 설정에서 끄면 지워지고 다시 열어도 묻거나 보내지 않는다
   await p.goto("/settings");
+  // 내 정보 상자 안, 내 정보 고치기 바로 아래에 있다
+  const [fix, near] = await Promise.all(["내 정보 고치기", "가까운 이웃 찾기"].map((t) => p.getByRole("region", { name: "내 정보" }).getByText(t).boundingBox()));
+  assert.ok(near.y > fix.y && near.y - fix.y < 110, `가까운 이웃 찾기 자리 ${fix.y} ${near.y}`);
   await p.getByText("가까운 이웃 찾기").click();
+  // 거리 버튼은 두 개씩 놓인다
+  const far = await Promise.all(["3km 안", "5km 안", "10km 안", "거리 상관없이"].map((n) => btn(p, n).boundingBox()));
+  assert.ok(far[0].y === far[1].y && far[2].y === far[3].y && far[2].y > far[0].y, "거리 버튼 자리");
   await shot(p, "place-settings");
   await btn(p, "위치 끄고 지우기").click();
   await btn(p, "위치 켜기").waitFor();

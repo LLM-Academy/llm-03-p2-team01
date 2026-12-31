@@ -61,6 +61,8 @@ export async function friends(s) {
   await shot(b, "friends-plain");
   await btn(b, "친구 할래요").click();
   await b.getByText("박금자 님과 친구가 됐어요.").waitFor();
+  // 둘째 사람부터 이름이 시작하는 자리에 짧은 선이 있다
+  assert.deepEqual(await b.getByRole("region", { name: "친구 목록" }).locator("li").evaluateAll((all) => all.map((e) => { const s = getComputedStyle(e, "::before"); return s.content === "none" ? null : [s.height, Math.abs(parseFloat(s.left) - (e.querySelector("b").getBoundingClientRect().left - e.getBoundingClientRect().left)) < 2]; }).filter((x, i) => i ? x?.[0] !== "1px" || !x[1] : x)), []);
   await shot(b, "friends-list");
   await b.getByRole("listitem").filter({ hasText: "박금자 님" }).getByRole("link", { name: "편지함 열기" }).click();
   await b.waitForURL(/letters\/\d/);

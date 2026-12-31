@@ -72,7 +72,7 @@ export function PlaceSettings({ me, refresh }: { me: Me; refresh: () => void }) 
       ) : (
         <>
           <p>어디까지 찾아 드릴까요?</p>
-          <div role="group" aria-label="찾는 거리" className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-3">{KMS.map((k) => <button key={k} className={`btn px-2! ${me.near === k ? "main" : "line"}`} aria-pressed={me.near === k} disabled={busy} onClick={() => pick(k)}>{kmName(k)}</button>)}</div>
+          <div role="group" aria-label="찾는 거리" className="grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3">{KMS.map((k) => <button key={k} className={`btn px-2! ${me.near === k ? "main" : "line"}`} aria-pressed={me.near === k} disabled={busy} onClick={() => pick(k)}>{kmName(k)}</button>)}</div>
           <button className="btn line" disabled={busy} onClick={turnOff}>위치 끄고 지우기</button>
         </>
       )}
