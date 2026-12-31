@@ -22,7 +22,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "cheers", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "book"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "cheers", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "game_rank", "book"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS welfare_reads (user_id INTEGER NOT NULL REFERENCES us
 CREATE TABLE IF NOT EXISTS welfare_sent (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, news TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, news));
 -- 놀이방의 내 최고 기록. 회원 본인에게만 보여 주고 순위를 매기지 않는다.
 CREATE TABLE IF NOT EXISTS game_best (user_id INTEGER NOT NULL REFERENCES users(id), game TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, game));
+-- 솜뭉치 톡톡 순위. 한 판을 마치면 저절로 올라가며 회원마다 최고 점수만 둔다(사용자가 2026-12-31에 요청). 본인에게만 보여 주기로 한 game_best의 기록은 쓰지 않는다.
+CREATE TABLE IF NOT EXISTS game_rank (user_id INTEGER PRIMARY KEY REFERENCES users(id), score INTEGER NOT NULL, at INTEGER NOT NULL);
 -- 나의 인생 이야기. 회원마다 한 편이며 봄이에게 하신 말씀을 저절로 정리한 글이다. covered는 이미 담긴 생각(lib/options.ts의 THEMES), shared는 자녀에게 보여주기로 골랐는지, synced는 Supabase에 보낸 적이 있는지다(lib/book-store.ts).
 CREATE TABLE IF NOT EXISTS book (
   user_id INTEGER PRIMARY KEY REFERENCES users(id), text TEXT NOT NULL, covered TEXT NOT NULL DEFAULT '[]', shared INTEGER NOT NULL DEFAULT 0,
@@ -138,6 +140,7 @@ export function openDb(file: string): DB {
     addLong(db);
     if (old) addHobbies(db);
     addTalked(db);
+    addRanks(db);
   }
   return db;
 }
@@ -202,6 +205,10 @@ const addTalked = (db: DB) => TALKED.forEach(([author, head, comments, likes], n
   });
   for (const id of likes) run(db, "INSERT OR IGNORE INTO cheers (post_id, user_id, kind) SELECT ?, id, 'like' FROM users WHERE id=? AND cohort='demo' AND status='active'", p.id, id);
 });
+
+// 솜뭉치 톡톡 순위를 시연할 예시 이웃의 가상 점수. 화면에서 별명 옆에 (예시)라고 표시한다.
+export const SAMPLE_RANKS = [[2, 2640], [5, 1870], [4, 1240]];
+const addRanks = (db: DB) => SAMPLE_RANKS.forEach(([id, score]) => run(db, "INSERT OR IGNORE INTO game_rank (user_id, score, at) SELECT id, ?, ? FROM users WHERE id=? AND cohort='demo' AND status='active'", score, Date.now() - DAY, id));
 
 // 편지함을 보여줄 가상 대화 세 개. 새 편지가 온 대화, 답장할 차례인 대화, 답장을 보내고 기다리는 대화다.
 // 추천 후보와 교류 지표가 달라지지 않도록 추천을 끄고 가입일을 최근으로 둔다.
@@ -330,4 +337,5 @@ function seed(db: DB) {
   addNeighbors(db);
   addSpots(db);
   addTalked(db); // 편지함의 이웃도 댓글을 남기므로 그 뒤에 부른다
+  addRanks(db);
 }
