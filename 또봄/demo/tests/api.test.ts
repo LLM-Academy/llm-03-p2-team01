@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput, voiceInput, VOICE_LIMIT } from "../lib/api.ts";
 import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
@@ -1089,4 +1089,21 @@ test("카테고리에 없는 대답도 받고, 누구에게나 맞는 답은 같
   const two = ["두루댁", "두루아재"].map((nick) => getUser(db, join(db, { nick, interests: ["이것저것"], relation: ["누구나"], over65: true }))!);
   assert.deepEqual(score(two[0], two[1]), { points: 0, same: [] });
   assert.ok(!sortInput(db, { kind: "friend", text: "아무나" }).known.includes("누구나"));
+});
+
+test("편지처럼 따로 동의받지 않은 글은 발표용 데모에서만 AI 음성으로 읽고, 하루 횟수를 막는다", () => {
+  const before = process.env.REQUIRE_ID;
+  try {
+    process.env.REQUIRE_ID = "1";
+    assert.throws(() => voiceInput("a", { text: "편지예요", personal: true }), (e: ApiError) => e.status === 403);
+    assert.deepEqual(voiceInput("a", { text: " 안내예요 ", slow: true }), { text: "안내예요", slow: true });
+    process.env.REQUIRE_ID = "";
+    assert.equal(voiceInput("a", { text: "편지예요", personal: true }).text, "편지예요");
+  } finally {
+    if (before === undefined) delete process.env.REQUIRE_ID; else process.env.REQUIRE_ID = before;
+  }
+  assert.throws(() => voiceInput("a", { text: "가".repeat(2001) }), (e: ApiError) => e.status === 422);
+  for (let i = 0; i < VOICE_LIMIT.each; i++) voiceInput("b", { text: "안녕" });
+  assert.throws(() => voiceInput("b", { text: "안녕" }), (e: ApiError) => e.status === 429);
+  assert.equal(voiceInput("c", { text: "안녕" }).text, "안녕");
 });
