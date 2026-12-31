@@ -581,10 +581,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   // 말을 글로 바꾸려면 목소리가 외부로 나가므로 따로 동의받고 언제든 거둘 수 있게 한다.
   "POST me/speech": ({ db, me, b }) => {
-    // AI 정리는 다른 회사로 글이 나가므로 동의를 따로 적는다. 거두면 AI 대화까지 모두 꺼진다.
+    // all은 세 가지를 모두 알린 화면(components/voice-consent.tsx)에서 받은 동의라, 편지 글 정리와 AI 대화까지 함께 켠다. 거두면 모두 꺼진다.
+    // 전에 일부만 동의한 회원은 나머지가 필요할 때 그 화면을 한 번 더 본다.
     run(db, "UPDATE users SET speech_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
-    if (b.on !== true || b.tidyLetter === true) run(db, "UPDATE users SET tidy_chat_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
-    if (b.on !== true) run(db, "UPDATE users SET talk_at=NULL WHERE id=?", me.id);
+    if (b.on !== true || b.tidyLetter === true || b.all === true) run(db, "UPDATE users SET tidy_chat_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
+    if (b.on !== true || b.all === true) run(db, "UPDATE users SET talk_at=? WHERE id=?", b.on === true ? Date.now() : null, me.id);
     return { ok: true };
   },
   "POST me/talk": ({ db, me, b }) => {

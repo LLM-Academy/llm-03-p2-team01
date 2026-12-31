@@ -824,6 +824,16 @@ test("신고된 사진은 운영자만 확인하고, 숨기면 지워진다", ()
   status(404, () => call(1, "POST reports", { kind: "photo", target: again, reason: "그 밖의 이유" })); // 볼 수 없는 사진
 });
 
+test("모두 알린 화면에서 한 번 동의하면 음성, 편지 정리, AI 대화가 함께 켜지고 함께 꺼진다", () => {
+  const flags = () => { const m = session(db, getUser(db, 1)).me!; return [m.speech, m.tidyLetter, m.talk]; };
+  call(1, "POST me/speech", { on: true });
+  assert.deepEqual(flags(), [true, false, false]); // 일부만 알린 동의를 넓히지 않는다
+  call(1, "POST me/speech", { on: true, all: true });
+  assert.deepEqual(flags(), [true, true, true]);
+  call(1, "POST me/speech", { on: false });
+  assert.deepEqual(flags(), [false, false, false]);
+});
+
 test("AI 정리는 편지 정리에 따로 동의한 회원만, 하루 서른 번까지 쓴다", () => {
   const ask = (text = "내일 보입시더") => tidyInput(db, getUser(db, 1), { text, letter: true });
   status(401, () => tidyInput(db, undefined, { text: "잠" }));
