@@ -94,12 +94,12 @@ export async function letters({ a, b, box }) {
   const inView = async (h) => {
     await v.setViewportSize({ width: 390, height: h });
     await v.evaluate(() => scrollTo(0, 0));
-    const [nav, ...parts] = await Promise.all([v.getByRole("navigation", { name: "주요 메뉴" }), v.getByText("AI가 이렇게 정리했어요"), v.getByRole("textbox"), ...["직접 고칠게요", "편지 보내기", "지우고 다시"].map((n) => btn(v, n))].map((x) => x.boundingBox()));
+    const [nav, ...parts] = await Promise.all([v.getByRole("navigation", { name: "주요 메뉴" }), v.getByText("AI가 이렇게 정리했어요"), v.getByRole("textbox"), v.getByText("글을 누르면 바로 고칠 수 있어요."), ...["편지 보내기", "지우고 다시"].map((n) => btn(v, n))].map((x) => x.boundingBox()));
     assert.ok(parts.every((x) => x.y >= 0 && x.y + x.height <= nav.y) && parts[1].height >= 100, `${h}: ${JSON.stringify([nav, ...parts])}`);
     await shot(v, `letter-tidy-${h}`);
   };
   for (const h of [667, 844]) await inView(h);
-  assert.equal(await v.getByRole("button", { name: /들어 보기|이어서 말하기|그대로 보기/ }).count(), 0);
+  assert.equal(await v.getByRole("button", { name: /들어 보기|이어서 말하기|그대로 보기|직접 고칠게요/ }).count(), 0);
   // 지우고 다시를 누르면 처음 고르는 화면으로 돌아가 다시 말한다
   await btn(v, "지우고 다시").click();
   await v.evaluate(() => window.say.push("주말에 시장에 갑시다"));
@@ -107,8 +107,13 @@ export async function letters({ a, b, box }) {
   await v.getByText("주말에 시장에 갑시다").waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("AI가 이렇게 정리했어요").waitFor();
-  await btn(v, "직접 고칠게요").click();
-  await v.getByRole("textbox").fill("주말에 시장에 같이 가실래요");
+  // 버튼을 따로 누르지 않고 적힌 글을 눌러 바로 고친다. 다 지워도 쓰는 칸은 남는다
+  await v.getByRole("textbox").click();
+  await v.keyboard.press("ControlOrMeta+a");
+  await v.keyboard.press("Delete");
+  await v.keyboard.type("주말에 시장에 같이 가실래요");
+  assert.equal(await v.getByRole("textbox").inputValue(), "주말에 시장에 같이 가실래요");
+  await btn(v, "이어서 말하기").waitFor();
   await btn(v, "편지 보내기").click();
   await v.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   await v.context().close();
