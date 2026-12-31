@@ -111,15 +111,13 @@ export const Problem = ({ text }: { text: string }) => (text ? <p role="alert" c
 export const Loading = ({ error, reload }: { error: string; reload: () => void }) =>
   error ? <div className="page"><Problem text={error} /><button className="btn line" onClick={reload}>다시 불러오기</button></div> : <p className="page text-soft" role="status">불러오고 있어요…</p>;
 
-const FACES = ["#60584c", "#a0522d", "#5b6275", "#7d6212", "#4d6b66", "#8f5562"];
-// 지붕 아래 별명 첫 글자를 넣은 동그란 표시.
-// square는 네모난 그림 자리에 넣을 때 쓴다. 동그라미 대신 모서리까지 색을 채운다.
+// 사진이 없는 회원의 기본 프로필. 한지 꽃 가운데에 별명 첫 글자를 넣고, 꽃 색 여섯 가지로 회원을 나눈다.
+// 꽃 그림은 design/profile/render_hanji.mjs로 만든다. square는 네모난 그림 자리에 넣을 때 쓴다. 모서리를 깎지 않고 다 채운다.
 export function House({ who, size = 56, square }: { who: Person; size?: number; square?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-      <rect width="52" height="52" rx={square ? 0 : 19.8} fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
-      <path d="M12 21 26 10l14 11" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <text x="26" y="40" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff">{who.nick[0]}</text>
+    <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className={`shrink-0 ${square ? "" : "rounded-[38%]"}`}>
+      <image href={`/profile/hanji-${who.admin ? "admin" : who.id % 6}.webp`} width="52" height="52" />
+      <text x="26" y="33" textAnchor="middle" fontSize="20" fontWeight="800" fill="#2a2620">{who.nick[0]}</text>
     </svg>
   );
 }
