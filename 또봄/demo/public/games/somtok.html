@@ -56,7 +56,7 @@ const KEY='somtok-1';let P={lv:1,best:0,snd:true};try{const q=JSON.parse(localSt
 // 단계 목표: 1단계는 30마리, 한 단계마다 10마리씩 는다. 채우면 시간이 남아도 판을 끝내고 다음 단계로 간다. 못 채우면 같은 단계를 다시 한다
 const goal=()=>20+P.lv*10;
 // ---------- 동물 그림: 토끼 곰 병아리 개구리 펭귄 고양이 ----------
-const COL=[['#ffd3df','#ff9dba','#d9658a'],['#e3b48c','#c98a5f','#8d5638'],['#fff0a0','#ffd23f','#d79a16'],['#c5f0a4','#83d06c','#479444'],['#a9d8ff','#5fa9ec','#2f6db5'],['#dcfff5','#8ce6d0','#2f9a86']];
+const COL=[['#ffd3df','#ff9dba','#d9658a'],['#e3b48c','#c98a5f','#8d5638'],['#fff0a0','#ffd23f','#d79a16'],['#c5f0a4','#83d06c','#479444'],['#a9d8ff','#5fa9ec','#2f6db5'],['#fffaf0','#fdeccb','#c79a5b']];
 const el=(g,a,b,r,s,c,t=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(a,b,r,s,t,0,TAU);g.fill()};
 function animal(g,k,m){const [l,c,d]=COL[k],E=(a,b,r,s,q,t)=>{el(g,-a,b,r,s,q,-(t||0));el(g,a,b,r,s,q,t||0)};
  if(k===0){E(15,-31,10,19,d,.16);E(15,-30,8,17,c,.16);E(15,-29,4,12,'#fff',.16)}
@@ -89,8 +89,8 @@ function size(){W=innerWidth;H=innerHeight;D=Math.min(3,devicePixelRatio||1);cv.
  for(let i=0;i<Math.max(8,W/60);i++){const a=(i*137)%W,b=H*(.89+(i*53%10)/100);for(let k=0;k<5;k++)el(g,a+Math.cos(k*TAU/5)*5,b+Math.sin(k*TAU/5)*5,4,4,['#fff','#faf8f3','#fff1c4'][i%3]);el(g,a,b,3.4,3.4,'#89734c')}}
 // ---------- 놀이 ----------
 let KS=[0,1,2,3,4],flash=0,pT=0;const rk=()=>KS[Math.random()*KS.length|0];let G=[],run=false,over=false,time=0,left=120,full=120,score=0,shown=0,combo=0,cT=0,maxC=0,gauge=0,fever=0,sw=[],fx=[],pops=[],sel=null,down=null,idle=0,hint=null,shake=0,lastSwap=[],cur=null,tick=0,endT=0,wait=0,cnt=0;
-// reroll: 피버가 아닐 때, 새로 떨어진 동물이 저절로 맞춰지면 다른 동물로 바꿀 확률. 단계마다 .04씩 올라 11단계부터 .9다. 한 번 맞춘 뒤 이어 터지는 비율이 1단계 약 30%에서 11단계 약 19%로 줄어든다(0이면 약 42%)
-const reroll=()=>Math.min(.9,.5+(P.lv-1)*.04),need=()=>60,lim=()=>1.1,inb=(c,r)=>c>=0&&r>=0&&c<N&&r<N,tile=(k,c,r,y=r)=>({k,c,r,x:c,y,v:0,st:'',t:0,sp:'',b:rnd(0,5),s:0});
+// reroll: 피버가 아닐 때, 새로 떨어진 동물이 저절로 맞춰지면 다른 동물로 바꿀 확률. 단계마다 .022씩 올라 11단계부터 .9다. 한 번 맞춘 뒤 이어 터지는 비율이 1단계 약 25%에서 11단계 약 19%로 줄어든다(0이면 약 42%)
+const reroll=()=>Math.min(.9,.68+(P.lv-1)*.022),need=()=>60,lim=()=>1.1,inb=(c,r)=>c>=0&&r>=0&&c<N&&r<N,tile=(k,c,r,y=r)=>({k,c,r,x:c,y,v:0,st:'',t:0,sp:'',b:rnd(0,5),s:0});
 const ok=t=>t&&!t.st&&t.y===t.r;
 // 판이 5×5로 작아 맞출 자리가 모자라지 않게 판마다 여섯 동물 중 넷만 쓴다
 function deal(){KS=[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,4);do{G=Array.from({length:N},(_,c)=>Array.from({length:N},(_,r)=>tile(0,c,r)));for(let c=0;c<N;c++)for(let r=0;r<N;r++){let k;do k=rk();while((c>1&&G[c-1][r].k===k&&G[c-2][r].k===k)||(r>1&&G[c][r-1].k===k&&G[c][r-2].k===k));G[c][r].k=k}}while(!moves());for(const q of G)for(const t of q)t.y=t.r-N-1-t.c*.35}
