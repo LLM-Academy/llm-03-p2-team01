@@ -40,11 +40,13 @@ export async function welfare() {
   assert.deepEqual(tall, []);
   await shot(w, "welfare");
   assert.equal(await w.getByText(/답장은 할 수 없어요/).count(), 0);
+  const bar = w.getByRole("group", { name: "소식 종류" }), before = await bar.boundingBox();
   await jobs.click();
   await w.getByRole("heading", { name: "일자리 소식 알리미" }).waitFor();
   assert.deepEqual([await w.locator("main li").getByText("일자리 소식 알리미").count(), await w.getByText("복지 소식 알리미").count()], [1, 0]); // 소식을 보낸 이름도 탭을 따른다
   await w.getByRole("article").getByText("중구 일자리, 병원 건물 청소원").waitFor();
   assert.deepEqual([await w.getByRole("article").count(), await jobs.getAttribute("aria-pressed")], [1, "true"]);
+  assert.deepEqual(await bar.boundingBox(), before, "탭을 눌러도 탭 줄이 움직이지 않는다");
   await shot(w, "welfare-jobs");
   await care.click();
   await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();

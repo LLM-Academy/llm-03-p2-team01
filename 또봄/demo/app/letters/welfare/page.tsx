@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMe } from "@/components/shell";
 import { api, letterDay, Loading, useApi } from "@/components/ui";
 import WelfareFace from "@/components/welfare-face";
@@ -16,7 +16,8 @@ export default function WelfareRoom() {
   const [job, setJob] = useState(false);
   const shown = useRef<boolean>(undefined); // 자리를 맞춰 둔 탭
   const news = data?.items.filter((w) => w.unread && w.job === job).map((w) => w.id).join() ?? "";
-  useEffect(() => {
+  // 화면에 그리기 전에 자리를 맞춰, 탭을 누를 때 글이 튀어 보이지 않게 한다.
+  useLayoutEffect(() => {
     if (!data || shown.current === job) return;
     const first = shown.current === undefined, items = data.items.filter((w) => w.job === job);
     shown.current = job;
@@ -34,8 +35,10 @@ export default function WelfareRoom() {
     <div className="page grow text-[1.2rem]">
       {/* 제목과 안내 문구는 보이지 않게 했다(사용자가 2026-12-31에 요청). 제목은 화면을 읽어 주는 기능에만 남긴다. */}
       <h1 className="sr-only">{tab.name}</h1>
-      {/* 소식을 내려 보는 동안에도 다른 탭으로 갈 수 있게 위에 붙여 둔다. */}
-      <div role="group" aria-label="소식 종류" className="sticky top-0 z-[5] -mx-5 grid grid-cols-2 gap-3 bg-cream px-5 py-2">
+      {/* 소식을 내려 보는 동안에도 다른 탭으로 갈 수 있게 위에 붙여 둔다. 맨 위 여백을 없애(-mt-6) 탭을 눌러도 늘 같은 자리에 있다. */}
+      {/* PC에서 소식이 적은 탭을 열 때 스크롤바가 사라져 화면이 옆으로 밀리지 않게 한다. 좁은 화면에서는 글 폭이 줄어들므로 쓰지 않는다. */}
+      <style>{"@media (min-width: 600px) { html { scrollbar-gutter: stable; } }"}</style>
+      <div role="group" aria-label="소식 종류" className="sticky top-0 z-[5] -mx-5 -mt-6 grid grid-cols-2 gap-3 bg-cream px-5 py-3">
         {TABS.map((t) => {
           const count = t.job === job ? 0 : data.items.filter((w) => w.unread && w.job === t.job).length; // 열어 둔 탭은 바로 읽은 것이 된다
           return (
