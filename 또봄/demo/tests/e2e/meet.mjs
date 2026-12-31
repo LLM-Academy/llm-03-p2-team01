@@ -14,6 +14,32 @@ export async function meet() {
   await m.getByText("내 정보 고치기").click();
   const png = await m.evaluate(() => { const c = document.createElement("canvas"); c.width = 1600; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#6dae69"; g.fillRect(0, 0, 1600, 1200); g.fillStyle = "#fb8a5c"; g.arc(800, 600, 300, 0, 7); g.fill(); return c.toDataURL("image/png").split(",")[1]; });
   await m.locator("#photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  // 밀거나 마우스 휠을 굴려 보일 곳을 맞춘다. 끝까지 밀어도 빈 곳은 보이지 않는다
+  const frame = m.locator("[data-crop]");
+  const middle = async () => { const [f, i] = [await frame.boundingBox(), await m.getByAltText("고른 사진").boundingBox()]; assert.ok(i.x <= f.x + 1 && i.y <= f.y + 1 && i.x + i.width >= f.x + f.width - 1 && i.y + i.height >= f.y + f.height - 1, "사진 밖이 보임"); return (i.x + i.width / 2 - f.x) / f.width; };
+  assert.ok(Math.abs(await middle() - 0.5) < 0.01);
+  await frame.scrollIntoViewIfNeeded();
+  const f = await frame.boundingBox();
+  await m.mouse.move(f.x + 60, f.y + 150);
+  await m.mouse.down();
+  await m.mouse.move(f.x + 260, f.y + 150, { steps: 5 });
+  await m.mouse.up();
+  assert.ok(await middle() > 0.6);
+  const photoWide = async () => (await m.getByAltText("고른 사진").boundingBox()).width;
+  const [normal, top] = [await photoWide(), (await frame.boundingBox()).y];
+  const until = async (done) => { for (let i = 0; !(await done()); i++) { assert.ok(i < 50, "사진 크기가 바뀌지 않음"); await m.waitForTimeout(50); } };
+  await m.mouse.wheel(0, -300);
+  await until(async () => await photoWide() > normal * 1.5);
+  await middle();
+  assert.equal((await frame.boundingBox()).y, top); // 크기를 바꾸는 동안 창은 내려가지 않는다
+  await shot(m, "photo-crop");
+  await m.mouse.wheel(0, 900);
+  await until(async () => Math.abs(await photoWide() - normal) < 1); // 네모보다 작아지지 않는다
+  await m.mouse.down();
+  await m.mouse.move(f.x + 290, f.y + 150);
+  await m.mouse.move(f.x + 560, f.y + 150, { steps: 3 });
+  await m.mouse.up();
+  assert.ok(Math.abs(await middle() - 2 / 3) < 0.01);
   await btn(m, "이 사진 올리기").click();
   await m.getByAltText("지금 올라가 있는 내 사진").waitFor();
   await btn(m, "닫기", true).click();
@@ -21,6 +47,9 @@ export async function meet() {
   const { me } = await (await m.request.get("/api/session")).json();
   const seen = await w.request.get(`/api/media/${me.photo}`);
   assert.deepEqual([seen.status(), seen.headers()["content-type"], (await seen.body()).includes("Exif")], [200, "image/jpeg", false]);
+  // 올라간 사진은 맞춰 둔 대로 잘려 있다. 주황 동그라미가 오른쪽으로 옮겨 가 왼쪽은 초록이다
+  const [side, left, right] = await m.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); const red = (x) => g.getImageData(Math.round(x * i.width), Math.round(i.height / 2), 1, 1).data[0]; return [[i.width, i.height], red(0.35), red(0.85)]; }, `/api/media/${me.photo}`);
+  assert.deepEqual([side, left < 150, right > 220], [[1000, 1000], true, true]);
   assert.equal((await boss.request.get(`/api/media/${me.photo}`)).status(), 403);
   assert.equal((await m.request.post("/api/photo", { data: Buffer.from(png, "base64") })).status(), 422);
   await w.goto("/");
