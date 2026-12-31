@@ -9,8 +9,8 @@ import { api, Confirm, Loading, Name, Problem, useAction, useApi, wakeVoice, typ
 type Friends = { requests: { id: number; user: Person; photo: number | null; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
-// 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 요청이 열린다. 없으면 누를 것이 없다고 글로만 알린다.
-function Requests({ count, open, onClick }: { count: number; open: boolean; onClick: () => void }) {
+// 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 받은 요청과 보낸 요청이 열린다(사용자가 2026-12-31에 요청). 개수는 대답하실 일이 있는 받은 요청만 센다. 둘 다 없으면 누를 것이 없다고 글로만 알린다.
+function Requests({ count, sent, open, onClick }: { count: number; sent: number; open: boolean; onClick: () => void }) {
   const box = "flex w-full flex-wrap items-center gap-x-4 max-[359px]:gap-x-2 gap-y-2 rounded-3xl px-5 py-6 text-left shadow-[0_2px_10px_rgb(84_80_69/.08)]";
   const body = (
     <>
@@ -19,14 +19,14 @@ function Requests({ count, open, onClick }: { count: number; open: boolean; onCl
         <span className="block text-[max(19px,min(1.4rem,7.5vw))] leading-tight font-extrabold text-umber">
           친구 요청
         </span>
-        <span className={`mt-1 block text-[max(19px,min(1rem,6vw))] leading-snug ${count ? "font-bold underline underline-offset-4" : "text-soft"}`}>{!count ? "받은 요청이 없어요" : open ? "접기" : "펼치기"}</span>
+        <span className={`mt-1 block text-[max(19px,min(1rem,6vw))] leading-snug ${count || sent ? "font-bold underline underline-offset-4" : "text-soft"}`}>{!count && !sent ? "받은 요청이 없어요" : open ? "접기" : count ? "펼치기" : `보낸 요청 ${sent}개 보기`}</span>
       </span>
       {count ? <span className="ml-auto grid h-[min(56px,14vw)] min-w-[min(56px,14vw)] shrink-0 place-items-center rounded-full bg-coral px-2 text-[max(24px,min(2rem,9vw))] leading-none font-extrabold text-white">{count}<span className="sr-only">개</span></span> : null}
     </>
   );
-  if (!count) return <div className={`${box} bg-white`}>{body}</div>;
+  if (!count && !sent) return <div className={`${box} bg-white`}>{body}</div>;
   return (
-    <button className={`${box} bg-butter active:bg-honey`} aria-expanded={open} aria-controls="finder" onClick={onClick}>
+    <button className={`${box} ${count ? "bg-butter active:bg-honey" : "bg-white active:bg-butter"}`} aria-expanded={open} aria-controls="finder" onClick={onClick}>
       {body}
     </button>
   );
@@ -56,14 +56,14 @@ export default function FriendsPage() {
   if (!data) return <Loading error={error} reload={reload} />;
   // 친구는 늘 별명의 가나다순으로 놓는다.
   const friends = [...data.friends].sort((a, b) => a.user.nick.localeCompare(b.user.nick, "ko"));
-  const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1) setOpen(false); refresh(); await reload(); });
+  const answer = (id: number, nick: string, action: string) => act(async () => { await api("PATCH", `connections/${id}`, { action }); setMade(action === "accept" ? nick : ""); if (data.requests.length === 1 && !data.sent.length) setOpen(false); refresh(); await reload(); });
   return (
     <div className="page">
       {/* 제목은 화면에 적지 않고 읽어 주는 기능에만 남긴다. 하단 메뉴가 지금 화면을 알려 준다(사용자가 2026-12-31에 요청). */}
       <h1 className="sr-only">친구</h1>
-      <Requests count={data.requests.length} open={open} onClick={() => setOpen(!open)} />
+      <Requests count={data.requests.length} sent={data.sent.length} open={open} onClick={() => setOpen(!open)} />
       {made ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">{made} 님과 친구가 됐어요. 이제 편지를 쓸 수 있어요.</p> : null}
-      {data.requests.length ? (
+      {data.requests.length || data.sent.length ? (
       <div id="finder" hidden={!open}>
       <div className="flex flex-col gap-4">
       {data.requests.map((r) => (
@@ -81,6 +81,7 @@ export default function FriendsPage() {
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, r.user.nick, "reject")}>다음에요</button>
         </article>
       ))}
+      {data.sent.length ? <section className="card"><h2>보낸 요청</h2><p className="text-soft">상대가 ‘친구 할래요’를 누르면 친구가 돼요.</p>{data.sent.map((c) => <Name key={c.id} who={c.user} />)}</section> : null}
       </div>
       </div>
       ) : null}
@@ -102,7 +103,6 @@ export default function FriendsPage() {
           </ul>
         ) : <p className="text-soft">서로 인사를 나누면 여기에 친구가 생겨요.</p>}
       </section>
-      {data.sent.length ? <section><h2>보낸 요청</h2>{data.sent.map((c) => <div key={c.id} className="item"><Name who={c.user} /></div>)}</section> : null}
       {me.admin ? null : <button className="btn plain self-center" aria-expanded={blocked} aria-controls="blocked" onClick={() => setBlocked(!blocked)}>{blocked ? "차단한 이웃 접기" : "차단한 이웃"}</button>}
       <section id="blocked" aria-label="차단한 이웃" hidden={!blocked}>{blocked ? <Blocked onFree={reload} /> : null}</section>
     </div>
