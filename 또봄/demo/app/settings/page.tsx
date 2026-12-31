@@ -21,7 +21,7 @@ const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 export default function Settings() {
-  const { me, storing, refresh } = useMe();
+  const { me, storing, real, refresh } = useMe();
   const { busy, error, act } = useAction();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState("");
@@ -44,17 +44,18 @@ export default function Settings() {
             <button className="btn line w-full" onClick={() => { setSaved(""); setEditing(true); }}>내 정보 고치기</button>
             {editing ? <ProfilePopup key={me.id} me={me} onChange={refresh} onClose={() => setEditing(false)} onSaved={setSaved} /> : null}
           </section>
-          <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! [@media(max-height:700px)]:min-h-(--tall)! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
+          {/* 걸음 수를 재거나 문자를 보내지 못하므로 실제 사용자에게는 보이지 않는다 */}
+          {real ? null : <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! [@media(max-height:700px)]:min-h-(--tall)! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
             <span className="grid size-[min(3.6rem,18vw)] [@media(max-height:700px)]:size-[min(2.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12.5 21h3" /></svg></span>
             자녀 안부 알림
-          </Link>
+          </Link>}
           <Link href="/book" className="btn bg-white text-ink min-h-[4.4rem]! [@media(max-height:700px)]:min-h-(--tall)! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
             <span className="grid size-[min(3.6rem,18vw)] [@media(max-height:700px)]:size-[min(2.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 7c-3-2-6-2.500-10-2.500V21c4 0 7 .5 10 2.500 3-2 6-2.500 10-2.500V4.500C20 4.500 17 5 14 7zM14 7v16.500" /></svg></span>
             나의 인생 이야기
           </Link>
           </div>
           <div className="flex flex-col gap-4">
-          {me.idOff ? null : me.verified ? <Fold title="본인 확인"><p>확인을 마쳤어요. 신분증 사진은 주민번호 뒷자리를 가린 채 보관하고 있어요.</p><Confirm label="동의 거두고 신분증 지우기" ask="신분증 사진을 지울까요? 다시 확인하실 때까지 이웃에게 글을 쓰거나 친구를 만나실 수 없어요." yes="지울게요" onYes={async () => { await api("DELETE", "me/id"); refresh(); }} leaves /></Fold> : <Gate />}
+          {me.idOff ? null : me.noId ? (me.verified ? <Fold title="이웃과 만나기 동의"><p>내 별명과 올리신 글, 목소리, 사진을 이웃에게 보여주는 데 동의하셨어요.</p><Confirm label="동의 거두기" ask="동의를 거둘까요? 다시 동의하실 때까지 이웃에게 글을 쓰거나 친구를 만나실 수 없어요. 이미 올리신 글은 그대로 남으니, 지우고 싶으시면 글에서 지워 주세요." yes="거둘게요" onYes={async () => { await api("DELETE", "me/id"); refresh(); }} leaves /></Fold> : <Gate />) : me.verified ? <Fold title="본인 확인"><p>확인을 마쳤어요. 신분증 사진은 주민번호 뒷자리를 가린 채 보관하고 있어요.</p><Confirm label="동의 거두고 신분증 지우기" ask="신분증 사진을 지울까요? 다시 확인하실 때까지 이웃에게 글을 쓰거나 친구를 만나실 수 없어요." yes="지울게요" onYes={async () => { await api("DELETE", "me/id"); refresh(); }} leaves /></Fold> : <Gate />}
           {!me.idOff && (me.speech || me.tidyLetter || me.talk) ? <Fold title="말로 쓰기와 AI"><p>{[me.speech && "말씀을 글로 바꿀 때 목소리를 브라우저 회사의 서버로 보내는 데 동의하셨어요.", me.tidyLetter && "말로 쓰신 편지는 AI 회사에 보내 정리해요.", !me.idOff && me.talk && `${BUDDY.name}와 나눈 이야기를 AI 회사(구글)에 보내는 데 동의하셨어요.`].filter(Boolean).join(" ")}</p><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("POST", "me/speech", { on: false }); refresh(); })}>동의 거두기</button></Fold> : null}
           {/* 바깥 보관소를 쓰는 서버에 가입한 회원에게만 보인다. 예시 회원(1000번 아래)의 자료는 보내지 않는다 */}
           {storing && me.id >= 1000 ? <Fold title="정보 보관">

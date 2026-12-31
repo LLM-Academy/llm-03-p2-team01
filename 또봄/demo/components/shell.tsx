@@ -5,9 +5,9 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { PlaceAsk, placeAnswer, usePlaceRefresh } from "./place";
 import { ENVELOPE, isHere, Loading, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; store: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null; near: number | null };
-type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean; storing: boolean };
-const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; storing: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; store: boolean; agreed: boolean; verified: boolean; idOff: boolean; noId: boolean; idState: "pending" | "verified" | "retry" | null; near: number | null };
+type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean; storing: boolean; real?: boolean; invited?: boolean; agreed?: boolean };
+const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; storing: boolean; real: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
 // 쓰던 글, 녹음, 고른 사진이 있다고 알린다. 있는 동안 하단 메뉴를 누르면 지우기 전에 한 번 묻는다.
@@ -21,7 +21,7 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, store: false, agreed: false, verified: false, idOff: false, idState: null, near: null };
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, store: false, agreed: false, verified: false, idOff: false, noId: false, idState: null, near: null };
 // 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/games", "/scam", "/onboarding"];
 
@@ -58,11 +58,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, []);
   // 시연용 배포: 링크를 새로 열면 가입 화면부터 보여준다. 거기서 가입하거나, 가입하지 않고 둘러본다.
   const first = !!data?.open && path !== "/onboarding" && !(data.me && path === "/demo") && !isHere();
-  const gated = !first && !!data && !data.me && !GUEST_PATHS.includes(path);
+  // 실제 사용자를 받는 서버에는 손님이 없다. 초대받은 분은 가입부터 한다.
+  const real = !!data?.real;
+  const gated = !first && !!data && !data.me && !(real ? ["/onboarding"] : GUEST_PATHS).includes(path);
   // 손님이 사람과 만나는 화면을 누르면 가입 화면으로 보낸다. 가입을 마치면 그 화면으로 돌아온다.
-  useEffect(() => { if (first) router.replace("/onboarding"); else if (gated) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [first, gated, path, router]);
+  useEffect(() => { if (first) router.replace("/onboarding"); else if (gated && path !== "/in" && (!real || data?.agreed)) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [first, gated, path, router, real, data?.agreed]);
   const [answered, setAnswered] = useState(false); // 위치를 허용할지 이번에 대답하셨는지
   usePlaceRefresh(data?.me, answered || (!!data && placeAnswer() !== null), reload);
+  if (path === "/in") return <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">{children}</div>;
+  if (real && !data?.me && !data?.agreed) return (
+    <div className="page mx-auto min-h-dvh max-w-[30rem] justify-center bg-cream shadow-xl">
+      <div className="card"><h1>초대받은 분만 들어오실 수 있어요</h1><p>받으신 초대 링크를 다시 눌러 주세요. 링크를 못 찾으시면 보내 주신 분께 말씀해 주세요.</p></div>
+    </div>
+  );
   if (!data || first || gated) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
@@ -82,7 +90,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       ) : null}
       <main className="flex grow flex-col">
-        <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, storing: data.storing, refresh: reload, setDrafts }}>{children}</Ctx>
+        <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, storing: data.storing, real, refresh: reload, setDrafts }}>{children}</Ctx>
       </main>
       {leaving ? (
         <div role="alert" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 bg-butter p-4 shadow-[0_-6px_14px_rgb(84_80_69/.18)] after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-butter">

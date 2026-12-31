@@ -4,8 +4,17 @@ import path from "node:path";
 import type { NextRequest } from "next/server";
 import { addId, addSnap, ApiError, outward, readableMedia, setPhoto } from "./api";
 import { getDb, insert, MEDIA_DIR } from "./db";
+import { once, real, work } from "./real";
+import { getFile, putFile } from "./state";
 import { currentUser, OPEN } from "./http";
 import { MAX_BYTES, MAX_MS } from "./options";
+
+// 저장하는 곳은 서버마다 다르다. 실제 사용자의 것은 Supabase에, 데모의 것은 폴더에 둔다. 다시 하게 돼도 한 번만 둔다.
+const put = (buf: Buffer) => once("file", async () => {
+  const file = randomUUID();
+  if (real()) await putFile(file, buf); else await fs.writeFile(path.join(MEDIA_DIR, file), buf);
+  return file;
+});
 
 // 음성과 사진 파일. 배포했을 때 글과 파일이 같은 서버에 있도록 주소 하나(app/api/[...path])에서 함께 부른다.
 // 브라우저가 알려 준 형식 대신 파일의 첫 바이트로 형식을 정한다.
@@ -33,8 +42,7 @@ export async function saveVoice(req: NextRequest) {
   const buf = Buffer.concat(chunks);
   const mime = buf.length > 100 ? sniff(buf) : null;
   if (!mime) throw new ApiError(422, "녹음을 읽지 못했어요. 다시 녹음해 주세요.");
-  const file = randomUUID();
-  await fs.writeFile(path.join(MEDIA_DIR, file), buf);
+  const file = await put(buf);
   return Response.json({ id: insert(getDb(), "media", { user_id: me.id, file, mime, ms: Math.round(ms), purpose, created_at: Date.now() }) });
 }
 
@@ -57,13 +65,12 @@ export async function savePhoto(req: NextRequest) {
   }
   const buf = Buffer.concat(chunks);
   if (buf.length < 100 || buf.readUIntBE(0, 3) !== 0xffd8ff || buf.includes("Exif\0\0")) throw new ApiError(422, "사진을 읽지 못했어요. 다른 사진을 골라 주세요.");
-  const file = randomUUID();
-  await fs.writeFile(path.join(MEDIA_DIR, file), buf);
+  const file = await put(buf);
   try {
     // for=story: 취미 이야기방에 올릴 사진. for=id: 뒷자리를 지운 신분증. 없으면 내 얼굴 사진이다.
     return Response.json((what === "id" ? addId : what === "story" ? addSnap : setPhoto)(getDb(), me, file));
   } catch (e) {
-    await fs.rm(path.join(MEDIA_DIR, file), { force: true });
+    if (real()) work.getStore()?.drops.push(file); else await fs.rm(path.join(MEDIA_DIR, file), { force: true });
     throw e;
   }
 }
@@ -73,7 +80,7 @@ export async function sendMedia(req: NextRequest, id: number) {
   const me = await currentUser();
   if (!me) throw new ApiError(401, "먼저 회원을 골라 주세요.");
   const m = readableMedia(getDb(), me, id);
-  const buf = await fs.readFile(path.join(MEDIA_DIR, m.file));
+  const buf = real() ? await getFile(m.file) : await fs.readFile(path.join(MEDIA_DIR, m.file));
   const headers: Record<string, string> = { "Content-Type": m.mime, "Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
   const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? "");
   if (!r) return new Response(new Uint8Array(buf), { headers });

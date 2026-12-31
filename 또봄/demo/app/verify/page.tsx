@@ -119,7 +119,7 @@ export default function Verify() {
   if (stage === "start" && (me.verified || me.idState === "pending")) {
     return (
       <div className="page">
-        <h1>{me.idOff ? "시연에서는 건너뛰어요" : me.verified ? "본인 확인을 마쳤어요" : "신분증을 확인하고 있어요"}</h1>
+        <h1>{me.idOff ? "시연에서는 건너뛰어요" : me.noId ? "동의해 주셔서 고마워요" : me.verified ? "본인 확인을 마쳤어요" : "신분증을 확인하고 있어요"}</h1>
         <p role="status">{me.idOff ? "발표용 데모에서는 본인 확인 없이 모든 기능을 쓰실 수 있어요." : me.verified ? "이제 이웃에게 이야기를 남기고 친구가 되실 수 있어요." : "운영자가 확인하면 바로 쓰실 수 있어요. 그동안 이웃 이야기를 들어 보세요."}</p>
         <button className="btn main big" onClick={leave}>{me.verified ? "이어서 하기" : "돌아가기"}</button>
       </div>
@@ -127,7 +127,7 @@ export default function Verify() {
   }
   return (
     <div className="page">
-      <h1>본인 확인</h1>
+      <h1>{me.noId ? "이웃과 만나기 전에" : "본인 확인"}</h1>
       {stage === "camera" ? <Camera onShot={(c) => take(c)} onClose={dismiss} /> : stage === "hiding" ? (
         <p role="status" className="flex items-center justify-center gap-3 rounded-3xl bg-butter p-5 font-bold"><span className="pulse size-4 rounded-full bg-bark" />주민번호 뒷자리를 가리고 있어요</p>
       ) : stage === "look" && shot ? (
@@ -142,12 +142,12 @@ export default function Verify() {
         <>
           <p>이웃과 이야기하기 전에 한 번만 여쭤볼게요.</p>
           <Check id="share" on={agreed.share} label="내 별명과 내가 올린 이야기, 목소리, 사진을 보관하고 이웃에게 보여주는 데 동의해요." onClick={() => setAgreed({ ...agreed, share: !agreed.share })} />
-          <Check id="card" on={agreed.card} label="뒷자리를 가린 신분증 사진을 운영자가 확인하고 보관하는 데 동의해요. 언제든 지울 수 있어요." onClick={() => setAgreed({ ...agreed, card: !agreed.card })} />
+          {me.noId ? null : <Check id="card" on={agreed.card} label="뒷자리를 가린 신분증 사진을 운영자가 확인하고 보관하는 데 동의해요. 언제든 지울 수 있어요." onClick={() => setAgreed({ ...agreed, card: !agreed.card })} />}
           <p className="font-bold">아래는 고르지 않아도 돼요</p>
           <Check id="meet" on={agreed.meet} label="내 근처, 나와 비슷한 이웃을 서로 소개 받을래요." onClick={() => setAgreed({ ...agreed, meet: !agreed.meet })} />
           <p className="-mt-3 px-4 text-soft">이웃에게 내 별명과 관심사, 올린 사진이 보여요. 위치를 허용하셨으면 “{kmName(START_KM)}” 같은 거리도 보여요.</p>
           <Problem text={stop || error} />
-          <button className="btn main big" disabled={busy} onClick={() => { if (!agreed.share || !agreed.card) return setStop("위의 두 가지에 동의하셔야 이웃과 이야기하실 수 있어요."); setStop(""); act(async () => { await api("POST", "me/agree", agreed); refresh(); }); }}>동의하고 계속하기</button>
+          <button className="btn main big" disabled={busy} onClick={() => { if (!agreed.share || !(agreed.card || me.noId)) return setStop(me.noId ? "첫 번째에 동의하셔야 이웃과 이야기하실 수 있어요." : "위의 두 가지에 동의하셔야 이웃과 이야기하실 수 있어요."); setStop(""); act(async () => { await api("POST", "me/agree", agreed); refresh(); }); }}>동의하고 계속하기</button>
         </>
       ) : (
         <>

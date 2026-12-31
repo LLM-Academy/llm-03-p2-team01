@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { TOPICS } from "./daily.ts";
+import { real, work } from "./real.ts";
 
 export type DB = DatabaseSync;
 export const DAY = 86_400_000;
@@ -22,7 +23,7 @@ export const insert = (db: DB, table: string, row: Record<string, SQLInputValue>
   return Number(r.lastInsertRowid);
 };
 
-const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "cheers", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "game_rank", "book"];
+const TABLES = ["users", "prompts", "media", "posts", "replies", "connections", "blocks", "messages", "picks", "cheers", "reports", "moderation_logs", "events", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_best", "game_rank", "book", "invites"];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -80,6 +81,10 @@ CREATE TABLE IF NOT EXISTS game_rank (user_id INTEGER PRIMARY KEY REFERENCES use
 CREATE TABLE IF NOT EXISTS book (
   user_id INTEGER PRIMARY KEY REFERENCES users(id), text TEXT NOT NULL, covered TEXT NOT NULL DEFAULT '[]', shared INTEGER NOT NULL DEFAULT 0,
   sample INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 0);
+-- 실제 사용자를 받는 서버의 초대 링크(lib/invites.ts). label은 누구에게 줬는지, last_at은 마지막으로 들어온 때다.
+CREATE TABLE IF NOT EXISTS invites (
+  id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', user_id INTEGER REFERENCES users(id),
+  agreed_at INTEGER, created_at INTEGER NOT NULL, last_at INTEGER, stopped_at INTEGER);
 `;
 
 // 없앤 노래잔치(사용자가 2026-12-30에 요청)의 표, 녹음, 캐릭터를 예전 자료에서도 지운다.
@@ -91,7 +96,8 @@ function dropFestival(db: DB) {
   for (const { file } of songs) fs.rmSync(path.join(MEDIA_DIR, file), { force: true });
 }
 
-export function openDb(file: string): DB {
+// bare: 가상 회원과 가상 자료를 넣지 않는다. 이야깃거리만 넣는다. 실제 사용자를 받는 서버에서 쓴다.
+export function openDb(file: string, bare = false): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
@@ -131,7 +137,8 @@ export function openDb(file: string): DB {
   if (all<{ name: string; pk: number }>(db, "PRAGMA table_info(welfare_sent)").some((c) => c.name === "day" && c.pk)) {
     db.exec(`BEGIN; ALTER TABLE welfare_sent RENAME TO welfare_sent_old; ${SCHEMA.match(/CREATE TABLE IF NOT EXISTS welfare_sent .*/)![0]} INSERT INTO welfare_sent SELECT user_id, day, news, at FROM welfare_sent_old; DROP TABLE welfare_sent_old; COMMIT`);
   }
-  if (!one(db, "SELECT 1 FROM users")) seed(db);
+  if (bare) addMemories(db);
+  else if (!one(db, "SELECT 1 FROM users")) seed(db);
   else {
     addLetters(db);
     addNeighbors(db);
@@ -147,6 +154,9 @@ export function openDb(file: string): DB {
 
 const store = globalThis as unknown as { demoDb?: DB };
 export function getDb(): DB {
+  const now = work.getStore();
+  if (now) return now.db;
+  if (real()) throw new Error("실제 자료는 lib/state.ts의 transact 안에서만 쓴다");
   if (!store.demoDb) {
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
     store.demoDb = openDb(path.join(DATA_DIR, "demo.sqlite"));

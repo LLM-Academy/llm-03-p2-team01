@@ -1,5 +1,6 @@
 "use client";
 import { use, useEffect, useRef, useState } from "react";
+import JoinForm from "@/components/join-form";
 import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
 import { api, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
@@ -80,7 +81,8 @@ const answers = (f: Form) => [f.over65, f.nick, f.interests.length, f.gu, f.rela
 export default function Onboarding({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const asked = use(searchParams).next;
   const after = typeof asked === "string" && /^\/(?!\/)/.test(asked) && !asked.startsWith("/onboarding") ? asked : "/";
-  const { users, storing } = useMe();
+  const { users, storing, real } = useMe();
+  const [typing, setTyping] = useState(false); // 말로 할 수 없어 글로 적는지
   const [asks] = useState(() => (storing ? [...ASKS, KEEP_ASK] : ASKS)); // 이야기하는 동안 질문 수가 바뀌지 않게 한다
   const DONE = asks.length; // 다 여쭙고 들어가는 때
   const [step, setStep] = useState(0);
@@ -259,6 +261,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
 
   const pulse = <span className="pulse size-4 shrink-0 rounded-full bg-current" />;
   const bar = "flex items-center gap-3 border-t-2 border-sun pt-3 text-[1.2rem] font-extrabold";
+  if (typing) return <JoinForm onDone={() => { joined.current = true; markHere(); location.assign(after); }} />;
   return (
     // cursor-pointer: 아이폰은 이것이 있어야 버튼이 아닌 곳을 누른 것도 알려 준다
     <div className={`page relative isolate grow gap-4! overflow-clip bg-[#7d9c48] pt-0! [--w:min(100vw,30rem)] ${idle ? "cursor-pointer" : ""}`} onClick={tap}>
@@ -282,6 +285,8 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
         {speech.on && !speech.live && step < DONE ? <p>예: {asks[step].hint}</p> : null}
         {idle && started ? <p role="status" className="border-t-2 border-sun pt-3 font-bold">{TAP}</p> : null}
       </div>
+      {/* 마이크가 안 되는 기기에서도 들어오실 수 있게, 실제 사용자를 받는 서버에서는 한 번이라도 알아듣지 못하면 글로 적는 길을 보여준다 */}
+      {real && stop && step < DONE && !busy ? <button type="button" className="btn line" onClick={(e) => { e.stopPropagation(); quiet(); setTyping(true); }}>글로 적을게요</button> : null}
       {step === AGE && users.some((u) => u.id === 1) ? <button type="button" className="btn line" disabled={busy} onClick={(e) => { e.stopPropagation(); visit(); }}>가상 회원으로 보기</button> : null}
     </div>
   );
