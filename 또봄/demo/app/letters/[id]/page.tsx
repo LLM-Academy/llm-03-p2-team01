@@ -245,7 +245,7 @@ export default function Letters() {
     <div className={`page grow gap-4! pb-12! ${SPRING}`}>
       <Spring />
       <div className="flex flex-col items-center gap-3 pt-2 text-center">
-        <span aria-hidden="true" className="size-24 overflow-hidden rounded-[38%] border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} photo={null} square /></span>
+        <span aria-hidden="true" className="size-24 overflow-hidden rounded-[38%] border-4 border-white bg-white shadow-md [&_svg]:size-full"><Portrait who={user} square /></span>
         <h1>{user.nick} 님의 편지가 왔어요</h1>
       </div>
       <button className={`flex grow flex-col items-center justify-center gap-6 rounded-3xl px-5 py-6 text-[1.3rem] font-extrabold text-umber ${opening ? "opening card-fade" : ""}`} disabled={busy || !sealed.length} onClick={() => { wakeVoice(); open(sealed.at(-1)!); }}><Cover seat={seat} to={me.nick} fly={fresh} />{problem ? <span className={PRESS}>편지를 눌러보세요!</span> : "편지를 열고 있어요…"}</button>

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { REPORT_REASONS, type Cheer } from "@/lib/options";
 import { speak, wakeAudio, type How } from "./voice";
 
-export type Person = { id: number; nick: string; admin: boolean };
+// photo는 본인이 올린 프로필 사진. 볼 수 있을 때만 서버가 담아 보낸다.
+export type Person = { id: number; nick: string; admin: boolean; photo?: number | null };
 export type Voice = { id: number; ms: number } | null;
 export type Tie = { state: "none" | "sent" | "received" | "friend" | "off"; box?: number };
 export type PostView = { id: number; author: Person; tie: Tie; text: string | null; voice: Voice; at: number; prompt: string; replies: number; room: "free" | "hobby" | "old" | null; photo: number | null; art: string | null; cheers: Partial<Record<Cheer, number>>; cheer: Cheer | null };
@@ -114,6 +115,8 @@ export const Loading = ({ error, reload }: { error: string; reload: () => void }
 // 사진이 없는 회원의 기본 프로필. 한지 꽃 가운데에 별명 첫 글자를 넣고, 꽃 색 여섯 가지로 회원을 나눈다.
 // 꽃 그림은 design/profile/render_hanji.mjs로 만든다. square는 네모난 그림 자리에 넣을 때 쓴다. 모서리를 깎지 않고 다 채운다.
 export function House({ who, size = 56, square }: { who: Person; size?: number; square?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (who.photo) return <img src={`/api/media/${who.photo}`} alt="" draggable={false} width={size} height={size} style={{ width: size, height: size }} className={`shrink-0 object-cover ${square ? "" : "rounded-[38%]"}`} />;
   return (
     <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className={`shrink-0 ${square ? "" : "rounded-[38%]"}`}>
       <image href={`/profile/hanji-${who.admin ? "admin" : who.id % 6}.webp`} width="52" height="52" />
