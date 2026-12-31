@@ -10,6 +10,7 @@ type Payload = { text: string; key: string };
 // 말하면 글자로 바뀌는 방식을 먼저 권한다. 목소리는 올리지 않고 글만 올린다.
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것은 처음 동의받을 때 알린다.
 // 화면을 내리지 않고 보낼 수 있게 쓰는 칸의 높이를 화면에 맞추고, 말로 쓴 편지를 확인할 때는 직접 고치기, 보내기, 지우고 다시만 둔다(사용자가 2026-12-31에 요청).
+// fill: 쓰기 전에는 두 버튼이 할 일의 전부인 화면(편지, 이야기방 글쓰기, 이야깃거리)에서 버튼이 홈의 상자처럼 남는 자리를 가득 채운다(사용자가 2026-12-31에 요청). 아래에 함께 보여줄 것이 있으면 좌우로 놓고 남는 만큼만 키운다.
 // tidy: 말로 쓴 편지를 AI가 정리한다. 고치고 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
@@ -21,14 +22,14 @@ export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="n
 const Pencil = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>;
 
 type Props = {
-  audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; placeholder?: string; disabled?: boolean; tidy?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean;
+  audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; placeholder?: string; disabled?: boolean; tidy?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean; fill?: boolean;
 };
 // 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
 export default function Composer(p: Props) {
   return useMe().me.verified ? <Writer {...p} /> : <Gate />;
 }
 
-function Writer({ audience, action, onSend, placeholder = "여기에 써 주세요", disabled = false, tidy = false, brief = false, letter = false, limit = 500, side = false, draft, children, pin = false }: Props) {
+function Writer({ audience, action, onSend, placeholder = "여기에 써 주세요", disabled = false, tidy = false, brief = false, letter = false, limit = 500, side = false, fill = false, draft, children, pin = false }: Props) {
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const [sending, setSending] = useState(false);
   const [own, setOwn] = useState("");
@@ -118,6 +119,20 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
         <button className="btn main" onClick={agree}>동의하고 말하기</button>
         <button className="btn line" onClick={() => { setAsking(false); setWriting(true); }}>직접 작성할게요</button>
       </div>
+    );
+  }
+  if (fill && !writing && !text) {
+    const box = children ? "min-h-36 flex-col px-1! rounded-3xl!" : "min-h-32 gap-5! rounded-3xl! text-left!";
+    const name = (label: string, note: string) => <span className="min-w-0 text-[max(19px,min(1.4rem,6.5vw))] leading-tight font-extrabold">{label}<span className="mt-1.5 block text-[max(19px,min(1rem,5vw))] font-normal">{note}</span></span>;
+    return (
+      <>
+        <Problem text={error} />
+      <div className={`grid grow auto-rows-fr gap-3 ${letter ? "" : "mb-5"} ${children ? "grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))]" : ""} [&_svg]:size-[min(5rem,10svh,20vw)] [&_svg]:shrink-0`}>
+        <button className={`btn main ${box}`} onClick={() => speak()}><Mic />{name("눌러서 말로 쓰기", "말씀을 글로 적어요")}</button>
+        <button className={`btn line ${box}`} onClick={() => setWriting(true)}><Pencil />{name("직접 작성할게요", "글자판으로 써요")}</button>
+      </div>
+        {children}
+      </>
     );
   }
   const twin = side && !writing && !text;

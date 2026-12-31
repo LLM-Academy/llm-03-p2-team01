@@ -86,7 +86,7 @@ export default function CarePage() {
           </section>
         </>
       ) : <Form onSaved={reload} />}
-      <ol className="flex flex-col rounded-3xl bg-white px-5">{FLOW.map(([a, b]) => <li key={a} className="border-b border-line py-4 last:border-0"><p className="font-extrabold text-bark">{a}</p><p>{b}</p></li>)}</ol>
+      <ol className="flex flex-col rounded-3xl bg-white px-5 py-2">{FLOW.map(([a, b]) => <li key={a} className="py-3"><p className="font-extrabold text-bark">{a}</p><p>{b}</p></li>)}</ol>
       <p className="font-semibold">응급 신고 서비스가 아니에요. 몸이 많이 불편하시면 바로 119에 전화하세요.</p>
       <p className="text-soft">위치나 {BUDDY.name}와 나눈 대화는 자녀에게 보내지 않아요. 인생 이야기는 따로 동의하신 때만 보내요. 휴대전화를 집에 두고 나가면 걸음이 기록되지 않아요.</p>
     </div>

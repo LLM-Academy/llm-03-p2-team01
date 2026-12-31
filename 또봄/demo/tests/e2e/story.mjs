@@ -15,9 +15,11 @@ export async function voice(s) {
     assert.ok(up.height <= 72 && up.y + up.height <= lowerMenu.y && lowerMenu.y - up.y - up.height < 20, `올리기 버튼 자리 ${to}: ${up.y}`);
   }
   await btn(a, "이 주제로 이야기하기").click();
-  // 말로 쓰기와 직접 작성은 좌우로 나란히 있고, 목소리를 그대로 올리는 버튼은 없다
+  // 말로 쓰기와 직접 작성이 화면을 가득 채우고, 목소리를 그대로 올리는 버튼은 없다
   const [say, type] = [await btn(a, "눌러서 말로 쓰기").boundingBox(), await btn(a, "직접 작성할게요").boundingBox()];
-  assert.ok(say.y === type.y && say.height === type.height && say.x + say.width < type.x, "말로 쓰기와 직접 작성 자리");
+  const old = await a.getByText("실제 사진이 아닌 그림이에요.").count(); // 옛 부산 이야기인 날에는 아래에 이야기가 있어 좌우로 놓인다
+  assert.ok(Math.abs(say.height - type.height) < 2 && (old ? say.y === type.y && say.x + say.width < type.x : say.height >= 180 && say.y + say.height < type.y && lowerMenu.y - type.y - type.height < 60), `말로 쓰기와 직접 작성 자리 ${JSON.stringify([say, type, lowerMenu])}`);
+  await shot(a, "topic-fill");
   assert.equal(await a.getByRole("button", { name: "목소리 그대로 올리기" }).count(), 0);
   // 예전에 목소리로 올린 이야기는 계속 들을 수 있다.
   const sent = await a.evaluate(async () => {
