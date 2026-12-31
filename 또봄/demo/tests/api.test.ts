@@ -104,6 +104,26 @@ test("답장은 글쓴이의 새 소식이 되고 열면 읽음이 된다", () =
   assert.equal(unreadReplies(), before);
 });
 
+test("댓글은 쓴 사람만 고치고, 지웠거나 숨긴 댓글은 고칠 수 없다", () => {
+  const { id } = call(1, "POST posts", { room: "free", text: "동생 교복을 샀어요" });
+  const { id: rid } = call(2, `POST posts/${id}/replies`, { text: "동생이 좋아했겠네요" });
+  const edit = (who: number, text: unknown, reply = rid) => call(who, `PATCH replies/${reply}`, { text });
+  const seen = () => call(1, `GET posts/${id}`).list[0];
+  const { at } = seen();
+  edit(2, " 동생이 참 좋아했겠네요 ");
+  assert.deepEqual([seen().text, seen().at, seen().to.id], ["동생이 참 좋아했겠네요", at, 1]);
+  status(403, () => edit(1, "남이 고친 글"));
+  for (const bad of ["", "  ", "가".repeat(501), 1, undefined]) status(422, () => edit(2, bad));
+  assert.equal(seen().text, "동생이 참 좋아했겠네요");
+  const spoken = call(2, `POST posts/${id}/replies`, { mediaId: media(2) }).id;
+  status(422, () => edit(2, "글로 바꾸기", spoken)); // 목소리로만 올린 댓글
+  run(db, "UPDATE replies SET hidden=1 WHERE id=?", rid);
+  status(404, () => edit(2, "숨긴 댓글"));
+  run(db, "UPDATE replies SET hidden=0 WHERE id=?", rid);
+  call(2, `DELETE replies/${rid}`);
+  status(404, () => edit(2, "지운 댓글"));
+});
+
 test("추천은 점수순이며 하루 세 명까지, 친구와 차단한 사람은 빠진다", () => {
   const picks = call(1, "GET friends").picks;
   assert.equal(picks[0].nick, "정호"); // 관심사 20 + 구 20 + 만나고 싶은 친구 10

@@ -71,6 +71,21 @@ export async function voice(s) {
   await sentReply.getByText("내 댓글", { exact: true }).waitFor();
   await b.getByText("댓글을 올렸어요.", { exact: true }).waitFor();
   assert.ok(await sentReply.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight; }), "올린 댓글이 바로 보여야 한다");
+  // 내 댓글은 그 자리에서 고친다. 취소하면 그대로 남고, 빈 글은 저장할 수 없다
+  await sentReply.getByRole("button", { name: "수정하기" }).click();
+  const fix = b.getByRole("textbox", { name: "댓글 고치기" });
+  assert.equal(await fix.inputValue(), "저희도 그래요. 먼저 전화해 보셨어요?");
+  await fix.fill("");
+  assert.ok(await btn(b, "저장하기").isDisabled());
+  await shot(b, "reply-edit");
+  await btn(b, "취소").click();
+  await fix.waitFor({ state: "detached" });
+  await sentReply.getByRole("button", { name: "수정하기" }).click();
+  await fix.fill("저희도 그래요. 먼저 전화해 보셨어요? 저는 어제 했어요.");
+  await btn(b, "저장하기").click();
+  await sentReply.getByText("저는 어제 했어요.").waitFor();
+  await sentReply.getByText("댓글을 고쳤어요.", { exact: true }).waitFor();
+  assert.equal(await fix.count(), 0);
   if (shots) await b.screenshot({ path: `${shots}/reply-done.png` });
   await shot(b, "post");
   ok("마이크를 거절해도 글로 답장");
