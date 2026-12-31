@@ -142,7 +142,9 @@ export async function buddy() {
   // 도움 전화를 보여주면 마이크를 저절로 켜지 않는다. '다시 듣기'를 누르면 이어 간다
   await g.evaluate(() => window.done());
   await g.getByText("이어서 이야기하시려면").waitFor();
+  const told = await g.evaluate(() => window.read.length);
   await btn(g, "다시 듣기").click();
+  await g.waitForFunction((n) => window.read.length > n, told);
   await push("죽고 싶고 숨도 못 쉬겠어");
   await g.evaluate(() => window.done());
   await btn(g, "다 말했어요").click();
@@ -202,6 +204,33 @@ export async function buddy() {
   await v.waitForTimeout(500);
   assert.equal(new URL(v.url()).pathname, "/");
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
+  await sound();
+}
+
+// 구글 음성이 되면 기기 음성을 쓰지 않고, 다 읽으면 마이크가 켜진다. 안 될 때 기기 음성으로 읽는 것은 다른 검사가 모두 확인한다
+async function sound() {
+  const g = await open(3);
+  await listen(g, []);
+  await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { if (u.text.trim()) window.read.push(u.text); }; });
+  ai.voice = true;
+  await g.goto("/");
+  await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await g.getByText("지금 말씀하세요").waitFor();
+  assert.match(ai.voices[0].input.text, /반가워요, 봄이예요!/);
+  await g.goto("/scam");
+  const n = ai.voices.length;
+  await btn(g, "듣기").click();
+  await btn(g, "멈추기").waitFor();
+  await g.waitForFunction(() => ![...document.querySelectorAll("button")].some((b) => b.textContent.includes("멈추기"))); // 다 읽으면 버튼이 돌아온다
+  const m = ai.voices.length;
+  assert.ok(m > n);
+  await btn(g, "듣기").click(); // 다시 들으면 받아 둔 소리를 쓴다
+  await btn(g, "멈추기").waitFor();
+  assert.equal(ai.voices.length, m);
+  assert.deepEqual(await g.evaluate(() => window.read), []);
+  ai.voice = false;
+  await g.context().close();
+  ok("구글 음성으로 읽고 마이크로 이어 가기, 다시 듣기");
 }
 
 // 살아온 이야기를 들려주면 책에 남길지 묻고, 적은 글을 확인한 뒤에만 남긴다. 자녀에게 보여줄 이야기도 본인이 고른다

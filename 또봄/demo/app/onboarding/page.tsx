@@ -96,7 +96,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     const end = () => { setSaying(false); then?.(); };
     clearTimeout(pause.current);
     setSaying(true);
-    if (navigator.userActivation?.hasBeenActive ?? true) readAloud(text, end); else pause.current = setTimeout(end, still);
+    if (navigator.userActivation?.hasBeenActive ?? true) readAloud(text, end, { personal: true }); else pause.current = setTimeout(end, still);
   };
   const quiet = () => { clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
   const listen = () => { heard.current = now.current; ear.current.start(); };

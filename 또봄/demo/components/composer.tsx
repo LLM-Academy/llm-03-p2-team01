@@ -162,7 +162,7 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
           {audience ? <p className="font-semibold text-soft">{audience}</p> : null}
           {draft || pin ? null : <button className="btn main big" disabled={disabled || sending} onClick={letter ? () => setSure(true) : send}>{sending ? busyLabel : action}</button>}
           {letter ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className={tight ? "grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3 [&>.btn]:px-1!" : "flex flex-wrap gap-3"}>
-            <Listen text={text} label="들어 보기" />
+            <Listen personal text={text} label="들어 보기" />
             <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
             <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
             {tight && !writing ? <button className="btn line" disabled={sending} onClick={() => setWriting(true)}>직접 고칠게요</button> : null}
@@ -179,7 +179,7 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
     {/* 편지는 흰 칸 아래에 세 버튼을 나란히 둔다. */}
     {letter && text.trim() ? (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(4.2rem,100%),1fr))] gap-2 [&>.btn]:px-1! [&>.btn]:leading-tight [&>p]:col-span-full">
-        <Listen text={text} label="들어 보기" className="line gap-1!" />
+        <Listen personal text={text} label="들어 보기" className="line gap-1!" />
         <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
         <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
       </div>

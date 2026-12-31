@@ -350,6 +350,24 @@ export function sortInput(db: DB, b: Body): { kind: Kind; said: string; known: s
   return { kind, said, known };
 }
 
+// 글을 구글 음성(lib/voice.ts)으로 읽기 전에 길이와 하루 횟수를 확인한다. 글은 저장하지 않는다. 막히면 화면이 기기 음성으로 읽는다.
+// personal은 편지나 가입 때 말씀처럼 AI 회사로 보내는 데 따로 동의받지 않은 글이다. 동의 화면을 건너뛰는 발표용 데모에서만 보낸다.
+// 숫자는 가정이다. 횟수는 서버 메모리에만 둔다.
+export const VOICE_LIMIT = { each: 200, all: 1000 };
+const voices = { day: "", all: 0, each: new Map<string, number>() };
+export function voiceInput(who: string, b: Body): { text: string; slow: boolean } {
+  const text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!text || text.length > 2000) fail(422, "읽을 수 없는 글이에요.");
+  if (b.personal === true && !skipId()) fail(403, "이 글은 기기의 음성으로 읽어요.");
+  const day = kstDay(Date.now());
+  if (voices.day !== day) Object.assign(voices, { day, all: 0, each: new Map() });
+  const used = voices.each.get(who) ?? 0;
+  if (used >= VOICE_LIMIT.each || voices.all >= VOICE_LIMIT.all) fail(429, "오늘은 기기의 음성으로 읽어요.");
+  voices.each.set(who, used + 1);
+  voices.all++;
+  return { text, slow: b.slow === true };
+}
+
 // AI 캐릭터와의 대화. 내용은 저장하지 않고 횟수만 센다. 최근 스무 마디만 보낸다.
 // 회원의 하루 횟수(each)는 대답을 받았을 때만 센다. 보낸 횟수(tries)는 AI가 계속 실패할 때 끝없이 부르지 않게 막는다. 숫자는 가정이다.
 export const TALK_LIMIT = { each: 50, tries: 100 };
