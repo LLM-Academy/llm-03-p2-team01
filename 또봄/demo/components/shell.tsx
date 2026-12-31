@@ -4,9 +4,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ENVELOPE, isHere, Loading, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
-type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean };
-const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; store: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
+type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean; storing: boolean };
+const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; storing: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
 
 // 쓰던 글, 녹음, 고른 사진이 있다고 알린다. 있는 동안 하단 메뉴를 누르면 지우기 전에 한 번 묻는다.
@@ -20,7 +20,7 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, store: false, agreed: false, verified: false, idOff: false, idState: null };
 // 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/games", "/scam", "/onboarding"];
 
@@ -77,7 +77,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </header>
       ) : null}
       <main className="flex grow flex-col">
-        <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, refresh: reload, setDrafts }}>{children}</Ctx>
+        <Ctx value={{ me: me ?? { ...GUEST, idOff: data.idOff }, guest: !me, users, open: data.open, storing: data.storing, refresh: reload, setDrafts }}>{children}</Ctx>
       </main>
       {leaving ? (
         <div role="alert" className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 bg-butter p-4 shadow-[0_-6px_14px_rgb(84_80_69/.18)] after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-butter">

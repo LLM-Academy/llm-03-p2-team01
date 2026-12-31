@@ -4,10 +4,10 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput, voiceInput, VOICE_LIMIT } from "../lib/api.ts";
-import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
+import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
-import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { checkBook, checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { asks, helpFor, joined, mixHelp } from "../lib/buddy.ts";
 import { draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
@@ -456,6 +456,38 @@ test("안부 알림: 자정을 넘겨도 보내고, 끄면 자녀 번호와 알�
   call(1, "POST care", { on: false });
   assert.equal(call(1, "GET care").phone, "");
   assert.equal(alerts().length, 0);
+});
+
+test("인생 이야기는 따로 동의했을 때만 일주일마다 자녀에게 보낸다", () => {
+  const book = () => (call(1, "GET care") as { book: { on: boolean; message: string | null } }).book;
+  status(409, () => call(1, "POST care/book", { on: true })); // 자녀 연락처가 먼저 있어야 한다
+  careOn();
+  const text = one<{ text: string }>(db, "SELECT text FROM book WHERE user_id=1")!.text;
+  checkBook(db, 1, Date.now() + 30 * DAY);
+  assert.deepEqual([book().on, book().message], [false, null]); // 안부 알림에만 동의하면 보내지 않는다
+  call(1, "POST care/book", { on: true });
+  const start = Date.now();
+  checkBook(db, 1, start + 5 * DAY);
+  assert.equal(book().message, null);
+  checkBook(db, 1, start + 8 * DAY);
+  assert.ok(book().message!.startsWith("[또봄] 박금자님이") && book().message!.endsWith(text));
+  assert.equal((call(1, "GET book") as { to: string }).to, "큰딸");
+  assert.ok(!JSON.stringify(call(1, "GET home")).includes(text));
+  // 달라진 글이 없으면 다시 만들지 않고, 새로 적히면 보낸다
+  run(db, "UPDATE users SET nick='금자' WHERE id=1");
+  checkBook(db, 1, start + 15 * DAY);
+  assert.ok(book().message!.startsWith("[또봄] 박금자님이"));
+  run(db, "UPDATE book SET text='새 글이에요.' WHERE user_id=1");
+  checkBook(db, 1, start + 22 * DAY);
+  assert.ok(book().message!.endsWith("새 글이에요."));
+  // 글을 지우면 만들어 둔 문자도 지우고, 그만두면 보내지 않는다
+  call(1, "DELETE book");
+  assert.equal(book().message, null);
+  call(1, "POST care/book", { on: false });
+  assert.deepEqual([book().on, (call(1, "GET care") as { on: boolean }).on], [false, true]);
+  call(1, "POST care", { on: false });
+  call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true, told: true, book: true }); // 처음 켤 때 함께 고를 수 있다
+  assert.equal(book().on, true);
 });
 
 test("안부 알림: 동의와 올바른 번호가 필요하다", () => {
@@ -1089,6 +1121,12 @@ test("카테고리에 없는 대답도 받고, 누구에게나 맞는 답은 같
   const two = ["두루댁", "두루아재"].map((nick) => getUser(db, join(db, { nick, interests: ["이것저것"], relation: ["누구나"], over65: true }))!);
   assert.deepEqual(score(two[0], two[1]), { points: 0, same: [] });
   assert.ok(!sortInput(db, { kind: "friend", text: "아무나" }).known.includes("누구나"));
+});
+
+test("보관해도 되는지는 분명히 좋다고 하실 때만 동의로 듣는다", () => {
+  for (const t of ["예", "네, 그러세요", "그렇게 해 주세요", "좋아요", "응 맡아 줘", "해도 돼요"]) assert.equal(storeOf(t), true, t);
+  for (const t of ["아니요", "싫어요", "네, 하지 마세요", "안 할래요", "그건 안 돼요", "필요 없어요", "됐어요"]) assert.equal(storeOf(t), false, t);
+  for (const t of ["네?", "글쎄요", "잘 모르겠어요", "네, 생각 좀 해 보고요", "괜찮아요", "오늘 날씨가 좋네"]) assert.equal(storeOf(t), null, t);
 });
 
 test("편지처럼 따로 동의받지 않은 글은 발표용 데모에서만 AI 음성으로 읽고, 하루 횟수를 막는다", () => {

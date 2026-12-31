@@ -88,9 +88,26 @@ export async function join() {
   await say("해운대구요");
   await asks(5);
   await say("적적해서 이야기 나눌 사람이요");
+  // 마지막으로 바깥에 보관해도 될지 여쭙는다. 무엇을 어디에 언제까지 두는지 보여주고, 분명하지 않으면 다시 여쭙는다
+  await n.getByRole("heading", { name: "말씀을 보관해 둘까요?" }).waitFor();
+  for (const t of ["외부 보관 서비스(Supabase)", "떠나시거나 설정에서 그만두실 때까지"]) await n.getByText(t).waitFor();
+  await n.getByText("지금 말씀하세요").waitFor();
+  // 작은 휴대전화에서도 내리지 않고 처음부터 끝까지 보인다
+  for (const height of [667, 844]) {
+    await n.setViewportSize({ width: 390, height });
+    await n.evaluate(() => scrollTo(0, 0));
+    const last = await n.getByText("예: “예” 또는 “아니요”").boundingBox();
+    assert.ok(last.y + last.height <= height, `보관 동의 끝 ${last.y + last.height} / ${height}`);
+    await shot(n, `onboarding-keep-${height}`);
+  }
+  assert.deepEqual([(await spoken()).at(-1).includes("싫다고 하셔도 그대로 쓰실 수 있어요"), ai.stored.members.length], [true, 0]); // 답하시기 전에는 보내지 않는다
+  await say("글쎄요");
+  await n.getByText("보관해도 되면 “예”").waitFor();
+  await say("네, 그러세요");
   // 다섯 가지를 다 들으면 따로 확인하지 않고 들어간다. 같은 별명이 있으면 번호를 붙이고 알려 드린다
   await n.getByText("박금자2 님, 어서 오세요! 같은 별명을 쓰시는 분이 계셔서").waitFor();
   await shot(n, "onboarding-5");
+  assert.ok((await spoken()).at(-1).includes("말씀은 잘 보관해 둘게요"));
   await n.getByRole("link", { name: "놀이방" }).waitFor();
   const { me } = await (await n.request.get("/api/session")).json();
   assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["박금자2", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
@@ -115,6 +132,17 @@ export async function join() {
   const [c, b] = await Promise.all(["자녀 안부 알림", "나의 인생 이야기"].map((name) => n.getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e.lastChild); return [e.getBoundingClientRect().width, e.getBoundingClientRect().height, e.querySelector("svg").getBoundingClientRect().left, r.getBoundingClientRect().left].map(Math.round); })));
   assert.deepEqual(b, c);
   await shot(n, "settings-390");
+  // 보관을 그만두면 바깥에 둔 것이 지워지고, 다시 켤 수 있다
+  const far = () => ai.stored.members.filter((r) => r.id === me.id).length;
+  assert.deepEqual([me.store, far()], [true, 1]);
+  await n.getByText("정보 보관", { exact: true }).click();
+  await btn(n, "보관 그만두기").click();
+  await btn(n, "지울게요").click();
+  await btn(n, "동의하고 보관하기").waitFor();
+  assert.equal(far(), 0);
+  await btn(n, "동의하고 보관하기").click();
+  await btn(n, "보관 그만두기").waitFor();
+  assert.equal(far(), 1);
   // 주소로 바로 열면 마이크가 켜져 있을 때만 소리가 난다. 마이크부터 열어 누르지 않아도 인사와 질문을 읽는다
   const l = await open(0);
   await talker(l);
@@ -160,10 +188,11 @@ export async function join() {
   await until("이웃에게 보일 수 있어 적지 않을게요");
   await tell(w, "거시기 있잖아");
   await until("좋아하시는 것은 천천히 알아갈게요");
-  for (const said of ["해운대구요", "아무나 괜찮아요"]) await tell(w, said);
+  for (const said of ["해운대구요", "아무나 괜찮아요", "아니요"]) await tell(w, said);
+  await until("말씀은 보관하지 않을게요");
   await w.getByRole("link", { name: "놀이방" }).waitFor();
   const { me: wide } = await (await w.request.get("/api/session")).json();
-  assert.deepEqual([wide.interests, wide.relation], [["이것저것"], ["누구나"]]);
+  assert.deepEqual([wide.interests, wide.relation, wide.store, ai.stored.members.some((r) => r.id === wide.id)], [["이것저것"], ["누구나"], false, false]); // 싫다고 하셔도 가입되고 바깥에 보내지 않는다
   await w.close();
   ok("버튼 없이 말로만 다섯 가지를 여쭙고 바로 들어가기, 분류와 시·군·구, 가입");
   // 글을 쓰려고 하면 그때 동의와 본인 확인을 받는다. 읽는 것은 그냥 된다
