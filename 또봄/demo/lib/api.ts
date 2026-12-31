@@ -7,6 +7,7 @@ import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, SAMPLE_RANKS, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
+import { band, blur, isSpot, KMS, kmBetween, START_KM } from "./near.ts";
 import { ANY, CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
 import { isRegion } from "./region.ts";
 import { isFriend, isTag, type Kind } from "./sort.ts";
@@ -25,7 +26,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; store_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
+  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; store_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; lat: number | null; lng: number | null; near_km: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
@@ -185,10 +186,16 @@ function candidates(db: DB, me: User) {
     return c.status !== "accepted" && c.status !== "pending" && now - c.updated_at >= 30 * DAY;
   });
 }
+// 두 사람 모두 위치를 켰을 때만 거리를 안다.
+const kmTo = (me: User, u: User) => (me.lat === null || me.lng === null || u.lat === null || u.lng === null ? null : kmBetween({ lat: me.lat, lng: me.lng }, { lat: u.lat, lng: u.lng }));
+// 위치를 켠 회원에게는 고른 거리 안의 이웃만 소개한다. 위치를 끄거나 '거리 상관없이'(0)를 고르면 거리로 거르지 않는다.
+const reach = (me: User) => (me.lat === null ? null : (me.near_km ?? START_KM));
+const within = (me: User, u: User) => { const max = reach(me); if (!max) return true; const km = kmTo(me, u); return km !== null && km <= max; };
 export function recommend(db: DB, me: User) {
   if (me.role !== "member" || !me.recommend || !verified(me)) return [];
   const day = kstDay(Date.now());
-  const pool = candidates(db, me).map((u) => ({ u, ...score(me, u) })).filter((x) => x.points > 0).sort((x, y) => y.points - x.points || x.u.id - y.u.id);
+  const all_ = candidates(db, me);
+  const pool = all_.filter((u) => within(me, u)).map((u) => ({ u, ...score(me, u) })).filter((x) => x.points > 0).sort((x, y) => y.points - x.points || x.u.id - y.u.id);
   const seen = all<{ target: number; state: string }>(db, "SELECT target, state FROM picks WHERE user_id=? AND day=? ORDER BY rowid", me.id, day);
   const fresh = pool.filter((x) => !seen.some((s) => s.target === x.u.id));
   const add = (x: (typeof pool)[number] | undefined) => {
@@ -197,11 +204,13 @@ export function recommend(db: DB, me: User) {
     seen.push({ target: x.u.id, state: "shown" });
     run(db, "INSERT INTO picks (user_id, target, day) VALUES (?,?,?)", me.id, x.u.id, day);
   };
-  while (seen.length < 3 && fresh.length) add(fresh[0]);
+  // 거리를 바꿔 이제 보이지 않는 이웃은 오늘 소개한 세 명에서 뺀다.
+  const far = new Set(all_.filter((u) => !within(me, u)).map((u) => u.id));
+  while (seen.filter((s) => !far.has(s.target)).length < 3 && fresh.length) add(fresh[0]);
   return seen.filter((s) => s.state !== "hidden").flatMap((s) => {
     const x = pool.find((p) => p.u.id === s.target);
     return x ? [{ ...card(db, x.u.id), same: x.same }] : [];
-  });
+  }).slice(0, 3);
 }
 
 // 사진은 이웃 소개를 켠 사람끼리만 서로 볼 수 있다.
@@ -246,7 +255,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, near: reach(u),
 });
 
 // 같은 별명이 있으면 뒤에 번호를 붙여 구분한다(박금자, 박금자2, 박금자3). 번호까지 열 글자를 넘지 않게 한다. taken은 다른 곳에 쌓인 별명이다(lib/members.ts).
@@ -271,7 +280,7 @@ const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at"
 const AI_COMPANY = "google";
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, store: !!u.store_at, ai: AI_COMPANY };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, store: !!u.store_at, ai: AI_COMPANY, ...(u.lat === null ? {} : { spot: [u.lat, u.lng, u.near_km] }) };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
@@ -281,6 +290,9 @@ export function restore(db: DB, id: number, b: Body): User | undefined {
   const row: Record<string, string | number | null> = { ...profile(b) };
   const stale = b.ai !== AI_COMPANY ? ["tidyLetter"] : [];
   for (const [k, col] of Object.entries(FLAGS)) row[col] = b[k] === true && !stale.includes(k) ? (old?.[col] ?? Date.now()) : null;
+  const [lat, lng, km] = Array.isArray(b.spot) ? (b.spot as unknown[]) : [];
+  const spot = isSpot(lat, lng) ? blur({ lat: lat as number, lng: lng as number }) : null;
+  Object.assign(row, { lat: spot?.lat ?? null, lng: spot?.lng ?? null, near_km: spot && KMS.includes(km as number) ? (km as number) : null });
   if (old) run(db, `UPDATE users SET ${Object.keys(row).map((k) => `${k}=?`).join(", ")} WHERE id=?`, ...Object.values(row), id);
   else insert(db, "users", { id, cohort: "demo", ...row, created_at: Date.now() });
   return getUser(db, id);
@@ -488,7 +500,21 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
     for (const t of ["cheers", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_rank", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
-    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL WHERE id=?", me.id);
+    run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id);
+    return { ok: true };
+  },
+  // 가까운 이웃을 찾을 위치. 기기에서 뭉뚱그려 보내지만 서버도 한 번 더 뭉뚱그린다. 가장 최근 것 하나만 두고 지나온 곳은 남기지 않는다.
+  "POST me/spot": ({ db, me, b }) => {
+    member(me);
+    if (b.on === false) run(db, "UPDATE users SET lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id);
+    else if (b.km !== undefined) {
+      if (me.lat === null) fail(409, "먼저 위치를 켜 주세요.");
+      run(db, "UPDATE users SET near_km=? WHERE id=?", KMS.includes(b.km as number) ? (b.km as number) : fail(422, "거리를 다시 골라 주세요."), me.id);
+    } else {
+      if (!isSpot(b.lat, b.lng)) fail(422, "위치를 다시 확인해 주세요.");
+      const s = blur({ lat: b.lat as number, lng: b.lng as number });
+      run(db, "UPDATE users SET lat=?, lng=?, near_km=COALESCE(near_km, ?) WHERE id=?", s.lat, s.lng, START_KM, me.id);
+    }
     return { ok: true };
   },
 
@@ -623,7 +649,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       on: !!me.recommend,
       picks: recommend(db, me).map((p) => {
         const u = getUser(db, p.id)!;
-        return { ...p, photo: photoFor(me, u), interests: tags(u), gu: u.show_gu ? u.gu : null };
+        const km = reach(me) ? kmTo(me, u) : null;
+        return { ...p, photo: photoFor(me, u), interests: tags(u), gu: u.show_gu ? u.gu : null, km: km === null ? null : band(km) };
       }),
     };
   },
