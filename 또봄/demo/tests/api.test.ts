@@ -726,6 +726,19 @@ test("사진은 이웃 소개를 켠 사람끼리만 보이고 차단하면 막�
   status(403, () => setPhoto(db, u(9), "none"));
 });
 
+test("친구 요청에도 보낸 이웃의 사진이 같은 규칙으로 보인다", () => {
+  const { id: from } = call(1, "GET friends").requests[0].user;
+  const photo = () => call(1, "GET friends").requests[0].photo;
+  assert.equal(photo(), null);
+  const { id } = setPhoto(db, getUser(db, from)!, "none");
+  assert.equal(photo(), id);
+  for (const who of [1, from]) {
+    run(db, "UPDATE users SET recommend=0 WHERE id=?", who);
+    assert.equal(photo(), null);
+    run(db, "UPDATE users SET recommend=1 WHERE id=?", who);
+  }
+});
+
 test("사진을 바꾸거나 지우거나 떠나면 이전 사진이 남지 않는다", () => {
   const left = () => db.prepare("SELECT id FROM media WHERE purpose='photo'").all().map((m) => m.id);
   setPhoto(db, getUser(db, 2)!, "none");

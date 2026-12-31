@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import Portrait from "@/components/portrait";
+import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
 import { api, Confirm, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
 
-type Friends = { requests: { id: number; user: Person; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
+type Friends = { requests: { id: number; user: Person; photo: number | null; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
 // 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 요청이 열린다. 없으면 누를 것이 없다고 글로만 알린다.
@@ -67,7 +67,14 @@ export default function FriendsPage() {
       <div className="flex flex-col gap-4">
       {data.requests.map((r) => (
         <article key={r.id} className="card">
-          <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
+          {/* 새 이웃 만나기에서 보던 얼굴과 같은 사진을 보여준다. 큰 글자에서는 글이 사진 아래로 내려간다. */}
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="size-20 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={r.user} photo={r.photo} square face /></span>
+            <div className="flex min-w-[min(8rem,100%)] flex-1 flex-col gap-1">
+              <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
+              {!r.photo && drawn(r.user.id) ? <span className="self-start rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</span> : null}
+            </div>
+          </div>
           {r.greeting ? <p>“{r.greeting}”</p> : null}
           <button className="btn main" disabled={busy} onClick={() => (me.verified ? answer(r.id, r.user.nick, "accept") : router.push("/verify?back=/friends"))}>친구 할래요</button>
           <button className="btn line" disabled={busy} onClick={() => answer(r.id, r.user.nick, "reject")}>다음에요</button>
