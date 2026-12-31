@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
+import { seal, sealed } from "./book-store";
 import { ApiError, getUser, restore, snapshot } from "./api";
 import { addDemoFriends, getDb } from "./db";
 
@@ -37,6 +38,10 @@ export async function keep(id: number) {
   if (!u) { jar.delete(KEPT); jar.delete(COOKIE); return; }
   jar.set(KEPT, Buffer.from(JSON.stringify(snapshot(u))).toString("base64url"), { httpOnly: true, sameSite: "lax", path: "/", secure: true });
 }
+// 가입한 브라우저의 표시. 시연용 배포에서 인생 이야기를 읽고 고치거나 떠날 때 확인한다. 개발 서버는 이 컴퓨터에서만 열리므로 확인하지 않는다.
+const SEAL = `ttobom_demo_seal${ROUND}`;
+export const giveSeal = async (id: number) => { if (OPEN && id >= 1000) (await cookies()).set(SEAL, seal(id), { httpOnly: true, sameSite: "lax", path: "/", secure: true }); };
+export const ownsBook = async (id: number) => !OPEN || sealed(id, (await cookies()).get(SEAL)?.value);
 // 가입하지 않은 손님의 브라우저를 구별하는 표시. 봄이 대화 횟수를 세는 데만 쓴다.
 const GUEST = "ttobom_guest";
 export async function guestId() {
