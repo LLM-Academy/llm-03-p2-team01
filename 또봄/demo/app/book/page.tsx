@@ -17,7 +17,7 @@ const Sheet = ({ page }: { page: Page }) => (
 // 어떤 생각을 가지고 살아오셨는지 봄이에게 하신 말씀으로 정리한 글이 바로 나온다. 하단 메뉴로 나간다.
 // 지우기와 자녀에게 보여주기는 맨 아래 버튼 안에 둔다.
 export default function Book() {
-  const { me } = useMe();
+  const { me, real } = useMe();
   const { data, error, reload } = useApi<{ page: Page | null; to: string | null }>("book");
   const { busy, error: problem, act } = useAction();
   const [view, setView] = useState<"manage" | "child" | null>(null);
@@ -34,8 +34,9 @@ export default function Book() {
   );
   if (page && view === "manage") return (
     <div className="page">
-      <h1>지우기·자녀에게 보여주기</h1>
-      <section aria-label="자녀에게 보여주기" className="card">
+      <h1>{real ? "지우기" : "지우기·자녀에게 보여주기"}</h1>
+      {/* 자녀에게 전하는 방법이 아직 없어 실제 사용자에게는 보이지 않는다 */}
+      {real ? null : <section aria-label="자녀에게 보여주기" className="card">
         {to ? (
           <>
             <p role="status" className="font-bold">일주일마다 {to}에게 보내고 있어요.</p>
@@ -49,7 +50,7 @@ export default function Book() {
         )}
         <button className="btn line" onClick={() => setView("child")}>자녀가 볼 화면 미리보기</button>
         <Problem text={problem} />
-      </section>
+      </section>}
       <Confirm label="인생 이야기 지우기" ask="지금까지 정리한 글이 모두 지워지고 되돌릴 수 없어요. 지울까요?" yes="지울게요" leaves onYes={async () => { await api("DELETE", "book"); await reload(); close(); }} />
     </div>
   );
@@ -59,7 +60,7 @@ export default function Book() {
       {page ? (
         <>
           <Sheet page={page} />
-          <button className="btn plain" onClick={() => { window.scrollTo(0, 0); setView("manage"); }}>지우기·자녀에게 보여주기</button>
+          <button className="btn plain" onClick={() => { window.scrollTo(0, 0); setView("manage"); }}>{real ? "지우기" : "지우기·자녀에게 보여주기"}</button>
         </>
       ) : <p className="card">아직 정리한 이야기가 없어요. 홈에서 ‘봄이와 이야기하기’를 눌러 살아오면서 하신 생각을 들려주시면 저절로 여기에 정리해 드려요.</p>}
     </div>

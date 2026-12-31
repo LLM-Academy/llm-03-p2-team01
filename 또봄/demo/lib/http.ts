@@ -1,18 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { seal, sealed } from "./book-store";
-import { ApiError, getUser, newsRead, restore, setNewsRead, snapshot } from "./api";
+import { ApiError, getUser, invitedUser, newsRead, restore, setNewsRead, snapshot } from "./api";
 import { addDemoFriends, getDb } from "./db";
+import { inviteOf, seen, type Invite } from "./invites";
+import { real } from "./real";
 
 // 로그인 없이 회원을 골라 들어가는 방식은 개발 서버와, 시연용으로 일부러 켠 배포(OPEN_DEMO=1)에서만 작동한다.
 // 실제 회원을 받는 서비스에서는 절대 켜지 않는다. 누구나 박금자 화면을 쓸 수 있다.
-export const OPEN = process.env.NODE_ENV === "production" && process.env.OPEN_DEMO === "1";
-export const DEMO = process.env.NODE_ENV !== "production" || OPEN;
+export const OPEN = process.env.NODE_ENV === "production" && process.env.OPEN_DEMO === "1" && !real();
+export const DEMO = (process.env.NODE_ENV !== "production" || OPEN) && !real();
 // 시연용 배포의 로그인 쿠키 이름에는 번호를 붙인다. 번호를 올려 배포하면 그 전에 가입한 브라우저도 모두 가입 화면부터 시작한다.
 const ROUND = OPEN ? "_2" : "";
 export const COOKIE = `ttobom_demo_user${ROUND}`;
 
+// 초대 링크로 들어온 표시. 링크의 값을 그대로 담으므로 화면의 코드가 읽지 못하게 한다. 들어올 때마다 기간이 새로 시작된다.
+const PASS = "ttobom_pass";
+export async function invited(): Promise<Invite | undefined> {
+  return real() ? inviteOf(getDb(), (await cookies()).get(PASS)?.value) : undefined;
+}
+export async function givePass(token: string) {
+  (await cookies()).set(PASS, token, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 180 });
+}
 export async function currentUser() {
+  if (real()) {
+    const v = await invited();
+    if (!v) return undefined;
+    seen(getDb(), v);
+    return invitedUser(getDb(), v);
+  }
   const me = await whoami();
   if (OPEN && me) {
     const [id, ...news] = ((await cookies()).get(READ)?.value ?? "").split("~");

@@ -1,10 +1,12 @@
 import { ApiError, freeNick, getUser, snapshot } from "./api.ts";
 import { run, type DB } from "./db.ts";
+import { real } from "./real.ts";
 
 // 가입 정보를 Supabase의 members 표(supabase/members.sql)에 쌓는다. 인생 이야기는 book-store.ts에 있다. 화면은 지금처럼 SQLite를 읽는다.
 // SUPABASE_URL과 SUPABASE_SECRET_KEY가 없으면 아무것도 보내지 않는다. 예시 회원과 운영자(1000번 아래)도 보내지 않는다.
 // 가입할 때나 설정에서 보관에 동의한 회원(store_at)의 것만 보낸다. 지우는 것은 동의와 상관없이 한다.
 const conf = () => {
+  if (real()) return null; // 모두 lib/state.ts에 둔다
   const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
   return url && key ? { url: `${url.replace(/\/+$/, "")}/rest/v1`, key } : null;
 };

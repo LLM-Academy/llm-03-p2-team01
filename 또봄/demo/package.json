@@ -14,7 +14,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test tests/*.test.ts",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "e2e:real": "node tests/e2e-real.mjs",
+    "invite": "node --env-file=.env.local scripts/invite.mjs"
   },
   "dependencies": {
     "@kfonts/nanum-square": "0.2.0",

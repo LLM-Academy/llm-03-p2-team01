@@ -7,6 +7,8 @@ import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, SAMPLE_RANKS, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
+import { addInvite, invites, renewInvite, stopInvite, type Invite } from "./invites.ts";
+import { real, work } from "./real.ts";
 import { band, blur, isSpot, KMS, kmBetween, START_KM } from "./near.ts";
 import { ANY, CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
 import { isRegion } from "./region.ts";
@@ -85,7 +87,9 @@ export function dropMedia(db: DB, id: number | null) {
   for (const t of ["users", "posts"]) run(db, `UPDATE ${t} SET photo_id=NULL WHERE photo_id=?`, m.id);
   run(db, "UPDATE users SET id_photo=NULL WHERE id_photo=?", m.id);
   run(db, "DELETE FROM media WHERE id=?", m.id);
-  fs.rmSync(path.join(MEDIA_DIR, m.file), { force: true });
+  const now = work.getStore();
+  if (now) now.drops.push(m.file); // 저장이 끝난 뒤에 지운다
+  else fs.rmSync(path.join(MEDIA_DIR, m.file), { force: true });
 }
 function erase(db: DB, table: "posts" | "replies" | "messages", row: Content) {
   dropMedia(db, row.media_id);
@@ -227,6 +231,7 @@ export function setPhoto(db: DB, me: User, file: string) {
 // 신분증 사진. 뒷자리는 휴대전화에서 지운 뒤에 온다. 서버는 지우기 전 사진을 받지 않으므로 다시 확인하지 못한다. 운영자가 눈으로 본다.
 export function addId(db: DB, me: User, file: string) {
   member(me);
+  if (real()) fail(403, "신분증 사진은 받지 않아요.");
   if (!me.consent_at) fail(403, "신분증 사진을 보관하는 데 먼저 동의해 주세요.");
   if (verified(me)) fail(409, "이미 본인 확인을 마치셨어요.");
   dropMedia(db, me.id_photo);
@@ -255,7 +260,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state, near: reach(u),
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), noId: real(), idState: u.id_state, near: reach(u),
 });
 
 // 같은 별명이 있으면 뒤에 번호를 붙여 구분한다(박금자, 박금자2, 박금자3). 번호까지 열 글자를 넘지 않게 한다. taken은 다른 곳에 쌓인 별명이다(lib/members.ts).
@@ -270,7 +275,23 @@ export function join(db: DB, b: Body) {
   p.nick = freeNick(db, p.nick);
   // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
-  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), store_at: b.store === true ? Date.now() : null, created_at: Date.now() });
+  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: real() ? "pilot" : "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), store_at: b.store === true ? Date.now() : null, created_at: Date.now() });
+}
+
+// 초대받은 분이 회원이 된다. 링크 하나로 한 분만 가입하고, 떠나신 뒤에는 같은 링크로 다시 가입하실 수 있다.
+export function joinInvited(db: DB, v: Invite, b: Body) {
+  if (v.role !== "member" || (v.user_id && getUser(db, v.user_id))) fail(409, "이미 들어오셨어요. 화면을 새로 열어 주세요.");
+  if (!v.agreed_at) fail(403, "먼저 정보를 보관하는 데 동의해 주세요.");
+  const id = join(db, b);
+  run(db, "UPDATE invites SET user_id=? WHERE id=?", id, v.id);
+  return id;
+}
+// 운영자는 가입 절차 없이 처음 들어올 때 계정을 만든다.
+export function invitedUser(db: DB, v: Invite) {
+  if (v.user_id || v.role !== "admin") return v.user_id ? getUser(db, v.user_id) : undefined;
+  const id = insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "pilot", role: "admin", nick: "또봄 운영자", created_at: Date.now() });
+  run(db, "UPDATE invites SET user_id=? WHERE id=?", id, v.id);
+  return getUser(db, id);
 }
 
 // 시연용 배포는 서버가 여러 대로 나뉘고 저장한 것을 서로 나누지 않는다. 가입한 분이 사라지지 않게 회원 정보를 본인 브라우저의 쿠키에도 담아 두었다가 되살린다.
@@ -439,11 +460,12 @@ export function keepBook(db: DB, id: number, old: string, d: Draft | null): bool
 
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
 // 발표용 데모(개발 서버와 OPEN_DEMO=1 배포)에서는 본인 확인을 건너뛴다. REQUIRE_ID=1이면 데모에서도 확인한다. 그 밖의 배포에서는 늘 확인한다.
-const skipId = () => process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
+// 실제 사용자를 받는 서버(TTOBOM_REAL=1)에서는 신분증을 받지 않고 동의만 받는다(사용자가 2026-12-31에 결정). 초대한 분만 들어온다.
+const skipId = () => !real() && process.env.REQUIRE_ID !== "1" && (process.env.NODE_ENV !== "production" || process.env.OPEN_DEMO === "1");
 // 발표용 데모에서는 음성 인식과 AI로 보내는 것에 대한 동의 화면도 건너뛴다(봄이와 이야기하는 손님은 빼고). 동의한 것으로 기록하지는 않는다. 실제 이용자에게는 늘 여쭙는다.
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
-export const outward = (me: User) => (verified(me) ? undefined : fail(403, "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
+export const outward = (me: User) => (verified(me) ? undefined : fail(403, real() ? "이웃과 이야기하시려면 먼저 동의해 주세요." : "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
 const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST posts/:id/cheer", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters"];
 // 손님 제한. 누구나 쓸 수 있어 AI 사용료가 계속 나갈 수 있으므로 브라우저마다, 그리고 손님 전체로 하루 횟수를 막는다.
 // 숫자는 가정이며 팀이 정한다. 쿠키를 지우면 브라우저 제한은 풀리므로 전체 제한이 꼭 있어야 한다.
@@ -510,6 +532,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     for (const t of ["cheers", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_rank", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id);
+    run(db, "UPDATE invites SET user_id=NULL, agreed_at=NULL WHERE user_id=?", me.id); // 다시 오시면 동의부터 새로 받는다
     return { ok: true };
   },
   // 가까운 이웃을 찾을 위치. 기기에서 뭉뚱그려 보내지만 서버도 한 번 더 뭉뚱그린다. 가장 최근 것 하나만 두고 지나온 곳은 남기지 않는다. 앱을 열어 위치를 새로 고치면 넓힌 거리도 3km로 돌아간다.
@@ -529,13 +552,15 @@ const routes: Record<string, (c: Ctx) => unknown> = {
 
   "POST me/agree": ({ db, me, b }) => {
     member(me);
-    if (b.share !== true || b.card !== true) fail(422, "두 가지에 모두 동의해 주세요.");
+    if (b.share !== true || (b.card !== true && !real())) fail(422, real() ? "이웃에게 보여주는 데 동의해 주세요." : "두 가지에 모두 동의해 주세요.");
     run(db, "UPDATE users SET consent_at=?, recommend=? WHERE id=?", Date.now(), b.meet === true || me.recommend ? 1 : 0, me.id);
+    if (real()) run(db, "UPDATE users SET id_state='verified' WHERE id=?", me.id);
     return { ok: true };
   },
   // 시연용: 견본 신분증은 보관하지 않고 바로 확인된 것으로 한다. 실제 서비스에서는 뺀다.
   "POST me/id-sample": ({ db, me }) => {
     member(me);
+    if (real()) fail(403, "시연용 데모에서만 쓸 수 있어요.");
     if (!me.consent_at) fail(403, "신분증 사진을 보관하는 데 먼저 동의해 주세요.");
     dropMedia(db, me.id_photo);
     run(db, "UPDATE users SET id_state='verified' WHERE id=?", me.id);
@@ -707,7 +732,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
 
   "GET inbox": ({ db, me }) => ({
-      steps: me.role === "member" ? mySteps(db, me.id) : null,
+      steps: me.role === "member" && !real() ? mySteps(db, me.id) : null,
       replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
         .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
@@ -812,6 +837,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   },
   "POST care": ({ db, me, b }) => {
     member(me);
+    // 걸음 수를 재거나 문자를 보내지 못한다. 켜 두고 믿으시면 위험하므로 실제 사용자에게는 받지 않는다.
+    if (real()) fail(403, "자녀 안부 알림은 아직 준비하고 있어요.");
     if (b.on === false) {
       for (const t of ["care", "care_alerts"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
       return { ok: true };
@@ -836,6 +863,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   // 시연용: 가상 걸음 수를 넣고 저녁 8시와 밤 10시의 확인을 앞당겨 실행한다. 문자는 실제로 보내지 않는다.
   "POST care/demo": ({ db, me, b }) => {
     member(me);
+    if (real()) fail(403, "시연용 데모에서만 쓸 수 있어요.");
     const day = kstDay(Date.now());
     if (b.step === "still" || b.step === "walk") {
       run(db, "DELETE FROM care_alerts WHERE user_id=? AND day=?", me.id, day);
@@ -890,6 +918,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     admin(me);
     return {
       metrics: metrics(db),
+      invites: real() ? invites(db) : null,
       ids: all<User>(db, "SELECT * FROM users WHERE id_state='pending' AND status='active' ORDER BY id_photo").map((u) => ({ id: u.id, author: card(db, u.id), photo: u.id_photo })),
       unanswered: all<Post>(db, "SELECT * FROM posts p WHERE NOT EXISTS (SELECT 1 FROM replies r WHERE r.post_id=p.id AND r.user_id<>p.user_id AND r.deleted_at IS NULL) ORDER BY created_at").filter((p) => visible(db, me, p)).map((p) => viewPost(db, me, p)),
       reports: all<{ id: number; kind: string; target: number; reason: string }>(db, "SELECT * FROM reports WHERE status='open' ORDER BY id").map((r) => {
@@ -908,6 +937,22 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     run(db, "UPDATE users SET id_state=? WHERE id=?", b.action === "approve" ? "verified" : "retry", id);
     insert(db, "moderation_logs", { user_id: me.id, action: `id:${b.action}`, target: id, created_at: Date.now() });
     return { ok: true };
+  },
+  // 링크는 만들 때 한 번만 보여준다.
+  "POST admin/invites": ({ db, me, b }) => {
+    admin(me);
+    if (!real()) fail(403, "실제 사용자를 받는 서버에서만 쓸 수 있어요.");
+    const v = addInvite(db, str(b.label, 20) || fail(422, "누구에게 줄 링크인지 적어 주세요."));
+    insert(db, "moderation_logs", { user_id: me.id, action: "invite:add", target: v.id, created_at: Date.now() });
+    return v;
+  },
+  "PATCH admin/invites/:id": ({ db, me, id, b }) => {
+    admin(me);
+    if (b.action !== "renew" && b.action !== "stop") fail(422, "처리 방법을 골라 주세요.");
+    if (one(db, "SELECT 1 FROM invites WHERE id=? AND role='admin'", id)) fail(403, "운영자 링크는 여기서 바꿀 수 없어요.");
+    const out = b.action === "renew" ? renewInvite(db, id) : stopInvite(db, id) ? { id } : undefined;
+    insert(db, "moderation_logs", { user_id: me.id, action: `invite:${b.action}`, target: id, created_at: Date.now() });
+    return out ?? fail(404, "초대를 찾지 못했어요.");
   },
   "PATCH admin/reports/:id": ({ db, me, id, b }) => {
     admin(me);
@@ -935,7 +980,8 @@ function unread(db: DB, me: User) {
 }
 
 // 바깥 보관소(Supabase)를 쓰는 서버인지. 쓰지 않으면 보관 동의를 여쭙지 않는다.
-export const storing = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
+// 실제 사용자를 받는 서버에서는 들어올 때 이미 동의를 받았고 모든 자료를 바깥에 둔다.
+export const storing = () => !real() && !!(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
   idOff: skipId(),

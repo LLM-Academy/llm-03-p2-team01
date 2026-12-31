@@ -12,8 +12,25 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-"));
 export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], voice: false, voices: [], stored: { members: [], book: [] } };
+export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], voice: false, voices: [], stored: { members: [], book: [] }, state: { version: 0, data: "" }, files: new Map() };
 const fake = http.createServer((req, res) => {
+  // 가짜 Supabase. 실제 사용자의 자료(lib/state.ts). 버전이 맞을 때만 바꾼다
+  if (/^\/rest\/v1\/(state|files)/.test(req.url)) {
+    const u = new URL(req.url, "http://x"), q = u.searchParams, json = (s, v) => res.writeHead(s, { "Content-Type": "application/json" }).end(JSON.stringify(v));
+    let b = "";
+    return req.on("data", (d) => (b += d)).on("end", () => {
+      if (u.pathname.endsWith("files")) {
+        const name = q.get("name")?.slice(3);
+        if (req.method === "POST") { const f = JSON.parse(b); ai.files.set(f.name, f.data); return res.writeHead(201).end(); }
+        if (req.method === "DELETE") { ai.files.delete(name); return res.writeHead(204).end(); }
+        return json(200, ai.files.has(name) ? [{ data: ai.files.get(name) }] : []);
+      }
+      if (req.method === "GET") return json(200, [ai.state]);
+      if (q.get("version") !== `eq.${ai.state.version}`) return json(200, []);
+      ai.state = JSON.parse(b);
+      json(200, [{ version: ai.state.version }]);
+    });
+  }
   // 가짜 Supabase. 가입 정보와 인생 이야기를 ai.stored에 모은다
   if (req.url.startsWith("/rest/v1/")) {
     const u = new URL(req.url, "http://x"), t = u.pathname.split("/").at(-1), col = t === "book" ? "user_id" : "id";
@@ -89,10 +106,11 @@ export let browser;
 export const problems = [];
 export const ok = (t) => console.log("✔", t);
 
-export async function start() {
+export const base = () => ({ site: URL_, supabase: `http://127.0.0.1:${fake.address().port}` });
+export async function start(env = {}) {
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
   // .env.local에 진짜 키가 있어도 검사로 가입한 회원을 진짜 Supabase에 쌓지 않고 가짜 서버로 보낸다.
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_SECRET_KEY: "test", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, GOOGLE_TTS_CREDENTIALS: JSON.stringify({ client_email: "test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${fake.address().port}/token` }), GOOGLE_TTS_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_SECRET_KEY: "test", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, GOOGLE_TTS_CREDENTIALS: JSON.stringify({ client_email: "test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${fake.address().port}/token` }), GOOGLE_TTS_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}`, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (out += d));
   server.stderr.on("data", (d) => (out += d));
   for (let i = 0; ; i++) {
