@@ -6,7 +6,7 @@ import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
 import { api, Confirm, Loading, Name, Problem, useAction, useApi, wakeVoice, type Person } from "@/components/ui";
 
-type Friends = { requests: { id: number; user: Person; photo: number | null; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
+type Friends = { requests: { id: number; user: Person; greeting: string }[]; friends: { id: number; user: Person }[]; sent: { id: number; user: Person }[] };
 
 const ASK = "M4 7h20v14H4zM4 8l10 7 10-7";
 // 맨 위에 늘 있는 친구 요청 상자. 받은 요청이 있으면 오른쪽 끝에 개수를 크게 보이고, 누르면 아래에 받은 요청과 보낸 요청이 열린다(사용자가 2026-12-31에 요청). 개수는 대답하실 일이 있는 받은 요청만 센다. 둘 다 없으면 누를 것이 없다고 글로만 알린다.
@@ -70,10 +70,10 @@ export default function FriendsPage() {
         <article key={r.id} className="card">
           {/* 새 이웃 만나기에서 보던 얼굴과 같은 사진을 보여준다. 큰 글자에서는 글이 사진 아래로 내려간다. */}
           <div className="flex flex-wrap items-center gap-4">
-            <span className="size-20 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={r.user} photo={r.photo} square face /></span>
+            <span className="size-20 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={r.user} square face /></span>
             <div className="flex min-w-[min(8rem,100%)] flex-1 flex-col gap-1">
               <h3 className="text-[1.1rem] font-extrabold">{r.user.nick} 님이 친구가 되고 싶어 해요</h3>
-              {!r.photo && drawn(r.user.id) ? <span className="self-start rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</span> : null}
+              {!r.user.photo && drawn(r.user.id) ? <span className="self-start rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</span> : null}
             </div>
           </div>
           {r.greeting ? <p>“{r.greeting}”</p> : null}
@@ -94,7 +94,7 @@ export default function FriendsPage() {
             {friends.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-3 px-5 py-1 relative not-first:before:absolute not-first:before:top-0 not-first:before:right-5 not-first:before:left-[6.25rem] not-first:before:h-px not-first:before:bg-line">
                 <Link className="flex min-w-[min(8rem,100%)] flex-1 items-center gap-4 rounded-2xl py-1.5 active:bg-butter" href={`/letters/${c.id}?from=friends`} aria-label={`${c.user.nick} 님 편지함 열기`} onClick={wakeVoice}>
-                  <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
+                  <span className="size-16 shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} square /></span>
                   <b className="min-w-0 text-[1.3rem] leading-tight wrap-anywhere">{c.user.nick} 님</b>
                 </Link>
                 <Confirm label="친구 끊기" ask={`${c.user.nick} 님과 더는 편지를 주고받을 수 없고, 두 분의 대화방도 사라져요. 끊을까요?`} yes="끊을게요" onYes={async () => { await api("PATCH", `connections/${c.id}`, { action: "remove" }); if (made === c.user.nick) setMade(""); refresh(); await reload(); }} leaves />

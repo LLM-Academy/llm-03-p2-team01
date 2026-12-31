@@ -124,6 +124,25 @@ test("댓글은 쓴 사람만 고치고, 지웠거나 숨긴 댓글은 고칠 �
   status(404, () => edit(2, "지운 댓글"));
 });
 
+test("이야기는 쓴 사람만 고치고, 올린 때와 댓글은 그대로 남는다", () => {
+  const { id } = call(1, "POST posts", { room: "free", text: "동백꽃이 피었어요" });
+  call(2, `POST posts/${id}/replies`, { text: "예쁘겠네요" });
+  const edit = (who: number, text: unknown, post = id) => call(who, `PATCH posts/${post}`, { text });
+  const seen = () => call(2, `GET posts/${id}`);
+  const { at } = seen();
+  edit(1, " 동백꽃이 활짝 피었어요 ");
+  assert.deepEqual([seen().text, seen().at, seen().list.length], ["동백꽃이 활짝 피었어요", at, 1]);
+  status(403, () => edit(2, "남이 고친 글"));
+  for (const bad of ["", "  ", "가".repeat(501), 1, undefined]) status(422, () => edit(1, bad));
+  assert.equal(seen().text, "동백꽃이 활짝 피었어요");
+  status(422, () => edit(1, "글로 바꾸기", call(1, "POST posts", { room: "free", mediaId: media(1) }).id)); // 목소리로만 올린 이야기
+  run(db, "UPDATE posts SET hidden=1 WHERE id=?", id);
+  status(404, () => edit(1, "숨긴 이야기"));
+  run(db, "UPDATE posts SET hidden=0 WHERE id=?", id);
+  call(1, `DELETE posts/${id}`);
+  status(404, () => edit(1, "지운 이야기"));
+});
+
 test("추천은 점수순이며 하루 세 명까지, 친구와 차단한 사람은 빠진다", () => {
   const picks = call(1, "GET friends").picks;
   assert.equal(picks[0].nick, "정호"); // 관심사 20 + 구 20 + 만나고 싶은 친구 10
@@ -753,7 +772,7 @@ test("사진은 이웃 소개를 켠 사람끼리만 보이고 차단하면 막�
 
 test("친구 요청에도 보낸 이웃의 사진이 같은 규칙으로 보인다", () => {
   const { id: from } = call(1, "GET friends").requests[0].user;
-  const photo = () => call(1, "GET friends").requests[0].photo;
+  const photo = () => call(1, "GET friends").requests[0].user.photo;
   assert.equal(photo(), null);
   const { id } = setPhoto(db, getUser(db, from)!, "none");
   assert.equal(photo(), id);
@@ -762,6 +781,21 @@ test("친구 요청에도 보낸 이웃의 사진이 같은 규칙으로 보인�
     assert.equal(photo(), null);
     run(db, "UPDATE users SET recommend=1 WHERE id=?", who);
   }
+  // 수락한 뒤 친구 목록에도 같은 사진이 이어진다
+  call(1, `PATCH connections/${call(1, "GET friends").requests[0].id}`, { action: "accept" });
+  const friend = () => call(1, "GET friends").friends.find((f: { user: { id: number } }) => f.user.id === from).user.photo;
+  assert.equal(friend(), id);
+  // 편지함, 대화방, 이야기방, 댓글, 받은 답장에도 이어진다
+  const { id: post } = call(from, "POST posts", { room: "free", text: "사진을 올렸어요" });
+  const { id: mine } = call(1, "POST posts", { room: "free", text: "반가워요" });
+  call(from, `POST posts/${mine}/replies`, { text: "저도요" });
+  const box = call(1, "GET mailbox").boxes.find((b: { user: { id: number } }) => b.user.id === from);
+  const all = () => [box.user, call(1, `GET mailbox/${box.id}`).user, call(1, `GET posts/${post}`).author, call(1, `GET posts/${mine}`).list[0].author, call(1, "GET inbox").replies[0].author].map((u) => u.photo);
+  assert.deepEqual(all(), [id, id, id, id, id]);
+  run(db, "UPDATE users SET recommend=0 WHERE id=?", from);
+  assert.equal(friend(), null);
+  assert.deepEqual(all().slice(1), [null, null, null, null]);
+  assert.equal(call(from, `GET posts/${post}`).author.photo, id); // 본인에게는 늘 보인다
 });
 
 test("사진을 바꾸거나 지우거나 떠나면 이전 사진이 남지 않는다", () => {

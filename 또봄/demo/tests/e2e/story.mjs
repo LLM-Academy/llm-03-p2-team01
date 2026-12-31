@@ -347,6 +347,32 @@ export async function daily() {
   await btn(mine, "이 이야기 지우기").click();
   await btn(mine, "지울게요", true).click();
   await mine.waitFor({ state: "detached" });
+  // 내 글 보기에서는 내 글을 그 자리에서 고치고 삭제한다. 취소하면 그대로 남고, 빈 글은 저장할 수 없다
+  await d.request.post("/api/posts", { data: { room: "free", text: "고칠 이야기예요", mediaId: null, key: "edit-me" } });
+  await d.goto("/people/5");
+  const own = d.locator("main article").filter({ hasText: "고칠 이야기" });
+  const [change, remove] = [await btn(own, "수정하기").boundingBox(), await btn(own, "삭제하기").boundingBox()];
+  assert.ok(change.y === remove.y && change.x + change.width < remove.x && change.height >= 48, "수정하기와 삭제하기가 나란하다");
+  await shot(d, "my-story");
+  await btn(own, "수정하기").click();
+  const fix = d.getByRole("textbox", { name: "이야기 고치기" });
+  assert.equal(await fix.inputValue(), "고칠 이야기예요");
+  await fix.fill("");
+  assert.ok(await btn(d, "저장하기").isDisabled());
+  await btn(d, "취소").click();
+  await btn(own, "수정하기").click();
+  await fix.fill("고칠 이야기를 고쳤습니다");
+  await shot(d, "my-story-edit");
+  await btn(d, "저장하기").click();
+  await own.getByText("고칠 이야기를 고쳤습니다", { exact: true }).waitFor();
+  await own.getByText("이야기를 고쳤어요.", { exact: true }).waitFor();
+  assert.equal(await fix.count(), 0);
+  await btn(own, "삭제하기").click();
+  await shot(d, "my-story-delete");
+  await btn(own, "아니요", true).click();
+  await btn(own, "삭제하기").click();
+  await btn(own, "삭제할게요", true).click();
+  await own.waitFor({ state: "detached" });
   ok("이야기방에 이야기와 사진 올리고 지우기, 오늘의 이야깃거리");
 }
 
