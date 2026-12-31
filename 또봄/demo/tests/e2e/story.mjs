@@ -226,7 +226,7 @@ export async function daily() {
   for (const text of ["여기도 구름이 예뻐요.", "산책 다녀오셨어요?"]) assert.equal((await peer.request.post(`/api/posts/${sky}/replies`, { data: { text, key: text } })).status(), 200);
   const talk = peer.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." });
   // 세 줄이 넘는 이야기는 접어 두고 더보기를 누르면 그 자리에서 펼친다. 이야기를 눌러도 다른 화면으로 가지 않는다
-  assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요.", key: "long-story" } })).status(), 200);
+  assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요. 손주도 온다고 했어요.", key: "long-story" } })).status(), 200);
   const long = peer.getByRole("article").filter({ hasText: "아침에 시장에 갔어요." });
   await btn(long, "더보기").waitFor();
   const told = long.locator("p.whitespace-pre-line");
@@ -237,10 +237,10 @@ export async function daily() {
   assert.ok(await lines() > 3);
   await btn(long, "접기", true).click();
   assert.equal(await lines(), 3);
-  // 맨 위의 예시 이야기는 펼치면 열 줄이다
+  // 맨 위의 예시 이야기는 펼치면 아홉 줄이다
   const kimchi = peer.getByRole("article").filter({ hasText: "김장을 했어요" });
   await btn(kimchi, "더보기").click();
-  assert.equal(await kimchi.locator("p.whitespace-pre-line").evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))), 10);
+  assert.equal(await kimchi.locator("p.whitespace-pre-line").evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))), 9);
   if (shots) await kimchi.screenshot({ path: `${shots}/long-open.png` });
   assert.equal(await btn(talk, "더보기").count(), 0);
   await told.click();
@@ -407,4 +407,55 @@ export async function dictation() {
   await btn(v, "댓글 올리기").click();
   await v.getByText("제라늄이 있어요").first().waitFor();
   ok("말로 이야기 쓰기(쉬었다 이어 말해도 합쳐짐), AI에는 보내지 않음, 직접 작성으로 답장");
+}
+
+// 말을 이 기기 안에서 글로 바꾸기. 모델 대신 정해진 말을 돌려주는 가짜 일꾼으로 언제 무엇으로 듣는지 확인한다. dictation에서 음성 인식에 동의한 회원으로 이어진다
+export async function device() {
+  const v = await open(4);
+  await listen(v, ["처음 말씀"]);
+  await v.addInitScript(() => {
+    window.mics = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class extends window.SpeechRecognition { start() { window.mics++; super.start(); } };
+  });
+  await v.route("**/asr/**", (r) => r.fulfill({ body: "x" }));
+  await v.route("**/asr-worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: `
+    let n = 0;
+    const word = (text, join) => ({ text, join });
+    onmessage = ({ data: { type, id } }) => {
+      if (type === "load") postMessage({ type: "ready" });
+      if (type === "start" && ++n > 1) postMessage({ type: "broken", why: "시험" });
+      else if (type === "start") postMessage({ type: "heard", id, events: [{ type: "partial", open: [word("오늘은")], tail: [word("날이...")] }] });
+      if (type === "stop") postMessage({ type: "done", id, events: [{ type: "commit", words: [word("오늘은"), word("날이"), word("좋아요"), word(".", true)] }] });
+    };` }));
+  const box = v.getByRole("textbox");
+  const mics = () => v.evaluate(() => window.mics);
+  const loaded = v.waitForEvent("worker");
+  await v.goto("/memory");
+  await btn(v, "글쓰기").click();
+  await btn(v, "사진 없이 쓰기").click();
+  // 처음에는 기다리지 않게 브라우저의 음성 인식으로 듣고, 그동안 모델을 받는다
+  await btn(v, "눌러서 말로 쓰기").click();
+  await v.getByText("처음 말씀").waitFor();
+  await loaded;
+  await btn(v, "다 말했어요").click();
+  await v.getByText("이렇게 적었어요").waitFor();
+  const before = await mics();
+  // 준비되면 브라우저의 음성 인식을 켜지 않는다
+  await v.waitForTimeout(300);
+  await btn(v, "이어서 말하기").click();
+  await v.getByText("처음 말씀 오늘은 날이", { exact: true }).waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("이렇게 적었어요").waitFor();
+  assert.equal(await box.inputValue(), "처음 말씀 오늘은 날이 좋아요.");
+  assert.equal(await mics(), before);
+  // 모델이 고장 나면 누르지 않아도 브라우저의 음성 인식으로 이어 듣는다
+  await v.evaluate(() => window.say.push("다시 말씀"));
+  await btn(v, "이어서 말하기").click();
+  await v.getByText("좋아요. 다시 말씀").waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("이렇게 적었어요").waitFor();
+  assert.equal(await box.inputValue(), "처음 말씀 오늘은 날이 좋아요. 다시 말씀");
+  assert.ok(await mics() > before);
+  await v.context().close();
+  ok("모델이 준비되면 기기 안에서 글로 바꾸고, 준비 전이나 고장 때는 브라우저의 음성 인식으로 듣기");
 }

@@ -20,7 +20,8 @@ export function nickAnswer(said: string): "yes" | "no" | null {
 const AGES: [RegExp, boolean][] = [
   [/(?:일흔|여든|아흔|칠십|팔십|구십|백\s*(?:살|세))/, true],
   [/(?:예순|육십)\s*(?:다섯|여섯|일곱|여덟|아홉|오|육|칠|팔|구)/, true],
-  [/(?:예순|육십|쉰|오십|마흔|사십|서른|삼십|스물|이십)/, false],
+  [/(?:예순|육십)\s*(?:하나|한|둘|두|셋|세|넷|네|일|이|삼|사|살|입|정도|쯤|$)/, false],
+  [/(?:쉰|오십|마흔|사십|서른|삼십|스물|이십)/, false],
 ];
 // 만 65세 이상인지. 네·아니요, 나이, 태어난 해로 답하셔도 알아듣는다. 분명하지 않으면 null이라 다시 여쭙는다.
 export function over65Of(said: string, year: number): boolean | null {
@@ -30,8 +31,9 @@ export function over65Of(said: string, year: number): boolean | null {
   if (/아니|아뇨|아닙/.test(t)) return false;
   const born = /(\d{4}|\d{2})\s*년\s*생/.exec(t);
   if (born) { const age = year - (born[1].length === 2 ? 1900 + +born[1] : +born[1]); return age === 65 ? null : age > 65; } // 생일이 지났는지 알 수 없다
-  const age = /(?<!\d)(\d{2,3})(?!\d)/.exec(t);
-  if (age) return +age[1] >= 65;
+  // "예순여덟"을 "60여 달"이나 "688"처럼 잘못 받아 적을 때가 있다. 어르신을 돌려보내지 않게 다시 여쭙는다
+  const age = /(?<!\d)(\d{2,3})(?!\d|\s*여)/.exec(t);
+  if (age && +age[1] <= 120) return +age[1] >= 65;
   for (const [word, yes] of AGES) if (word.test(t)) return yes;
   return /^(?:네|예|응|그래|그럼|맞|당연|물론)/.test(t) ? true : null;
 }

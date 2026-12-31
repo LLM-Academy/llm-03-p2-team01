@@ -65,20 +65,8 @@ export async function letters({ a, b, box }) {
   await btn(b, "편지 보내기").waitFor();
   assert.equal(await b.getByText("님만 읽을 수 있어요").count(), 0);
   await shot(b, "letter-write");
-  // 보내기 전에 화면 가운데의 모달로 한 번 더 묻는다. 닫거나 뒤로 가면 쓰던 편지가 그대로 있다
-  const ask = b.getByRole("dialog", { name: "이대로 보낼까요?" });
-  for (const close of [() => btn(b, "더 고칠래요").click(), () => b.goBack()]) {
-    await btn(b, "편지 보내기").click();
-    await ask.waitFor();
-    await close();
-    await ask.waitFor({ state: "detached" });
-    assert.equal(await b.getByRole("textbox").inputValue(), "저는 어묵 가게요.");
-  }
+  // 누르면 다시 묻지 않고 바로 보낸다
   await btn(b, "편지 보내기").click();
-  const [pop, go, back] = await Promise.all([ask, btn(b, "네, 보낼게요"), btn(b, "더 고칠래요")].map((x) => x.boundingBox()));
-  assert.ok(Math.abs(pop.y + pop.height / 2 - b.viewportSize().height / 2) < 4 && go.y === back.y && go.width === back.width, "모달은 가운데에, 두 버튼은 나란히");
-  await shot(b, "letter-ask");
-  await btn(b, "네, 보낼게요").click();
   await b.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   // 답장은 한 번만. 친구의 편지가 오면 다시 쓸 수 있다
   assert.equal(await b.getByRole("button", { name: "편지 쓰기" }).count(), 0);
@@ -98,16 +86,30 @@ export async function letters({ a, b, box }) {
   await btn(v, "동의하고 말하기").click();
   await v.getByText("어 그 주말에").waitFor();
   await btn(v, "다 말했어요").click();
-  // 말로 쓴 편지는 AI가 정리해 보여주고, 말한 그대로로 되돌릴 수 있다. 친구가 보낸 편지는 보내지 않는다
+  // 말로 쓴 편지는 AI가 정리해 보여주고, 직접 고칠 수 있다. 친구가 보낸 편지는 보내지 않는다
   await v.getByText("AI가 이렇게 정리했어요").waitFor();
   assert.equal(await v.getByRole("textbox").inputValue(), "주말에 시장에 같이 가실래요");
   assert.ok(ai.letters.length === 1 && !JSON.stringify(ai.letters[0].contents).includes("두부"));
-  await shot(v, "letter-tidy");
-  await btn(v, "말한 그대로 보기").click();
-  assert.equal(await v.getByRole("textbox").inputValue(), "어 그 주말에 주말에 시장에 같이 가실래요");
-  await btn(v, "정리한 글로 보기").click();
+  // 정리한 글부터 버튼까지 화면을 내리지 않고 다 보인다. 낮은 화면에서도 같다
+  const inView = async (h) => {
+    await v.setViewportSize({ width: 390, height: h });
+    await v.evaluate(() => scrollTo(0, 0));
+    const [nav, ...parts] = await Promise.all([v.getByRole("navigation", { name: "주요 메뉴" }), v.getByText("AI가 이렇게 정리했어요"), v.getByRole("textbox"), ...["직접 고칠게요", "편지 보내기", "지우고 다시"].map((n) => btn(v, n))].map((x) => x.boundingBox()));
+    assert.ok(parts.every((x) => x.y >= 0 && x.y + x.height <= nav.y) && parts[1].height >= 100, `${h}: ${JSON.stringify([nav, ...parts])}`);
+    await shot(v, `letter-tidy-${h}`);
+  };
+  for (const h of [667, 844]) await inView(h);
+  assert.equal(await v.getByRole("button", { name: /들어 보기|이어서 말하기|그대로 보기/ }).count(), 0);
+  // 지우고 다시를 누르면 처음 고르는 화면으로 돌아가 다시 말한다
+  await btn(v, "지우고 다시").click();
+  await v.evaluate(() => window.say.push("주말에 시장에 갑시다"));
+  await btn(v, "눌러서 말로 쓰기").click();
+  await v.getByText("주말에 시장에 갑시다").waitFor();
+  await btn(v, "다 말했어요").click();
+  await v.getByText("AI가 이렇게 정리했어요").waitFor();
+  await btn(v, "직접 고칠게요").click();
+  await v.getByRole("textbox").fill("주말에 시장에 같이 가실래요");
   await btn(v, "편지 보내기").click();
-  await btn(v, "네, 보낼게요").click();
   await v.getByText("박금자 님께 편지를 잘 보냈어요.").waitFor();
   await v.context().close();
   const r = await open(1);
@@ -246,7 +248,6 @@ export async function letters({ a, b, box }) {
   await btn(r, "직접 작성할게요").click();
   await r.getByRole("textbox").fill("저도 가고 싶어요.");
   await btn(r, "편지 보내기").click();
-  await btn(r, "네, 보낼게요").click();
   await r.getByText("정호 님께 편지를 잘 보냈어요.").waitFor();
   await r.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2); // 도착 안내가 하단 메뉴에 가리지 않는다
   await shot(r, "letters-read");
@@ -316,7 +317,7 @@ export async function letters({ a, b, box }) {
   await shot(r, "letter-auto");
   await btn(r, "다 봤어요").click();
   await r.getByRole("heading", { name: "정호 님과의 편지함" }).waitFor();
-  assert.deepEqual([ai.asked.length, ai.letters.length], [0, 1]); // 직접 쓴 편지는 AI에 보내지 않는다
+  assert.deepEqual([ai.asked.length, ai.letters.length], [0, 2]); // 직접 쓴 편지는 AI에 보내지 않는다
   await r.context().close();
   await a.goto(box);
   await a.getByText("저는 어묵 가게요.").waitFor();
