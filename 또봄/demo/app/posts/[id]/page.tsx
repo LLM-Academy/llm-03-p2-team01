@@ -3,10 +3,26 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import Composer from "@/components/composer";
 import { useMe } from "@/components/shell";
-import { api, Confirm, Listen, Loading, Safety, useApi, type Person, type PostView, type Voice, useBackClose } from "@/components/ui";
+import { api, Confirm, Listen, Loading, Problem, Safety, useAction, useApi, type Person, type PostView, type Voice, useBackClose } from "@/components/ui";
 
 type Reply = { id: number; author: Person; to: Person; text: string | null; voice: Voice };
 const nick = (p: Person) => `${p.nick}${p.admin ? "" : " 님"}`;
+
+// 내 댓글을 그 자리에서 고치는 칸
+function Edit({ text: old, onSave, onCancel }: { text: string; onSave: (text: string) => Promise<unknown>; onCancel: () => void }) {
+  const [text, setText] = useState(old);
+  const { busy, error, act } = useAction();
+  return (
+    <div className="flex flex-col gap-3">
+      <textarea className="field" rows={3} maxLength={500} aria-label="댓글 고치기" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex flex-wrap gap-3">
+        <button className="btn main" disabled={busy || !text.trim()} onClick={() => act(() => onSave(text))}>저장하기</button>
+        <button className="btn line" disabled={busy} onClick={onCancel}>취소</button>
+      </div>
+      <Problem text={error} />
+    </div>
+  );
+}
 
 // 댓글 화면. 이야기방에서 댓글을 누르거나 내 소식에서 답장을 보러 오면 열린다. 글은 목록에서 읽으므로 여기서는 보여주지 않는다.
 // 맨 위에 쓰는 칸, 그 아래에 댓글이 새것부터 이어진다. '뒤로' 없이 하단 메뉴나 휴대폰 뒤로 가기로 나간다.
@@ -18,6 +34,9 @@ export default function PostComments() {
   const { data, error, reload } = useApi<PostView & { list: Reply[] }>(`posts/${id}`, 5000);
   const [to, setTo] = useState<Reply>(); // 답하려고 고른 댓글
   const [done, setDone] = useState(false);
+  const [edit, setEdit] = useState<number>(); // 고치고 있는 내 댓글
+  const [fixed, setFixed] = useState<number>(); // 방금 고친 내 댓글
+  const closeEdit = useBackClose(!!edit, () => setEdit(undefined));
   const cancel = useBackClose(!!to, () => setTo(undefined));
   if (!data || error) return <Loading error={error} reload={reload} />;
   const mine = data.author.id === me.id;
@@ -41,16 +60,23 @@ export default function PostComments() {
             return (
               <li key={r.id} className="flex flex-col gap-1 rounded-3xl bg-white px-5 py-3 leading-snug shadow-[0_2px_10px_rgb(84_80_69/.08)]">
                 <b>{own ? "내 댓글" : nick(r.author)}{r.to.id !== data.author.id ? <span className="font-normal text-soft"> · {r.to.id === me.id ? "나" : nick(r.to)}에게</span> : null}</b>
-                {r.text ? <p className="whitespace-pre-line">{r.text}</p> : null}
+                {own && r.text && edit === r.id ? <Edit text={r.text} onCancel={closeEdit} onSave={async (text) => { await api("PATCH", `replies/${r.id}`, { text }); await reload(); closeEdit(); setFixed(r.id); }} />
+                  : r.text ? <p className="whitespace-pre-line">{r.text}</p> : null}
+                {fixed === r.id && edit !== r.id ? <p role="status" className="font-bold text-umber">댓글을 고쳤어요.</p> : null}
                 {r.voice ? <Listen voice={r.voice} label="목소리 듣기" /> : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  {own ? <Confirm label="지우기" ask="이 댓글을 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `replies/${r.id}`); await reload(); }} /> : (
+                {own && edit === r.id ? null : <div className="flex flex-wrap items-center gap-3">
+                  {own ? (
+                    <>
+                      {r.text && !edit ? <button className="btn line" onClick={() => { setDone(false); setFixed(undefined); setEdit(r.id); }}>수정하기</button> : null}
+                      <Confirm label="지우기" ask="이 댓글을 지울까요?" yes="지울게요" onYes={async () => { await api("DELETE", `replies/${r.id}`); await reload(); }} />
+                    </>
+                  ) : (
                     <>
                       <button className="btn line" onClick={() => { setDone(false); setTo(r); scrollTo(0, 0); }}>답하기</button>
                       <Safety who={r.author} kind="reply" target={r.id} onBlocked={reload} />
                     </>
                   )}
-                </div>
+                </div>}
               </li>
             );
           })}

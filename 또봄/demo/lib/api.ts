@@ -466,7 +466,7 @@ const skipId = () => !real() && process.env.REQUIRE_ID !== "1" && (process.env.N
 const agreedTo = (at: number | null) => skipId() || !!at;
 const verified = (u: User) => skipId() || u.role === "admin" || (u.id_state === "verified" && !!u.consent_at);
 export const outward = (me: User) => (verified(me) ? undefined : fail(403, real() ? "이웃과 이야기하시려면 먼저 동의해 주세요." : "이웃과 이야기하시려면 먼저 본인 확인을 해 주세요."));
-const OUTWARD = ["POST posts", "POST posts/:id/replies", "POST posts/:id/cheer", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters"];
+const OUTWARD = ["POST posts", "POST posts/:id/replies", "PATCH replies/:id", "POST posts/:id/cheer", "POST connections", "PATCH connections/:id", "POST mailbox/:id/letters"];
 // 손님 제한. 누구나 쓸 수 있어 AI 사용료가 계속 나갈 수 있으므로 브라우저마다, 그리고 손님 전체로 하루 횟수를 막는다.
 // 숫자는 가정이며 팀이 정한다. 쿠키를 지우면 브라우저 제한은 풀리므로 전체 제한이 꼭 있어야 한다.
 // 기록은 서버 메모리에만 두고 대화 내용은 남기지 않는다.
@@ -657,6 +657,16 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const rid = insert(db, "replies", { post_id: id, user_id: me.id, to_id: to, ...content(db, me, b), req_key, created_at: Date.now() });
     log(db, me.id, "reply", rid);
     return { id: rid };
+  },
+  // 글만 고친다. 받는 분과 올린 때, 함께 올린 목소리는 그대로 둔다.
+  "PATCH replies/:id": ({ db, me, id, b }) => {
+    const r = one<Content & { post_id: number }>(db, "SELECT * FROM replies WHERE id=?", id);
+    if (!r || !visible(db, me, r)) return fail(404, "지워졌거나 볼 수 없는 댓글이에요.");
+    if (r.user_id !== me.id) fail(403, "내가 쓴 댓글만 고칠 수 있어요.");
+    getPost(db, me, r.post_id);
+    if (!r.text) fail(422, "목소리로 올린 댓글은 고칠 수 없어요.");
+    run(db, "UPDATE replies SET text=? WHERE id=?", str(b.text, 500) || fail(422, "댓글을 써 주세요."), id);
+    return { ok: true };
   },
   "DELETE replies/:id": ({ db, me, id }) => {
     const r = one<Content>(db, "SELECT * FROM replies WHERE id=? AND deleted_at IS NULL", id) ?? fail(404, "이미 지운 답장이에요.");
