@@ -205,8 +205,8 @@ export async function meet() {
   await w.waitForTimeout(100);
   const [big, wide] = await Promise.all([w.getByRole("article"), btn(w, "친구 요청")].map((x) => x.boundingBox()));
   assert.ok(wide.y + wide.height < big.y + big.height && wide.width > wide.height, "큰 글자에서 버튼 자리");
-  const [side, label] = [await btn(w, "이전 이웃").boundingBox(), await name.boundingBox()];
-  assert.ok(side.y + side.height <= label.y, "큰 글자에서 화살표가 이름을 가리지 않는다");
+  const [back, label] = [await btn(w, "이전 이웃").boundingBox(), await name.boundingBox()];
+  assert.ok(back.y + back.height <= label.y, "큰 글자에서 화살표가 이름을 가리지 않는다");
   await shot(w, "meet-big");
   await w.evaluate(() => { document.documentElement.style.fontSize = ""; });
   await w.setViewportSize({ width: 390, height: 844 });
