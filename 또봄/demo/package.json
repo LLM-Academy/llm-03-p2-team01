@@ -9,7 +9,7 @@
     "postinstall": "node scripts/ocr.mjs && node scripts/asr.mjs",
     "predev": "node scripts/presentation.mjs",
     "dev": "next dev -H 127.0.0.1",
-    "prebuild": "node scripts/presentation.mjs",
+    "prebuild": "node scripts/presentation.mjs && node scripts/welfare.mjs",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",

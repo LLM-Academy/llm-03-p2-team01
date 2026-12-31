@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { seal, sealed } from "./book-store";
-import { ApiError, getUser, restore, snapshot } from "./api";
+import { ApiError, getUser, newsRead, restore, setNewsRead, snapshot } from "./api";
 import { addDemoFriends, getDb } from "./db";
 
 // 로그인 없이 회원을 골라 들어가는 방식은 개발 서버와, 시연용으로 일부러 켠 배포(OPEN_DEMO=1)에서만 작동한다.
@@ -13,6 +13,14 @@ const ROUND = OPEN ? "_2" : "";
 export const COOKIE = `ttobom_demo_user${ROUND}`;
 
 export async function currentUser() {
+  const me = await whoami();
+  if (OPEN && me) {
+    const [id, ...news] = ((await cookies()).get(READ)?.value ?? "").split("~");
+    setNewsRead(getDb(), me.id, id === String(me.id) ? news : []);
+  }
+  return me;
+}
+async function whoami() {
   if (!DEMO) return undefined;
   const jar = await cookies();
   const id = Number(jar.get(COOKIE)?.value);
@@ -29,13 +37,19 @@ export async function currentUser() {
   }
   return getUser(getDb(), id);
 }
+// 읽은 복지 소식. 다음에 다른 서버가 대답해도 읽은 것으로 보이게 한다.
+const READ = `ttobom_demo_read${ROUND}`;
+export async function keepRead(id: number) {
+  if (OPEN) (await cookies()).set(READ, [id, ...newsRead(getDb(), id)].join("~"), { httpOnly: true, sameSite: "lax", path: "/", secure: true });
+}
+export const dropRead = async () => { if (OPEN) (await cookies()).delete(READ); };
 // 가입하거나 내 설정, 동의를 바꾼 뒤에 부른다. 떠난 회원이면 지운다.
 const KEPT = `ttobom_demo_kept${ROUND}`;
 export async function keep(id: number) {
   if (!OPEN || id < 1000) return;
   const jar = await cookies();
   const u = getUser(getDb(), id);
-  if (!u) { jar.delete(KEPT); jar.delete(COOKIE); return; }
+  if (!u) { jar.delete(KEPT); jar.delete(COOKIE); jar.delete(READ); return; }
   jar.set(KEPT, Buffer.from(JSON.stringify(snapshot(u))).toString("base64url"), { httpOnly: true, sameSite: "lax", path: "/", secure: true });
 }
 // 가입한 브라우저의 표시. 시연용 배포에서 인생 이야기를 읽고 고치거나 떠날 때 확인한다. 개발 서버는 이 컴퓨터에서만 열리므로 확인하지 않는다.
