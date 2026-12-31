@@ -51,7 +51,7 @@ export default function Book() {
           <Sheet page={page} />
           <button className="btn plain" onClick={() => { window.scrollTo(0, 0); setView("manage"); }}>지우기·자녀에게 보여주기</button>
         </>
-      ) : <p className="card">아직 정리한 이야기가 없어요. 홈에서 ‘봄이와 이야기하기’를 눌러 살아오면서 하신 생각을 들려주시면 여기에 정리해 드려요.</p>}
+      ) : <p className="card">아직 정리한 이야기가 없어요. 홈에서 ‘봄이와 이야기하기’를 눌러 살아오면서 하신 생각을 들려주시면 저절로 여기에 정리해 드려요.</p>}
     </div>
   );
 }

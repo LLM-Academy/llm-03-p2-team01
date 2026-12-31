@@ -91,14 +91,27 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
   const set = (p: Partial<Form>) => { box.current = { ...box.current, ...p }; };
 
   const ear = useRef({ start: () => {}, stop: () => {} });
-  // 주소로 바로 열어 브라우저가 소리를 막는 때에는 눌러 달라고 하지 않는다. 질문은 글로 보이므로 읽지 않고 바로 이어 간다. still은 그때 글을 보여줄 시간이다.
-  const say = (text: string, then?: () => void, still = 0) => {
-    const end = () => { setSaying(false); then?.(); };
+  // 주소로 바로 열면 브라우저가 소리를 막지만, 마이크가 켜져 있는 동안에는 허용한다(2026-12-31 Chrome에서 확인). 눌러 달라고 하지 않고 마이크부터 열어 둔 채 읽는다.
+  // 그래도 막히면 질문은 글로 보이므로 읽지 않고 이어 간다. still은 그때 글을 보여줄 시간이다.
+  const mic = useRef<MediaStream>(undefined);
+  const turn = useRef(0); // 마이크를 여는 동안 다른 말로 바뀌었거나 화면을 떠났으면 읽지 않는다
+  const letGo = () => { mic.current?.getTracks().forEach((t) => t.stop()); mic.current = undefined; };
+  useEffect(() => () => { turn.current++; letGo(); }, []);
+  const say = async (text: string, then?: () => void, still = 0) => {
+    const mine = ++turn.current;
+    const end = () => { setSaying(false); if (!then) letGo(); then?.(); }; // 쉴 때는 마이크를 끈다
     clearTimeout(pause.current);
     setSaying(true);
-    if (navigator.userActivation?.hasBeenActive ?? true) readAloud(text, end, { personal: true }); else pause.current = setTimeout(end, still);
+    if (navigator.userActivation?.hasBeenActive ?? true) { letGo(); return readAloud(text, end, { personal: true }); }
+    if (!mic.current?.active) {
+      const opened = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => undefined);
+      if (mine !== turn.current) return opened?.getTracks().forEach((t) => t.stop());
+      mic.current = opened;
+    }
+    const from = performance.now();
+    readAloud(text, () => { if (performance.now() - from < 1000) pause.current = setTimeout(end, still); else end(); }, { personal: true }); // 막히면 곧바로 끝난다
   };
-  const quiet = () => { clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
+  const quiet = () => { turn.current++; letGo(); clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
   const listen = () => { heard.current = now.current; ear.current.start(); };
   const ask = (lead = "") => { setStop(""); setInstead(""); setLead(lead); say(`${lead} ${ASKS[now.current].say}`.trim(), listen); };
   // 단계마다 기록을 남겨서 휴대폰·브라우저 뒤로 가기가 한 단계씩 돌아가게 한다.

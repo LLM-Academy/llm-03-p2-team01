@@ -22,7 +22,7 @@ export async function buddy() {
     await g.getByText(said, { exact: true }).waitFor();
     await btn(g, "다 말했어요").click();
   };
-  const reply = async (said) => { const t = `${said} 그러셨군요. 조금 더 들려주시겠어요?`; await g.getByText(t).waitFor(); await heard(t); };
+  const reply = async (said, ask = true) => { const t = `${said} 그러셨군요.${ask ? " 조금 더 들려주시겠어요?" : ""}`; await g.getByText(t, { exact: true }).waitFor(); await heard(t); };
   await g.goto("/");
   await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
   await g.getByText("AI 말동무 봄이").waitFor(); // 사람이 아니라 AI라고 늘 적어 둔다
@@ -82,7 +82,7 @@ export async function buddy() {
   await g.getByText("봄이가 생각하고 있어요").waitFor();
   await reply("오늘 시장에 다녀왔어요");
   await talk("두부를 샀지요.");
-  await reply("두부를 샀지요.");
+  await reply("두부를 샀지요.", false); // 바로 앞에서 물었으면 이번에는 묻지 않는다
   assert.equal(await g.getByText("오늘 시장에 다녀왔어요").count(), 0); // 가장 최근에 주고받은 말만 보인다
   assert.deepEqual(ai.talks.at(-1).contents.map((m) => m.role), ["user", "model", "user"]);
   await shot(g, "buddy-talk");
@@ -95,7 +95,7 @@ export async function buddy() {
   assert.equal(await g.getByText("지금 말씀하세요").count(), 0);
   // 말씀이 없으면 두 번 다시 말을 걸고, 그래도 없으면 마이크를 끈다. '다시 듣기'로 이어 간다
   const asks = ai.talks.length;
-  for (const words of ["다시 말씀드릴게요. 두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?", "천천히 생각하셔도 돼요. 듣고 있을게요.", null]) {
+  for (const words of ["다시 말씀드릴게요. 두부를 샀지요. 그러셨군요.", "천천히 생각하셔도 돼요. 듣고 있을게요.", null]) {
     await g.evaluate(() => window.done());
     await g.getByText("지금 말씀하세요").waitFor();
     await g.evaluate(() => window.silent());
@@ -106,7 +106,7 @@ export async function buddy() {
   assert.equal(ai.talks.length, asks);
   await shot(g, "buddy-rest");
   await btn(g, "다시 듣기").click();
-  await heard("두부를 샀지요. 그러셨군요. 조금 더 들려주시겠어요?");
+  await heard("두부를 샀지요. 그러셨군요.");
   // '다 말했어요'를 누르지 않아도 2초 조용하면 대답한다. 그 전에는 끊지 않는다
   await push("국을 끓였어요.");
   await g.evaluate(() => window.done());
@@ -233,7 +233,7 @@ async function sound() {
   ok("구글 음성으로 읽고 마이크로 이어 가기, 다시 듣기");
 }
 
-// 살아온 이야기를 들려주면 책에 남길지 묻고, 적은 글을 확인한 뒤에만 남긴다. 자녀에게 보여줄 이야기도 본인이 고른다
+// 살아온 이야기를 들려주면 묻지 않고 뒤에서 인생 이야기에 적고, 대화는 그대로 이어 간다. 자녀에게 보여줄 이야기도 본인이 고른다
 async function book() {
   const g = await open(4);
   const lefts = () => ai.talks.filter((t) => t.systemInstruction.parts[0].text.includes("아직 듣지 못한 것부터")).map((t) => /여쭤본다: (.*?)\. 이 이름/.exec(t.systemInstruction.parts[0].text)[1]);
@@ -241,31 +241,29 @@ async function book() {
   await g.addInitScript(() => { window.read = []; speechSynthesis.speak = (u) => { window.read.push(u.text); setTimeout(() => u.onend?.(), 100); }; });
   await g.goto("/");
   await g.getByRole("link", { name: /봄이와 이야기하기/ }).click();
+  await g.getByText("따로 여쭙지 않고 ‘나의 인생 이야기’에 적어 두어요").waitFor();
   await btn(g, "동의하고 이야기하기").click();
   await g.getByText("어릴 때 영도에 살았어요", { exact: true }).waitFor();
   await btn(g, "다 말했어요").click();
-  await g.getByText("인생 이야기’에 남길까요?").waitFor();
-  await g.waitForFunction(() => /그러셨군요\. 들려주신 말씀은 .*드려요\. 조금 더 들려주시겠어요\?$/.test(window.read.find((t) => t.includes("인생 이야기")) ?? ""));
-  await shot(g, "book-offer");
-  await g.getByText("지금 말씀하세요").waitFor(); // 여쭤보는 동안에도 대화를 이어 갈 수 있다
+  // 허락을 여쭙는 창 없이 적고, 봄이의 말에도 안내를 끼우지 않는다. 화면에 글로만 알린다
+  await g.getByText("인생 이야기에 적어 두었어요").waitFor();
+  await g.getByText("지금 말씀하세요").waitFor();
+  assert.equal(await g.getByRole("button", { name: /남기기|괜찮아요/ }).count(), 0);
+  assert.ok(!(await g.evaluate(() => window.read)).some((t) => t.includes("인생 이야기")));
   await g.waitForTimeout(300);
   const name = await g.getByText("AI 말동무 봄이").boundingBox();
   assert.ok(name.y >= 0, `AI 말동무 ${name.y}`); // AI라는 표시가 화면 위로 밀려나지 않는다
-  if (shots) await g.screenshot({ path: `${shots}/book-offer-view.png` });
-  assert.equal((await (await g.request.get("/api/book")).json()).page, null);
-  await btn(g, "인생 이야기에 남기기").click();
-  await g.getByText("아직 남기지 않았어요").waitFor();
-  await shot(g, "book-draft");
+  await shot(g, "book-kept");
   assert.match(ai.books.at(-1).contents[0].parts[0].text, /어르신: 어릴 때 영도에 살았어요/);
-  assert.equal((await (await g.request.get("/api/book")).json()).page, null); // 확인하기 전에는 저장하지 않는다
-  await g.evaluate(() => { window.say.push("바다에서 놀았어요"); }); // 마이크가 꺼져 있을 때 넣어, 남긴 뒤에 켜진 마이크가 듣는다
-  await btn(g, "이대로 남기기").click();
-  // 남긴 뒤에는 봄이가 알려 주고 대화를 이어 간다
-  await g.waitForFunction(() => window.read.at(-1).startsWith("인생 이야기에 남겼어요"));
+  assert.match((await (await g.request.get("/api/book")).json()).page.text, /영도에 살았어요/);
+  // 남길 만한 말씀이 아니면 적지 않고 대화만 이어 간다
+  const books = ai.books.length;
+  await btn(g, "다시 듣기").click();
+  await g.evaluate(() => { window.say.push("바다에서 놀았어요"); });
   await g.getByText("바다에서 놀았어요", { exact: true }).waitFor();
-  assert.equal(await g.getByText("인생 이야기’에 남길까요?").count(), 0);
   await btn(g, "다 말했어요").click();
   await g.getByText("바다에서 놀았어요 그러셨군요.").waitFor();
+  assert.equal(ai.books.length, books);
   await g.goto("/settings");
   await g.getByRole("link", { name: "나의 인생 이야기" }).click();
   // 누르면 뒤로 버튼과 제목 없이 정리한 글이 바로 나온다
@@ -298,5 +296,5 @@ async function book() {
   await k.goto("/book");
   await k.getByText("밥 한 끼 같이 먹는 일").waitFor();
   await shot(k, "book-sample");
-  ok("살아온 이야기를 확인하고 인생 이야기에 남기기, 자녀에게 보여줄 이야기 고르기, 지우기");
+  ok("살아온 이야기를 묻지 않고 인생 이야기에 적기, 자녀에게 보여줄 이야기 고르기, 지우기");
 }

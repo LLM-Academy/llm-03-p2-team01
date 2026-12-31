@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
-import { ApiError, bookInput, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput, voiceInput } from "@/lib/api";
+import { ApiError, bookInput, keepBook, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput, voiceInput } from "@/lib/api";
 import { draft } from "@/lib/book";
+import { dropBook, pullBook, pushBook } from "@/lib/book-store";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { dropMember, saveEdited, saveJoined } from "@/lib/members";
@@ -10,8 +11,9 @@ import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
 import { cloudVoice } from "@/lib/voice";
 import { refreshWelfare } from "@/lib/welfare";
-import { COOKIE, currentUser, DEMO, guard, guestId, keep, OPEN } from "@/lib/http";
+import { COOKIE, currentUser, DEMO, giveSeal, guard, guestId, keep, OPEN, ownsBook } from "@/lib/http";
 
+const mineOnly = async (id: number) => { if (!(await ownsBook(id))) throw new ApiError(403, "본인인지 확인하지 못했어요. 가입하신 기기와 브라우저에서 열어 주세요."); };
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   return guard(async () => {
     const db = getDb();
@@ -39,7 +41,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       }
       const id = key === "POST members" ? join(db, body) : DEMO_USERS.includes(Number(body.id)) ? getUser(db, Number(body.id))?.id : 0;
       if (!id) throw new ApiError(404, "없는 회원이에요.");
-      if (key === "POST members") await saveJoined(db, id, String(body.nick).trim());
+      if (key === "POST members") { await saveJoined(db, id, String(body.nick).trim()); await giveSeal(id); }
       await enter(id);
       await keep(id);
       return Response.json({ id, nick: getUser(db, id)?.nick });
@@ -51,6 +53,8 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     }
     if (key === "POST ai/buddy") {
       const me = await currentUser();
+      // 불러오지 못해도 대화는 이어 간다
+      if (me && await ownsBook(me.id)) await pullBook(db, me.id).catch(() => {});
       const answer = await chat(talkInput(db, me, body, me ? undefined : await guestId()), me && bookLeft(db, me));
       if (me && answer.text) talked(db, me);
       return Response.json(answer);
@@ -62,11 +66,23 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       if (!sound) return new Response(null, { status: 204 }); // 화면이 기기 음성으로 읽는다
       return new Response(sound, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
     }
-    if (key === "POST ai/book") return Response.json({ draft: await draft(bookInput(db, await currentUser(), body)) });
+    if (key === "POST ai/book") {
+      const me = await currentUser();
+      if (me) { await mineOnly(me.id); await pullBook(db, me.id); }
+      const input = bookInput(db, me, body);
+      const text = await draft(input);
+      await pullBook(db, me!.id); // 정리하는 사이에 다른 서버에서 지우거나 고치셨을 수 있다
+      return Response.json({ kept: keepBook(db, me!.id, input.old, text) && await pushBook(db, me!.id) });
+    }
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
-    if (me && key === "DELETE me") await dropMember(me.id);
+    if (me && key === "DELETE me") { await mineOnly(me.id); await dropMember(me.id); }
+    if (me && at === "book") {
+      await mineOnly(me.id);
+      if (key === "DELETE book") await dropBook(me.id); else await pullBook(db, me.id);
+    }
     const out = handle(db, me, req.method, path, body);
+    if (me && key === "PATCH book" && !(await pushBook(db, me.id))) throw new ApiError(503, "지금은 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     if (me && key === "PATCH me") await saveEdited(db, me.id, me.nick);
     if (me && path[0] === "me") await keep(me.id);
     return Response.json(out);

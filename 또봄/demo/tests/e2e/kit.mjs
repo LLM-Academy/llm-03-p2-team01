@@ -105,6 +105,7 @@ export async function report(e) {
 export async function open(uid, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ["microphone"], baseURL: URL_, ...opts });
   if (uid) await ctx.addCookies([{ name: "ttobom_demo_user", value: String(uid), url: URL_ }]);
+  await ctx.route("**/asr/**", (r) => r.fulfill({ status: 404 })); // 기기 안에서 글로 바꾸는 모델은 받지 않고 가짜 인식기를 쓴다
   const page = await ctx.newPage();
   page.setDefaultTimeout(12_000);
   page.on("pageerror", (e) => problems.push(e.message));

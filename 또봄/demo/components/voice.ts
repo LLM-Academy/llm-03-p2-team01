@@ -48,6 +48,10 @@ export function speak(text: string, { slow = false, personal = false }: How, end
   };
   (async () => {
     if (!audio) throw new Error("소리를 낼 수 없다");
+    // 브라우저가 소리를 막으면 resume이 끝나지 않는다. 오래 기다리지 않고 기기 음성으로 넘어간다
+    await Promise.race([audio.resume(), new Promise((r) => setTimeout(r, 500))]);
+    if (over) return;
+    if (audio.state !== "running") throw new Error("소리가 막혔다");
     const key = `${slow}|${text}`;
     let parts = kept.get(key);
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -56,7 +60,6 @@ export function speak(text: string, { slow = false, personal = false }: How, end
       if (res.status !== 200 || !res.body) throw new Error("음성을 받지 못했다");
       reader = res.body.getReader();
     }
-    await audio.resume(); // 브라우저가 소리를 막으면 여기서 기다리다가 FIRST가 지나 기기 음성으로 넘어간다
     if (over) return;
     if (parts) parts.forEach(put);
     else {
