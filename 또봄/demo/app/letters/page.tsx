@@ -19,7 +19,7 @@ export default function MailboxPage() {
   return (
     <div className="page grow">
       <h1>편지함</h1>
-      {/* 화면 폭을 채운 줄이 여백 없이 이어지고, 줄 사이에 선을 두지 않는다(사용자가 2026-12-31에 요청). 맨 위 복지 소식만 바탕색이 다르다. */}
+      {/* 화면 폭을 채운 줄이 여백 없이 이어지고, 둘째 사람부터 이름이 시작하는 자리에서 짧고 옅은 선을 긋는다(화면을 가로지르는 선은 끊기는 느낌이라 사용자가 2026-12-31에 고름). 맨 위 복지 소식만 바탕색이 다르다. */}
       <ul className="-mx-5 flex flex-col bg-white">
         <li className="bg-butter">
           <Link href="/letters/welfare" className={ROW}>
@@ -34,8 +34,8 @@ export default function MailboxPage() {
             </span>
           </Link>
         </li>
-        {data.boxes.map((c) => (
-          <li key={c.id} className="relative">
+        {data.boxes.map((c, i) => (
+          <li key={c.id} className={`relative ${i ? "before:absolute before:top-0 before:right-5 before:left-[6.25rem] before:h-px before:bg-line min-[480px]:before:left-[6.75rem]" : ""}`}>
             {/* 좁은 휴대폰에서는 답장하기가 한 줄에 들어가도록 편지 내용을 그림 아래에 놓는다. */}
             <Link href={`/letters/${c.id}?from=letters`} onClick={wakeVoice} className={ROW}>
               <span aria-hidden="true" className="size-16 self-start min-[480px]:row-span-2" />

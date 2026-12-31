@@ -138,6 +138,8 @@ export async function letters({ a, b, box }) {
   assert.equal(await face.locator('image[href="/character/grandpa.webp"]').count(), 1); // 친구 탭과 같은 프로필 그림
   assert.equal(await row.locator("svg").count(), 1); // 새 편지에는 봉투 그림이 있다
   assert.ok((await row.boundingBox()).width <= 390);
+  // 둘째 사람부터 이름이 시작하는 자리에 짧은 선이 있다
+  assert.deepEqual(await r.locator("main li").filter({ hasNot: r.locator('a[href="/letters/welfare"]') }).evaluateAll((all) => all.map((e) => { const s = getComputedStyle(e, "::before"); return s.content === "none" ? null : [s.height, Math.abs(parseFloat(s.left) - (e.querySelector("b").getBoundingClientRect().left - e.getBoundingClientRect().left)) < 2]; }).filter((x, i) => i ? x?.[0] !== "1px" || !x[1] : x)), []);
   await shot(r, "mailbox");
   // 그림을 누르면 편지가 아니라 그 친구가 올린 글로 가고, 휴대폰 뒤로 가기를 누르면 편지함으로 돌아온다
   await face.click();
