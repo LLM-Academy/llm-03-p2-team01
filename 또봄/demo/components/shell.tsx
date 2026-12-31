@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
+import { PlaceAsk, placeAnswer, usePlaceRefresh } from "./place";
 import { ENVELOPE, isHere, Loading, useApi } from "./ui";
 
-export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null };
+export type Me = { id: number; nick: string; admin: boolean; interests: string[]; relation: string[]; gu: string | null; showGu: boolean; recommend: boolean; photo: number | null; speech: boolean; tidyLetter: boolean; talk: boolean; agreed: boolean; verified: boolean; idOff: boolean; idState: "pending" | "verified" | "retry" | null; near: number | null };
 type Session = { me: Me | null; unread: { news: number; letters: number; requests: number }; users: { id: number; nick: string }[]; open: boolean; idOff: boolean };
 const Ctx = createContext<{ me: Me; guest: boolean; users: Session["users"]; open: boolean; refresh: () => void; setDrafts: (f: (n: number) => number) => void }>(null!);
 export const useMe = () => useContext(Ctx);
@@ -20,7 +21,7 @@ export function useDraft(on: boolean) {
 }
 
 // 가입하지 않은 손님이 쓰는 이름표. 손님은 아래 화면만 볼 수 있다.
-const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null };
+const GUEST: Me = { id: 0, nick: "손님", admin: false, interests: [], relation: [], gu: null, showGu: false, recommend: false, photo: null, speech: false, tidyLetter: false, talk: false, agreed: false, verified: false, idOff: false, idState: null, near: null };
 // 사람과 만나지 않는 화면. 나머지(이웃 만나기, 친구, 편지함, 이야기방 등)는 누르면 가입 화면으로 간다.
 const GUEST_PATHS = ["/", "/buddy", "/games", "/scam", "/onboarding"];
 
@@ -60,10 +61,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const gated = !first && !!data && !data.me && !GUEST_PATHS.includes(path);
   // 손님이 사람과 만나는 화면을 누르면 가입 화면으로 보낸다. 가입을 마치면 그 화면으로 돌아온다.
   useEffect(() => { if (first) router.replace("/onboarding"); else if (gated) router.replace(`/onboarding?next=${encodeURIComponent(path)}`); }, [first, gated, path, router]);
+  const [answered, setAnswered] = useState(false); // 위치를 허용할지 이번에 대답하셨는지
+  usePlaceRefresh(data?.me, answered || (!!data && placeAnswer() !== null), reload);
   if (!data || first || gated) return <Loading error={error} reload={reload} />;
   const { me, users } = data;
   const last = me?.admin ? LAST.admin : LAST.member;
   const bare = ["/onboarding", "/buddy"].includes(path); // 봄이와 말하는 두 화면에는 하단 메뉴를 두지 않는다
+  // 앱을 처음 시작할 때 한 번만 여쭙는다.
+  if (!answered && !bare && !me?.admin && placeAnswer() === null) return <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl"><PlaceAsk onDone={() => setAnswered(true)} /></div>;
   return (
     <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col bg-cream shadow-xl">
       {/* 서비스 이름과 알림은 홈에만 둔다. '뒤로' 버튼은 하단 메뉴가 없는 봄이와 이야기하기에만 있다. 다른 화면은 하단 메뉴나 휴대폰 뒤로 가기로 나간다(사용자가 2026-12-30에 요청). */}

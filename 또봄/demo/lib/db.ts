@@ -28,7 +28,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, cohort TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', status TEXT NOT NULL DEFAULT 'active',
   nick TEXT NOT NULL, interests TEXT NOT NULL DEFAULT '[]', relation TEXT, talk_time TEXT, gu TEXT, show_gu INTEGER NOT NULL DEFAULT 0,
-  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, created_at INTEGER NOT NULL);
+  recommend INTEGER NOT NULL DEFAULT 0, consent_at INTEGER, speech_at INTEGER, age TEXT, show_age INTEGER NOT NULL DEFAULT 0, photo_id INTEGER, tidy_at INTEGER, tidy_chat_at INTEGER, comment_at INTEGER, talk_at INTEGER, id_state TEXT, id_photo INTEGER, lat REAL, lng REAL, near_km INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY, topic TEXT NOT NULL, text TEXT NOT NULL, today INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT 'worry', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS media (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), file TEXT NOT NULL, mime TEXT NOT NULL,
@@ -109,6 +109,8 @@ export function openDb(file: string): DB {
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_chat_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_chat_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(book)").some((c) => c.name === "synced")) db.exec("ALTER TABLE book ADD COLUMN synced INTEGER NOT NULL DEFAULT 0");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "talk_at")) db.exec("ALTER TABLE users ADD COLUMN talk_at INTEGER");
+  // 약 1km로 뭉뚱그린 위치(lib/near.ts)와 이웃을 찾는 거리
+  if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "near_km")) db.exec("ALTER TABLE users ADD COLUMN lat REAL; ALTER TABLE users ADD COLUMN lng REAL; ALTER TABLE users ADD COLUMN near_km INTEGER");
   const old = !all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "room");
   if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "comment_at")) db.exec("ALTER TABLE users ADD COLUMN comment_at INTEGER");
@@ -127,6 +129,7 @@ export function openDb(file: string): DB {
   else {
     addLetters(db);
     addNeighbors(db);
+    addSpots(db);
     addMemories(db);
     addLong(db);
     if (old) addHobbies(db);
@@ -220,6 +223,10 @@ const addNeighbors = (db: DB) => {
   add(11, "기태", ["화초", "노래"], "동네 친구", "남구");
   add(12, "상철", ["사진", "시장 나들이"], "동네 친구", "사하구");
 };
+
+// 가상 이웃의 가상 위치. 사는 구의 가운데쯤이다. 박금자(1번)는 시연하는 기기의 위치를 쓰므로 넣지 않는다.
+const SPOTS: [number, number, number][] = [[2, 35.16, 129.05], [3, 35.17, 129.04], [4, 35.2, 129.08], [5, 35.09, 129.07], [10, 35.16, 129.16], [11, 35.14, 129.08], [12, 35.1, 128.97]];
+const addSpots = (db: DB) => { for (const [id, lat, lng] of SPOTS) run(db, "UPDATE users SET lat=?, lng=? WHERE id=? AND cohort='demo' AND status='active' AND lat IS NULL", lat, lng, id); };
 
 // 영길, 옥자, 복순과 나눈 가상 대화를 그 회원의 편지함에 넣는다.
 function addTalks(db: DB, me: number, name: string) {
@@ -317,5 +324,6 @@ function seed(db: DB) {
 
   addLetters(db); // 위의 정해진 번호와 겹치지 않게 마지막에 넣는다
   addNeighbors(db);
+  addSpots(db);
   addTalked(db); // 편지함의 이웃도 댓글을 남기므로 그 뒤에 부른다
 }

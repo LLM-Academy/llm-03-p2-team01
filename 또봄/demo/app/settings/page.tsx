@@ -3,6 +3,7 @@ import { BUDDY } from "@/lib/options";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import Gate from "@/components/gate";
+import { PlaceSettings, savePlace } from "@/components/place";
 import Portrait from "@/components/portrait";
 import ProfilePopup from "@/components/profile-popup";
 import { useMe } from "@/components/shell";
@@ -52,11 +53,12 @@ export default function Settings() {
           </Link>
           </div>
           <div className="flex flex-col gap-4">
+          <Fold title="가까운 이웃 찾기"><PlaceSettings me={me} refresh={refresh} /></Fold>
           {me.idOff ? null : me.verified ? <Fold title="본인 확인"><p>확인을 마쳤어요. 신분증 사진은 주민번호 뒷자리를 가린 채 보관하고 있어요.</p><Confirm label="동의 거두고 신분증 지우기" ask="신분증 사진을 지울까요? 다시 확인하실 때까지 이웃에게 글을 쓰거나 친구를 만나실 수 없어요." yes="지울게요" onYes={async () => { await api("DELETE", "me/id"); refresh(); }} leaves /></Fold> : <Gate />}
           {!me.idOff && (me.speech || me.tidyLetter || me.talk) ? <Fold title="말로 쓰기와 AI"><p>{[me.speech && "말씀을 글로 바꿀 때 목소리를 브라우저 회사의 서버로 보내는 데 동의하셨어요.", me.tidyLetter && "말로 쓰신 편지는 AI 회사에 보내 정리해요.", !me.idOff && me.talk && `${BUDDY.name}와 나눈 이야기를 AI 회사(구글)에 보내는 데 동의하셨어요.`].filter(Boolean).join(" ")}</p><button className="btn line" disabled={busy} onClick={() => act(async () => { await api("POST", "me/speech", { on: false }); refresh(); })}>동의 거두기</button></Fold> : null}
           <Problem text={error} />
           {/* 맨 아래에 둔다. 누르면 한 번 더 여쭤본 뒤에 지운다. */}
-          <Confirm label="또봄 떠나기" ask="내 이야기, 목소리, 사진, 편지, 인생 이야기, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); location.assign("/"); }} leaves />
+          <Confirm label="또봄 떠나기" ask="내 이야기, 목소리, 사진, 편지, 인생 이야기, 안부 알림 정보가 모두 지워져요. 떠나시겠어요?" yes="모두 지우고 떠날게요" onYes={async () => { await api("DELETE", "me"); savePlace(null); location.assign("/"); }} leaves />
           </div>
         </>
       )}
