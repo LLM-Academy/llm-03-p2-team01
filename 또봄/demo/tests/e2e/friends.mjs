@@ -27,7 +27,7 @@ export async function friends(s) {
   const names = await list.locator("li b").allTextContents();
   assert.ok(names.length > 1);
   assert.deepEqual(names, [...names].sort((x, y) => x.localeCompare(y, "ko")));
-  const total = await list.getByText(`친구|${names.length}명`, { exact: true }).boundingBox();
+  const total = await list.getByText(`친구 ${names.length}명`, { exact: true }).boundingBox();
   assert.ok(total.y > (await a.locator("main").getByText("친구 요청", { exact: true }).boundingBox()).y && total.y < (await list.getByRole("listitem").first().boundingBox()).y, "친구 수 자리");
   await shot(a, "friends-name");
   ok("박금자 혼자서 받은 친구 요청 수락, 친구 수와 가나다순 목록");
@@ -36,7 +36,7 @@ export async function friends(s) {
   const n = await open(0);
   assert.equal((await n.request.post("/api/members", { data: { nick: "새내기", over65: true, interests: ["산책"] } })).status(), 200);
   await n.goto("/friends");
-  await n.getByText("친구|0명", { exact: true }).waitFor();
+  await n.getByText("친구 0명", { exact: true }).waitFor();
   await shot(n, "friends-zero");
 
   // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
