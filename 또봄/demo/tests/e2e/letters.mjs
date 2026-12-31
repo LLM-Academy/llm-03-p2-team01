@@ -17,9 +17,13 @@ export async function welfare() {
   await w.waitForURL(/letters\/welfare$/);
   await w.getByRole("heading", { name: "복지 소식 알리미" }).waitFor();
   await w.getByRole("link", { name: /치매상담콜센터 1899-9988/ }).waitFor();
-  // 정부24에서 받은 혜택과 부산의 일자리가 맨 아래에 하나씩 함께 온다
-  await w.getByRole("article").last().getByText("중구 일자리, 병원 건물 청소원").waitFor();
-  await w.getByRole("article").nth(-2).getByText("가짜 보행기 지원").waitFor();
+  // 정부24에서 받은 혜택은 복지 탭에, 부산의 일자리는 일자리 탭에 온다. 아직 열지 않은 탭에는 새 소식의 수가 보인다
+  await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
+  assert.equal(await w.getByText("중구 일자리, 병원 건물 청소원").count(), 0);
+  const [care, jobs] = ["복지", "일자리"].map((name) => w.getByRole("group", { name: "소식 종류" }).getByRole("button", { name: new RegExp(`^${name}`) }));
+  assert.deepEqual([await care.getAttribute("aria-pressed"), await jobs.textContent()], ["true", "일자리1개의 새 소식"]);
+  assert.ok((await jobs.boundingBox()).y >= 0, "소식을 내려도 탭이 보인다");
+  await shot(w, "welfare-tabs");
   assert.equal(await w.getByText(/어르신께 보행기를 드려요|신분증을 가지고/).count(), 0); // 제목만 보이고 설명은 링크에서 본다
   const news = await w.getByRole("article").count();
   const links = await w.getByRole("link", { name: /자세한 내용 보기/ }).evaluateAll((x) => x.map((l) => [l.href.startsWith("https://"), l.target]));
@@ -35,6 +39,16 @@ export async function welfare() {
   }, [...SHORT_TITLES, ...(await w.getByRole("article").getByRole("heading").allTextContents())]);
   assert.deepEqual(tall, []);
   await shot(w, "welfare");
+  assert.equal(await w.getByText(/답장은 할 수 없어요/).count(), 0);
+  await jobs.click();
+  await w.getByRole("heading", { name: "일자리 소식 알리미" }).waitFor();
+  assert.deepEqual([await w.locator("main li").getByText("일자리 소식 알리미").count(), await w.getByText("복지 소식 알리미").count()], [1, 0]); // 소식을 보낸 이름도 탭을 따른다
+  await w.getByRole("article").getByText("중구 일자리, 병원 건물 청소원").waitFor();
+  assert.deepEqual([await w.getByRole("article").count(), await jobs.getAttribute("aria-pressed")], [1, "true"]);
+  await shot(w, "welfare-jobs");
+  await care.click();
+  await w.getByRole("article").last().getByText("가짜 보행기 지원").waitFor();
+  await jobs.getByText("개의 새 소식").waitFor({ state: "detached" }); // 열어 본 탭의 숫자는 사라진다
   assert.equal(await w.getByText("뒤로").count(), 0); // 하단 메뉴로 나간다
   await w.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: /편지함/ }).click();
   await w.waitForURL(/letters$/);

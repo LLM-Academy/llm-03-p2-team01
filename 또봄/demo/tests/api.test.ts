@@ -589,7 +589,10 @@ test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대�
   const [one1, two] = [letters(1), letters(2)];
   assert.deepEqual([call(1, "GET mailbox").welfare.unread, call(1, "GET mailbox").welfare.last], [sent.length, sent.at(-1)!.title]);
   assert.ok(call(1, "GET welfare").items.every((w: { unread: boolean; url: string }) => w.unread && w.url.startsWith("https://")));
-  call(1, "POST welfare/read");
+  assert.ok(call(1, "GET welfare").items.every((w: { job: boolean }) => w.job === false)); // 직접 적은 소식은 복지 탭에 있다
+  call(1, "POST welfare/read", { job: true }); // 일자리 탭을 열어도 복지 소식은 새 소식으로 남는다
+  assert.equal(call(1, "GET mailbox").welfare.unread, sent.length);
+  call(1, "POST welfare/read", { job: false });
   call(1, "POST welfare/read"); // 두 번 열어도 괜찮다
   assert.deepEqual([call(1, "GET mailbox").welfare.unread, letters(1), letters(2)], [0, one1 - sent.length, two]);
   status(404, () => call(1, "POST welfare", { text: "안녕하세요" })); // 답장은 보낼 수 없다

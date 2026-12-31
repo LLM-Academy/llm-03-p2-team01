@@ -50,7 +50,7 @@ const tag = (xml: string, name: string) => (xml.match(new RegExp(`<${name}>([^]*
   .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const itemsOf = (xml: string) => [...xml.matchAll(/<item>([^]*?)<\/item>/g)].map((m) => m[1]);
-const isJob = (id: string) => id.startsWith("job-");
+export const isJob = (id: string) => id.startsWith("job-");
 // "[서면] 쌍용스윗홈스카이 아파트 미화원 모집 ★★" → "아파트 미화원". 하는 일은 제목 끝에 나오므로, 휴대폰에서 구 이름까지 두 줄 안에 들어가게 끝의 낱말만 남긴다.
 function jobTitle(gu: string, title: string) {
   const bare = title.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/[★☆◆◇■□●○▶♥!~]+/g, " ").replace(/\s+/g, " ").trim();
