@@ -50,7 +50,7 @@ export default function PostComments() {
         {to.text ? <span className="line-clamp-2 [@media(max-height:780px)]:line-clamp-1">{to.text}</span> : null}</div>
         {to.voice ? <Listen voice={to.voice} label="목소리 듣기" /> : null}
       </blockquote> : null}
-      {target ? <Composer side pin audience="또봄 회원들이 볼 수 있어요." action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); if (to) cancel(); setDone(true); scrollTo(0, 0); }} /> : null}
+      {target ? <Composer side pin comment action="댓글 올리기" onSend={async (p) => { await api("POST", `posts/${id}/replies`, { ...p, toReply: to?.id }); await reload(); if (to) cancel(); setDone(true); scrollTo(0, 0); }} /> : null}
       {done ? <p role="status" className="rounded-2xl bg-honey px-4 py-3 font-bold text-umber">댓글을 올렸어요.</p> : null}
       <section aria-label="댓글">
         <h2 className="text-[1.05rem]!">{data.list.length ? `댓글 ${data.list.length}개` : mine ? "이웃의 댓글을 기다리고 있어요." : "아직 댓글이 없어요. 첫 댓글을 남겨 보세요."}</h2>

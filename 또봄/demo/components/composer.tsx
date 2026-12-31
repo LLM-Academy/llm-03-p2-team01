@@ -17,20 +17,21 @@ type Payload = { text: string; key: string };
 // side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
 // draft: 여러 단계 중 쓰는 단계에만 쓴다. 화면을 내리지 않아도 되게 쓰는 칸의 높이를 화면에 맞추고 버튼을 두 칸씩 놓는다. 글은 부른 쪽이 갖고 있어 앞뒤로 오가도 남고, 바로 올리지 않고 다음 단계로 넘긴다.
 // pin: 쓰는 화면이 따로 있는 댓글과 이야깃거리에 쓴다. draft와 pin은 확인 버튼을 쓰는 칸 바로 밑에 둔다. 글자판이 올라와도 가리지 않고, 쓰기 전부터 보인다.
+// comment: 댓글에는 들어 보기와 이어서 말하기를 두지 않고 지우고 다시만 둔다(사용자가 2026-12-31에 요청).
 // children: 쓰는 칸 아래에 함께 보여줄 것(고른 사진).
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
 const Pencil = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>;
 
 type Props = {
-  audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; placeholder?: string; disabled?: boolean; tidy?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean; fill?: boolean;
+  audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; placeholder?: string; disabled?: boolean; tidy?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean; fill?: boolean; comment?: boolean;
 };
 // 쓰신 글이 헛되지 않도록 쓰기 전에 본인 확인을 먼저 안내한다.
 export default function Composer(p: Props) {
   return useMe().me.verified ? <Writer {...p} /> : <Gate />;
 }
 
-function Writer({ audience, action, onSend, placeholder = "여기에 써 주세요", disabled = false, tidy = false, brief = false, letter = false, limit = 500, side = false, fill = false, draft, children, pin = false }: Props) {
+function Writer({ audience, action, onSend, placeholder = "여기에 써 주세요", disabled = false, tidy = false, brief = false, letter = false, limit = 500, side = false, fill = false, draft, children, pin = false, comment = false }: Props) {
   const busyLabel = letter || brief ? "보내고 있어요…" : "올리고 있어요…";
   const [sending, setSending] = useState(false);
   const [own, setOwn] = useState("");
@@ -158,8 +159,8 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
           {audience ? <p className="font-semibold text-soft">{audience}</p> : null}
           {draft || pin ? null : <button className="btn main big" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button>}
           {letter ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className={tight ? "grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3 [&>.btn]:px-1!" : "flex flex-wrap gap-3"}>
-            <Listen personal text={text} label="들어 보기" />
-            <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
+            {comment ? null : <><Listen personal text={text} label="들어 보기" />
+            <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button></>}
             <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
           </div>}
         </>
