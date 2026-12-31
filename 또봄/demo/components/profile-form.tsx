@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { GUS, LIKE_EXAMPLES, RELATIONS } from "@/lib/options";
-import { kmName, START_KM } from "@/lib/near";
+import { NEAR } from "@/lib/near";
 import type { Me } from "./shell";
 import { Problem, useAction } from "./ui";
 
@@ -28,7 +28,7 @@ export default function ProfileForm({ me, action, joining = false, onSave }: { m
       {joining ? null : <div>
         {f.gu ? check("showGu", "사는 시·군·구를 이웃 소개에 써도 돼요.") : null}
         {check("recommend", "내 근처, 나와 비슷한 이웃을 서로 소개 받을래요.")}
-        <p className="pl-10 text-soft">켜시면 위치를 확인하고, 이웃에게 내 별명과 관심사, 올린 사진, “{kmName(START_KM)}” 같은 거리가 보여요. 끄시면 저장한 위치를 지워요.</p>
+        <p className="pl-10 text-soft">켜시면 위치를 확인하고, 이웃에게 내 별명과 관심사, 올린 사진, “{NEAR}” 같은 거리가 보여요. 끄시면 저장한 위치를 지워요.</p>
       </div>}
       <Problem text={error} />
       <button className="btn main big" disabled={busy}>{action}</button>
