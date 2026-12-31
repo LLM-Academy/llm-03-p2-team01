@@ -71,7 +71,7 @@ export async function join() {
   await say("일요일마다 산에 가고 저녁에는 노래를 따라 불러요");
   await asks(4);
   assert.ok(Date.now() - since > 2500 && Date.now() - since < 5500, `좋아하는 것의 조용한 시간 ${Date.now() - since}ms`);
-  assert.ok((await spoken()).at(-1).startsWith("등산, 노래, 적어 두었어요.")); // 어떻게 적었는지 소리로 알려 드린다
+  await n.waitForFunction(() => window.read.at(-1)?.startsWith("등산, 노래, 적어 두었어요.")); // 어떻게 적었는지 소리로 알려 드린다. 소리는 글보다 조금 늦게 나온다
   assert.ok(ai.sorts[0].systemInstruction.parts[0].text.includes("화초"));
   // 주소는 구까지만 남기며 AI에 보내지 않는다. 세 번 못 알아들으면 마이크를 끄고, 화면을 누르시면 다시 여쭙는다
   for (let k = 0; k < 3; k++) await say("우리 집에 살지");
@@ -107,7 +107,7 @@ export async function join() {
   // 다섯 가지를 다 들으면 따로 확인하지 않고 들어간다. 같은 별명이 있으면 번호를 붙이고 알려 드린다
   await n.getByText("박금자2 님, 어서 오세요! 같은 별명을 쓰시는 분이 계셔서").waitFor();
   await shot(n, "onboarding-5");
-  assert.ok((await spoken()).at(-1).includes("말씀은 잘 보관해 둘게요"));
+  await n.waitForFunction(() => window.read.at(-1)?.includes("말씀은 잘 보관해 둘게요"));
   await n.getByRole("link", { name: "놀이방" }).waitFor();
   const { me } = await (await n.request.get("/api/session")).json();
   assert.deepEqual([me.nick, me.interests, me.relation, me.gu, me.showGu, me.recommend, me.speech], ["박금자2", ["등산", "노래"], ["말벗", "낚시 친구"], "해운대구", false, false, false]);
