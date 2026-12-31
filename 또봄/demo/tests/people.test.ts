@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { ApiError, getUser, handle } from "../lib/api.ts";
+import { ApiError, getUser, handle, setPhoto } from "../lib/api.ts";
 import { one, openDb, run, type DB } from "../lib/db.ts";
 import { person } from "../lib/people.ts";
 import { room } from "../lib/room.ts";
@@ -34,6 +34,15 @@ test("회원끼리만 보이고, 차단하면 서로 볼 수 없다", () => {
   handle(db, u(3), "POST", ["blocks"], { userId: 1 });
   status(404, () => see(1, 3));
   status(404, () => see(3, 1));
+});
+
+test("올린 사진은 이웃 소개를 켠 사람끼리만 보이고, 본인에게는 늘 보인다", () => {
+  const { id } = setPhoto(db, u(2)!, "none");
+  assert.deepEqual([see(1, 2).photo, see(2, 2).photo], [id, id]);
+  run(db, "UPDATE users SET recommend=0 WHERE id=1");
+  assert.equal(see(1, 2).photo, null);
+  run(db, "UPDATE users SET recommend=0 WHERE id=2");
+  assert.equal(see(2, 2).photo, id);
 });
 
 test("공개하지 않은 사는 곳, 관심사는 남에게 보이지 않는다", () => {

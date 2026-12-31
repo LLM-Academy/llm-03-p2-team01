@@ -57,7 +57,7 @@ export default function MailboxPage() {
             </Link>
             {/* 링크 안에 링크를 넣을 수 없어 위에서 비워 둔 그림 자리에 겹쳐 놓는다. 누르는 곳은 그림보다 조금 넓다. */}
             <Link href={`/people/${c.user.id}`} aria-label={`${c.user.nick}님이 올린 글 보기`} className="absolute top-2 left-3 p-2 min-[480px]:top-3">
-              <span className="block size-16 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} photo={null} square /></span>
+              <span className="block size-16 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={c.user} square /></span>
             </Link>
           </li>
         ))}

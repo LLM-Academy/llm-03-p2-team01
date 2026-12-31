@@ -32,7 +32,7 @@ function Drawing({ look: l }: { look: Look }) {
 }
 
 // 본인이 올린 사진, 가상 이웃의 사진(face일 때만)이나 그림, 별명 표시 차례로 보여준다. square면 별명 표시의 색을 자리 전체에 채운다.
-export default function Portrait({ who, photo, square, face }: { who: Person; photo: number | null; square?: boolean; face?: boolean }) {
+export default function Portrait({ who, photo = who.photo, square, face }: { who: Person; photo?: number | null; square?: boolean; face?: boolean }) {
   if (photo) return <img src={`/api/media/${photo}`} alt={`${who.nick} 님이 올린 사진`} draggable={false} className="size-full object-cover" />;
   if (face && FACES.includes(who.id)) return <img src={`/neighbor/${who.id}.webp`} alt={`${who.nick} 님의 시연용 사진`} draggable={false} className="size-full object-cover" />;
   if (drawn(who.id)) return <Drawing look={LOOKS[who.id]} />;
