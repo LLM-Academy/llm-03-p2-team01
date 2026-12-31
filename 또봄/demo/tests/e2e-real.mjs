@@ -138,6 +138,16 @@ try {
   assert.equal((await out.request.get(`/api/mailbox/${box}/letters`)).status(), 401);
   ok("친구가 되어 편지 주고받기");
 
+  // 가상 걸음은 없고, Android 앱으로 열었을 때만 휴대전화가 센 걸음이 나온다
+  await b.goto("/inbox");
+  await b.getByRole("heading", { name: "내 소식" }).waitFor();
+  assert.equal(await b.getByText("오늘 걸으신 걸음").count(), 0);
+  const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  await b.goto(`/steps.html#${today}=3456&at=${Date.now()}&since=${today}&to=inbox`);
+  await b.getByText("3,456걸음").waitFor();
+  assert.equal(await b.getByText("시연용 가상 걸음 수예요.").count(), 0);
+  ok("휴대전화가 센 걸음 보기");
+
   // 운영 화면에 가입과 접속이 보이고, 링크를 막으면 바로 나가며, 새 링크로 이어 쓴다
   await boss.reload();
   const row = boss.locator(".item").filter({ hasText: "어르신 둘" });

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>또봄</title>
+<script>
+  // Android 앱(또봄/android)이 여는 화면. 주소의 # 뒤에 붙은 걸음을 이 휴대전화에만 두고 바로 넘어간다. 서버로 보내지 않는다.
+  // 읽는 곳은 lib/phone-steps.ts다.
+  const got = new URLSearchParams(location.hash.slice(1));
+  const inbox = got.get("to") === "inbox";
+  try {
+    // 걸음을 못 읽었으면 예전 값을 남기지 않는다
+    if (got.get("at")) localStorage.setItem("ttobom_steps", got.toString());
+    else localStorage.removeItem("ttobom_steps");
+    if (inbox) sessionStorage.setItem("ttobom_here", "1"); // 이미 들어와 계신 분이라 가입 화면을 다시 띄우지 않는다
+  } catch {}
+  location.replace(inbox ? "/inbox" : "/");
+</script>
+</html>
