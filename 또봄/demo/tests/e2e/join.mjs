@@ -115,9 +115,29 @@ export async function join() {
   const [c, b] = await Promise.all(["자녀 안부 알림", "나의 인생 이야기"].map((name) => n.getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e.lastChild); return [e.getBoundingClientRect().width, e.getBoundingClientRect().height, e.querySelector("svg").getBoundingClientRect().left, r.getBoundingClientRect().left].map(Math.round); })));
   assert.deepEqual(b, c);
   await shot(n, "settings-390");
-  // 브라우저가 소리를 막아도 눌러 달라고 하지 않고, 글로 묻고 바로 듣는다
+  // 주소로 바로 열면 마이크가 켜져 있을 때만 소리가 난다. 마이크부터 열어 누르지 않아도 인사와 질문을 읽는다
+  const l = await open(0);
+  await talker(l);
+  await l.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ({ hasBeenActive: false }) });
+    const [speak, ask] = [speechSynthesis.speak, navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)];
+    window.tracks = [];
+    navigator.mediaDevices.getUserMedia = async (x) => { const s = await ask(x); window.tracks.push(...s.getTracks()); return s; };
+    window.live = () => window.tracks.filter((t) => t.readyState === "live").length;
+    speechSynthesis.speak = (u) => { if (window.live()) speak(u); else setTimeout(() => u.onerror?.(), 5); };
+  });
+  await l.goto("/onboarding");
+  await tell(l, "예");
+  await l.getByRole("heading", { name: "평소에 불리는 별명이 있으세요?" }).waitFor();
+  await l.getByText("지금 말씀하세요").waitFor();
+  const aloud = await l.evaluate(() => window.read);
+  assert.ok(aloud.length === 2 && aloud[0].startsWith("반가워요, 봄이예요!") && aloud[1].includes("별명"), aloud.join(" / "));
+  assert.equal(await l.evaluate(() => window.live()), 1); // 하나만 열어 두고 이어 쓴다
+  await l.context().close();
+  // 브라우저가 끝까지 소리를 막아도 눌러 달라고 하지 않고, 글로 묻고 바로 듣는다
   const m = await open(0);
   await talker(m);
+  await m.addInitScript(() => { speechSynthesis.speak = (u) => setTimeout(() => u.onerror?.(), 5); });
   await m.addInitScript(() => Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ({ hasBeenActive: false }) }));
   await m.goto("/onboarding");
   await tell(m, "예");
