@@ -51,9 +51,11 @@ function peer(db: DB, me: User, id: number): User {
   if (!u || u.cohort !== me.cohort || blocked(db, me.id, id)) return fail(404, "지금은 만날 수 없는 이웃이에요.");
   return u;
 }
-const card = (db: DB, id: number) => {
+// 화면에 나오는 회원의 이름표. 보는 사람(me)을 주면 그 사람이 볼 수 있는 프로필 사진도 담는다.
+const card = (db: DB, id: number, me?: User) => {
   const u = one<User>(db, "SELECT * FROM users WHERE id=?", id);
-  return u && u.status === "active" ? { id: u.id, nick: u.nick, admin: u.role === "admin" } : { id: 0, nick: "떠난 이웃", admin: false };
+  if (!u || u.status !== "active") return { id: 0, nick: "떠난 이웃", admin: false, photo: null };
+  return { id: u.id, nick: u.nick, admin: u.role === "admin", photo: !me ? null : u.id === me.id ? u.photo_id : photoFor(me, u) };
 };
 const voice = (db: DB, id: number | null) => (id ? one<{ id: number; ms: number }>(db, "SELECT id, ms FROM media WHERE id=?", id) ?? null : null);
 
@@ -119,7 +121,7 @@ function cheersOf(db: DB, me: User, id: number) {
   return { cheers, cheer: list.find((c) => c.user_id === me.id)?.kind ?? null };
 }
 const viewPost = (db: DB, me: User, p: Post) => ({
-  id: p.id, author: card(db, p.user_id), tie: tie(db, me, p.user_id), text: p.text, voice: voice(db, p.media_id), at: p.created_at,
+  id: p.id, author: card(db, p.user_id, me), tie: tie(db, me, p.user_id), text: p.text, voice: voice(db, p.media_id), at: p.created_at,
   prompt: one<{ topic: string }>(db, "SELECT topic FROM prompts WHERE id=?", p.prompt_id)?.topic,
   room: roomOf(db, p), photo: p.photo_id, art: p.art,
   replies: all<Content>(db, "SELECT * FROM replies WHERE post_id=? AND deleted_at IS NULL AND hidden=0", p.id).length,
@@ -218,7 +220,7 @@ export function recommend(db: DB, me: User) {
 }
 
 // 사진은 이웃 소개를 켠 사람끼리만 서로 볼 수 있다.
-const photoFor = (me: User, u: User) => (u.photo_id && u.recommend && me.recommend && verified(u) && verified(me) ? u.photo_id : null);
+export const photoFor = (me: User, u: User) => (u.photo_id && u.recommend && me.recommend && verified(u) && verified(me) ? u.photo_id : null);
 export function setPhoto(db: DB, me: User, file: string) {
   member(me);
   const old = me.photo_id;
@@ -622,7 +624,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const p = getPost(db, me, id);
     run(db, "UPDATE replies SET read_at=? WHERE post_id=? AND to_id=? AND read_at IS NULL", Date.now(), id, me.id);
     const replies = all<Content & { to_id: number }>(db, "SELECT * FROM replies WHERE post_id=? ORDER BY created_at", id)
-      .filter((r) => visible(db, me, r)).map((r) => ({ id: r.id, author: card(db, r.user_id), to: card(db, r.to_id), text: r.text, voice: voice(db, r.media_id), at: r.created_at }));
+      .filter((r) => visible(db, me, r)).map((r) => ({ id: r.id, author: card(db, r.user_id, me), to: card(db, r.to_id), text: r.text, voice: voice(db, r.media_id), at: r.created_at }));
     return { ...viewPost(db, me, p), question: one<{ text: string }>(db, "SELECT text FROM prompts WHERE id=?", p.prompt_id)?.text, list: replies };
   },
   // 글만 고친다. 올린 때와 사진, 받은 꽃과 댓글은 그대로 둔다.
@@ -687,11 +689,11 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const mine = all<Conn>(db, "SELECT * FROM connections WHERE a=? OR b=? ORDER BY updated_at DESC", me.id, me.id).filter((c) => !blocked(db, c.a, c.b));
     return {
       on: !!me.recommend,
-      requests: mine.filter((c) => c.status === "pending" && c.requester !== me.id).map((c) => { const from = getUser(db, c.requester); return { id: c.id, user: card(db, c.requester), photo: from ? photoFor(me, from) : null, greeting: c.greeting }; }),
+      requests: mine.filter((c) => c.status === "pending" && c.requester !== me.id).map((c) => ({ id: c.id, user: card(db, c.requester, me), greeting: c.greeting })),
       picks: recommend(db, me),
-      friends: mine.filter((c) => c.status === "accepted").map((c) => ({ id: c.id, user: card(db, other(c, me.id)) })),
+      friends: mine.filter((c) => c.status === "accepted").map((c) => ({ id: c.id, user: card(db, other(c, me.id), me) })),
       // 거절 여부는 신청한 사람에게 알리지 않는다.
-      sent: mine.filter((c) => c.requester === me.id && ["pending", "rejected"].includes(c.status) && Date.now() - c.updated_at < 30 * DAY).map((c) => ({ id: c.id, user: card(db, other(c, me.id)) })),
+      sent: mine.filter((c) => c.requester === me.id && ["pending", "rejected"].includes(c.status) && Date.now() - c.updated_at < 30 * DAY).map((c) => ({ id: c.id, user: card(db, other(c, me.id), me) })),
     };
   },
   // 한 사람씩 넘겨 보는 화면. 친구 탭과 같은 하루 세 명이며, 이웃이 공개에 동의한 것만 담는다.
@@ -753,7 +755,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       steps: me.role === "member" && !real() ? mySteps(db, me.id) : null,
       replies: all<Content & { post_id: number; read_at: number | null }>(db, "SELECT * FROM replies WHERE to_id=? ORDER BY created_at DESC LIMIT 30", me.id)
         .filter((r) => visible(db, me, r) && visible(db, me, one<Post>(db, "SELECT * FROM posts WHERE id=?", r.post_id)))
-        .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id), text: r.text, at: r.created_at, unread: !r.read_at })),
+        .map((r) => ({ id: r.id, postId: r.post_id, author: card(db, r.user_id, me), text: r.text, at: r.created_at, unread: !r.read_at })),
       // 내 글마다 받은 꽃. 최근에 받은 글부터 보여주고, 숫자로 알리지는 않는다.
       flowers: all<Post & { newest: number }>(db, "SELECT p.*, MAX(c.rowid) newest FROM posts p JOIN cheers c ON c.post_id=p.id AND c.kind='like' WHERE p.user_id=? GROUP BY p.id ORDER BY newest DESC LIMIT 10", me.id)
         .filter((p) => visible(db, me, p))
@@ -771,7 +773,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
         const last = list.at(-1);
         if (!last && one(db, "SELECT 1 FROM events e JOIN messages m ON m.id=e.target WHERE e.user_id=? AND e.name='leave' AND m.connection_id=?", me.id, c.id)) return []; // 나간 대화방은 새 편지가 오가면 다시 나온다
         const n = list.filter((m) => m.to_id === me.id && !m.read_at).length;
-        return { id: c.id, user: card(db, other(c, me.id)), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.when ?? null, unread: n, reply: !n && last?.to_id === me.id };
+        return { id: c.id, user: card(db, other(c, me.id), me), last: !last ? "아직 주고받은 편지가 없어요." : n ? "새 편지가 왔어요." : (last.text ?? "예전에 남긴 목소리"), at: last?.when ?? null, unread: n, reply: !n && last?.to_id === me.id };
       }).sort((x, y) => (y.at ?? 0) - (x.at ?? 0)),
     };
   },
@@ -781,7 +783,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const list = lettersOf(db, me, id);
     const end = list.at(-1)?.id;
     return {
-      user: card(db, to.id),
+      user: card(db, to.id, me),
       wait: waiting(db, me, id),
       // 친구가 보낸 편지가 배달되는 중이다. 내용과 보낸 때는 알리지 않는다.
       coming: all<Letter>(db, "SELECT * FROM messages WHERE connection_id=? AND to_id=?", id, me.id).some((m) => shown(m) && arrival(m) > Date.now()),
