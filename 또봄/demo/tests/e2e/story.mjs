@@ -170,6 +170,11 @@ export async function daily() {
   await plant.scrollIntoViewIfNeeded();
   await d.waitForFunction(() => document.querySelector('img[src="/story/flower.webp"]')?.naturalWidth === 1152);
   await cheered.getByText("시연용 그림").waitFor();
+  const janggi = d.getByRole("article").filter({ hasText: "혼자 장기판을 펴 놓고" });
+  await janggi.getByAltText("거실 탁자에 펴 놓은 장기판").scrollIntoViewIfNeeded();
+  await d.waitForFunction(() => document.querySelector('img[src="/story/janggi.webp"]')?.naturalWidth === 1152);
+  await janggi.getByText("시연용 그림").waitFor();
+  if (shots) await janggi.screenshot({ path: `${shots}/janggi.png` });
   await shot(d, "memory-flower");
   await cheered.getByRole("button", { name: /크게 보기/ }).click();
   const [large, shut] = [d.getByRole("dialog").getByRole("img"), d.getByRole("dialog").getByRole("button", { name: "닫기" })];
