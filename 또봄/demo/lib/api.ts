@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { BOOK_MAX, keepable, themesIn } from "./book.ts";
+import { type Draft, keepable, themesIn } from "./book.ts";
 import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
@@ -380,8 +380,8 @@ export function talkInput(db: DB, me: User | undefined, b: Body, guest?: string)
 // 대답을 받은 뒤에 부른다.
 export const talked = (db: DB, me: User) => log(db, me.id, "talk", null);
 
-// 봄이에게 들려준 이야기를 책에 남길 글로 옮기기 전에 확인한다. 회원만, 본인이 누를 때만 쓴다. 말씀은 저장하지 않고 횟수만 센다. 숫자는 가정이다.
-export const BOOK_LIMIT = 10;
+// 봄이에게 들려준 이야기를 인생 이야기에 적기 전에 확인한다. 회원만 쓴다. 대화 자체는 저장하지 않는다. 대답마다 한 번까지 적을 수 있게 대화 횟수와 맞췄다(가정).
+export const BOOK_LIMIT = TALK_LIMIT.each;
 type BookRow = { text: string; covered: string; shared: number; sample: number };
 const bookOf = (db: DB, me: User) => one<BookRow>(db, "SELECT * FROM book WHERE user_id=?", me.id);
 // 인생 이야기에 아직 담기지 않은 것. 봄이가 이것을 여쭤본다.
@@ -394,9 +394,17 @@ export function bookInput(db: DB, me: User | undefined, b: Body): { old: string;
   const lines = keepable(talkLines({ lines: given.slice(0, given.findLastIndex((l) => l?.me === true) + 1) }));
   if (!lines.some((l) => l.me)) fail(422, "남길 이야기가 없어요.");
   const today = all<{ created_at: number }>(db, "SELECT created_at FROM events WHERE user_id=? AND name='book'", me.id).filter((e) => kstDay(e.created_at) === kstDay(Date.now()));
-  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 인생 이야기에 많이 남기셨어요. 내일 다시 남길 수 있어요.");
+  if (today.length >= BOOK_LIMIT) fail(429, "오늘은 인생 이야기에 많이 적었어요. 내일 다시 적을 수 있어요.");
   log(db, me.id, "book", null);
   return { old: bookOf(db, me)?.text ?? "", lines };
+}
+// 정리한 글을 저장한다. 정리하는 사이에 글을 지우거나 바꾸셨거나, 동의를 거두거나 떠나셨으면 저장하지 않는다.
+// 글이 바뀌면 자녀에게 보여주기는 꺼진다. 새 글을 보고 다시 고르신다.
+export function keepBook(db: DB, id: number, old: string, d: Draft | null): boolean {
+  const me = getUser(db, id);
+  if (!d || !me || me.status !== "active" || !agreedTo(me.talk_at) || (bookOf(db, me)?.text ?? "") !== old) return false;
+  if (d.text !== old) run(db, "INSERT INTO book (user_id, text, covered, updated_at) VALUES (?,?,?,?) ON CONFLICT (user_id) DO UPDATE SET text=excluded.text, covered=excluded.covered, shared=0, updated_at=excluded.updated_at", id, d.text, JSON.stringify(d.covered), Date.now());
+  return true;
 }
 
 // 이웃에게 닿는 일은 동의와 본인 확인을 마친 회원만 한다. 읽기, 거절, 신고, 차단, 지우기는 막지 않는다.
@@ -762,14 +770,6 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     const p = bookOf(db, me);
     return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null };
-  },
-  // 글이 바뀌면 자녀에게 보여주기는 꺼진다. 새 글을 보고 다시 고르신다.
-  "POST book": ({ db, me, b }) => {
-    member(me);
-    const text = str(b.text, BOOK_MAX) || fail(422, "남길 이야기가 비어 있어요.");
-    if (bookOf(db, me)?.text === text) return { ok: true };
-    run(db, "INSERT INTO book (user_id, text, covered, updated_at) VALUES (?,?,?,?) ON CONFLICT (user_id) DO UPDATE SET text=excluded.text, covered=excluded.covered, shared=0, updated_at=excluded.updated_at", me.id, text, JSON.stringify(themesIn(b.covered)), Date.now());
-    return { ok: true };
   },
   "PATCH book": ({ db, me, b }) => {
     member(me);

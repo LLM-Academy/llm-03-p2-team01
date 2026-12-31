@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
-import { ApiError, bookInput, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
+import { ApiError, bookInput, keepBook, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput } from "@/lib/api";
 import { draft } from "@/lib/book";
 import { chat } from "@/lib/buddy";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
@@ -54,7 +54,11 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       if (me && answer.text) talked(db, me);
       return Response.json(answer);
     }
-    if (key === "POST ai/book") return Response.json({ draft: await draft(bookInput(db, await currentUser(), body)) });
+    if (key === "POST ai/book") {
+      const me = await currentUser();
+      const input = bookInput(db, me, body);
+      return Response.json({ kept: keepBook(db, me!.id, input.old, await draft(input)) });
+    }
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
     if (me && key === "DELETE me") await dropMember(me.id);
