@@ -14,7 +14,7 @@ import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
 import { DAY, insert, one, openDb, run, type DB } from "../lib/db.ts";
-import { nextDelivery } from "../lib/letters.ts";
+import { nextDelivery, TEST_END } from "../lib/letters.ts";
 import { metrics } from "../lib/metrics.ts";
 import { isFriend, isTag, sort } from "../lib/sort.ts";
 import { usable } from "../lib/tidy.ts";
@@ -261,12 +261,17 @@ test("보낸 편지는 읽기 전까지만 지울 수 있고, 상대가 읽기�
   assert.deepEqual(state(), [false, false]);
 });
 
+test("서비스 테스트 동안에는 1월 9일까지 보낸 편지가 5초 뒤에 도착한다", () => {
+  assert.equal(nextDelivery(TEST_END - 1), TEST_END + 4999);
+  assert.equal(nextDelivery(TEST_END), TEST_END + 6 * 3_600_000);
+});
+
 test("편지는 하루 세 번, 아침 6시와 오후 12시와 오후 6시에 도착한다", (t) => {
-  const kst = (s: string) => Date.parse(`2026-12-${s}:00+09:00`);
+  const kst = (s: string) => Date.parse(`2027-01-${s}:00+09:00`);
   for (const [sent, got] of [["28T00:30", "28T06:00"], ["28T05:59", "28T06:00"], ["28T06:00", "28T12:00"], ["28T11:59", "28T12:00"], ["28T12:00", "28T18:00"], ["28T18:00", "29T06:00"], ["28T23:50", "29T06:00"]]) assert.equal(nextDelivery(kst(sent)), kst(got), sent);
 
   const { id, accept } = befriend();
-  t.mock.timers.enable({ apis: ["Date"], now: nextDelivery(Date.now()) + 1000 });
+  t.mock.timers.enable({ apis: ["Date"], now: nextDelivery(Math.max(Date.now(), TEST_END)) + 1000 });
   accept();
   delete process.env.LETTER_NOW;
   const go = (at: number) => t.mock.timers.setTime(at);

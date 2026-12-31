@@ -17,8 +17,8 @@ const FLY = 1700; // 봉투가 날아와 앉는 시간. globals.css의 fly와 �
 const OPEN = 1700; // 봉투가 열리고 편지지가 나오는 시간
 const UNFOLD = 900; // 이어서 편지지가 다 펼쳐진 뒤에 읽기 시작한다
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-// 보낸 편지가 도착하는 때. 예: 오늘 오후 6시, 내일 아침 6시
-const arriveText = (at: number) => `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}`;
+// 보낸 편지가 도착하는 때. 예: 오늘 오후 6시에, 내일 아침 6시에. 1분 안에 도착하면 "곧"
+const arriveText = (at: number) => at - Date.now() < 60_000 ? "곧" : `${letterDay(at) === letterDay(Date.now()) ? "오늘" : "내일"} ${letterTime(at).replace("오전", "아침").replace(":00", "시")}에`;
 const STAY = 2500; // 다 읽은 뒤 다음 새 편지를 보여주기까지
 
 // 편지지 테마의 색. 이 화면에서만 쓴다.
@@ -286,7 +286,7 @@ export default function Letters() {
                     {l.mine ? null : <button className="btn plain -my-2 -ml-2 self-start px-2! py-0! font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
                   </article>
                 )}
-                {l.arrives ? <p className="px-2 text-right text-[1.05rem] font-bold text-soft">{arriveText(l.arrives)}에 도착해요</p> : null}
+                {l.arrives ? <p className="px-2 text-right text-[1.05rem] font-bold text-soft">{arriveText(l.arrives)} 도착해요</p> : null}
                 {l.mine && l.erasable ? <Erase id={l.id} nick={user.nick} onDone={reload} /> : null}
               </li>
             </Fragment>
