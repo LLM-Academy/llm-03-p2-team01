@@ -226,8 +226,8 @@ export default function Letters() {
         {finished ? <p role="status" className="fixed inset-x-5 top-[calc(max(56px,2.8rem)+1rem)] z-10 mx-auto max-w-[27.5rem] rounded-2xl bg-honey px-4 py-3 font-bold text-umber shadow-lg">다 읽어 드렸어요. {fresh && sealed.length ? "다음 편지를 보여 드릴게요." : "대화 화면으로 돌아갈게요."}</p> : null}
         <Pinned>
           <div className="after -mx-2 grid grid-cols-[repeat(auto-fit,minmax(min(4.4rem,45%),1fr))] gap-2 [&>button]:px-1! [&>button]:leading-tight">
-            <Listen auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
-            {letter.voice ? null : <Listen text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
+            <Listen personal auto={UNFOLD} text={letter.text} voice={letter.voice} label="다시 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />
+            {letter.voice ? null : <Listen personal text={letter.text} rate={0.65} label="천천히 듣기" onStart={() => setFinished(false)} onEnd={() => setFinished(true)} />}
             <button className="btn main" onClick={closeLetter}>다 봤어요</button>
           </div>
         </Pinned>
@@ -282,7 +282,7 @@ export default function Letters() {
                     <Top to={l.mine ? user.nick : me.nick} at={l.at} mine={l.mine} />
                     <p className={`text-[1.4rem] leading-[1.7em] whitespace-pre-wrap ${RULED} [--gap:1.7em] ${l.mine ? "[--rule:#ecd9a0]" : "[--rule:#e6dccb]"}`}>{l.text ?? "예전에 남긴 목소리"}</p>
                     <p className="text-right font-bold text-soft">- {l.mine ? "나" : user.nick} 올림</p>
-                    {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1rem]"><Listen speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
+                    {l.mine && l.text ? null : <div className="border-t-2 border-dashed border-line pt-3 [&>button]:w-full [&>button]:flex-row! [&>button]:gap-2! [&>button]:border-2 [&>button]:border-line [&>button]:bg-[#f6eddf] [&>button]:text-[1rem]"><Listen personal speaker label="편지 읽어주기" text={l.text} voice={l.voice} /></div>}
                     {l.mine ? null : <button className="btn plain -my-2 -ml-2 self-start px-2! py-0! font-normal text-soft" aria-haspopup="dialog" onClick={() => setPanel({ step: "reason", target: l.id })}>편지 신고하기</button>}
                   </article>
                 )}
