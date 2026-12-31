@@ -41,6 +41,9 @@ export async function friends(s) {
   assert.equal((await n.request.post("/api/members", { data: { nick: "새내기", over65: true, interests: ["산책"] } })).status(), 200);
   await n.goto("/friends");
   await n.getByText("친구 0명", { exact: true }).waitFor();
+  // 받은 요청도 보낸 요청도 없으면 펼칠 것이 없다
+  await n.locator("main").getByText("받은 요청이 없어요").waitFor();
+  assert.equal(await n.locator("[aria-controls=finder]").count(), 0);
   await shot(n, "friends-zero");
 
   // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
@@ -52,13 +55,17 @@ export async function friends(s) {
   assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
   await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
   await a.goto("/friends");
-  await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
-  // 받은 요청이 없어도 친구 요청 상자는 목록 위에 있고, 개수와 펼치기는 없다
-  const none = await a.locator("main").getByText("받은 요청이 없어요").boundingBox();
-  assert.ok(none.y < (await a.locator("main li").first().boundingBox()).y);
-  assert.equal(await a.locator("[aria-controls=finder]").count(), 0);
+  // 보낸 요청은 친구 요청 상자를 펼치면 나온다. 받은 요청이 없으면 개수를 크게 보이지 않는다
+  const box = a.locator("[aria-controls=finder]");
+  await box.filter({ hasText: /보낸 요청 \d+개 보기/ }).waitFor();
+  assert.equal(await a.getByRole("heading", { name: "보낸 요청" }).isVisible(), false);
   assert.equal(await a.locator("main").getByText(/^\d+개$/).count(), 0);
-  await shot(a, "friends-none");
+  await shot(a, "friends-sent-folded");
+  await box.click();
+  await a.getByRole("heading", { name: "보낸 요청" }).waitFor();
+  await a.locator("#finder").getByText("정호", { exact: false }).first().waitFor();
+  assert.ok((await a.locator("#finder").boundingBox()).y < (await a.locator("main li").first().boundingBox()).y);
+  await shot(a, "friends-sent");
   await b.goto("/friends");
   await b.locator("[aria-controls=finder]").click();
   assert.equal(await b.locator("#finder article p").count(), 0); // 인사말 없이 온 요청에는 빈 따옴표를 보이지 않는다
