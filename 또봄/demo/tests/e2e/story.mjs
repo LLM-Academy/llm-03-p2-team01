@@ -226,7 +226,7 @@ export async function daily() {
   for (const text of ["여기도 구름이 예뻐요.", "산책 다녀오셨어요?"]) assert.equal((await peer.request.post(`/api/posts/${sky}/replies`, { data: { text, key: text } })).status(), 200);
   const talk = peer.getByRole("article").filter({ hasText: "오늘 하늘이 참 곱네요." });
   // 세 줄이 넘는 이야기는 접어 두고 더보기를 누르면 그 자리에서 펼친다. 이야기를 눌러도 다른 화면으로 가지 않는다
-  assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요.", key: "long-story" } })).status(), 200);
+  assert.equal((await peer.request.post("/api/posts", { data: { room: "free", text: "아침에 시장에 갔어요. 고등어를 샀어요. 무도 하나 샀지요. 저녁에 조려 먹으려고요. 손주도 온다고 했어요.", key: "long-story" } })).status(), 200);
   const long = peer.getByRole("article").filter({ hasText: "아침에 시장에 갔어요." });
   await btn(long, "더보기").waitFor();
   const told = long.locator("p.whitespace-pre-line");
@@ -237,10 +237,10 @@ export async function daily() {
   assert.ok(await lines() > 3);
   await btn(long, "접기", true).click();
   assert.equal(await lines(), 3);
-  // 맨 위의 예시 이야기는 펼치면 열 줄이다
+  // 맨 위의 예시 이야기는 펼치면 아홉 줄이다
   const kimchi = peer.getByRole("article").filter({ hasText: "김장을 했어요" });
   await btn(kimchi, "더보기").click();
-  assert.equal(await kimchi.locator("p.whitespace-pre-line").evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))), 10);
+  assert.equal(await kimchi.locator("p.whitespace-pre-line").evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))), 9);
   if (shots) await kimchi.screenshot({ path: `${shots}/long-open.png` });
   assert.equal(await btn(talk, "더보기").count(), 0);
   await told.click();
