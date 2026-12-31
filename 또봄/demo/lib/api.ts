@@ -4,7 +4,7 @@ import path from "node:path";
 import { type Draft, keepable, themesIn } from "./book.ts";
 import { bookTo, careView, checkBook, checkCare, kstTime, mySteps, saveSteps, setWeekly, weeklyView } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
-import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
+import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, SAMPLE_RANKS, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
 import { metrics } from "./metrics.ts";
 import { ANY, CHEERS, GUEST_LIMIT, REPORT_REASONS, ROOMS, THEMES, type Line } from "./options.ts";
@@ -462,6 +462,14 @@ const welfare = (db: DB, me: User) => {
   return welfareFor(db, me, welfareNow(Date.now()).map((w) => ({ ...w, checked: CHECKED }))).map((w) => ({ ...w, unread: !seen.has(w.id) }));
 };
 
+// 솜뭉치 톡톡 순위. 한 판이라도 마친 회원의 별명과 최고 점수만 보인다. 떠났거나 나와 차단한 이웃은 빼고 센다. 점수가 같으면 먼저 낸 회원이 앞이다.
+function ranking(db: DB, me: User) {
+  const list = all<{ id: number; nick: string; score: number }>(db, "SELECT u.id, u.nick, r.score FROM game_rank r JOIN users u ON u.id=r.user_id WHERE u.cohort=? AND u.status='active' AND u.role='member' ORDER BY r.score DESC, r.at, u.id", me.cohort)
+    .filter((r) => r.id === me.id || !blocked(db, me.id, r.id))
+    .map((r, i) => ({ place: i + 1, nick: r.nick, score: r.score, me: r.id === me.id, sample: SAMPLE_RANKS.some(([id]) => id === r.id) }));
+  return { top: list.slice(0, 3), mine: list.find((r) => r.me) ?? null, ready: verified(me) };
+}
+
 export const GUEST_ROUTES = ["GET home"];
 const routes: Record<string, (c: Ctx) => unknown> = {
   "GET home": ({ db, me }) => ({
@@ -478,7 +486,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     member(me);
     for (const t of ["posts", "replies", "messages"] as const) for (const r of all<Content>(db, `SELECT * FROM ${t} WHERE user_id=?`, me.id)) erase(db, t, r);
     for (const m of all<Media>(db, "SELECT * FROM media WHERE user_id=?", me.id)) dropMedia(db, m.id);
-    for (const t of ["cheers", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
+    for (const t of ["cheers", "care", "steps", "care_alerts", "meds", "med_logs", "welfare_reads", "welfare_sent", "game_rank", "book"]) run(db, `DELETE FROM ${t} WHERE user_id=?`, me.id);
     run(db, "UPDATE connections SET status='removed', greeting=NULL WHERE a=? OR b=?", me.id, me.id);
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL WHERE id=?", me.id);
     return { ok: true };
@@ -747,6 +755,16 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "POST welfare/read": ({ db, me }) => {
     for (const w of welfare(db, me)) if (w.unread) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", me.id, w.id, Date.now());
     return { ok: true };
+  },
+
+  "GET games/rank": ({ db, me }) => ranking(db, me),
+  // 한 판을 마칠 때마다 부른다. 이웃에게 별명이 보이므로 본인 확인을 마친 회원의 점수만 남긴다.
+  // 점수는 휴대전화에서 계산해 보내므로 서버가 진짜인지 확인하지 못한다. 상품이나 돈을 걸지 않는다.
+  "POST games/rank": ({ db, me, b }) => {
+    member(me);
+    const score = Number.isInteger(b.score) && (b.score as number) > 0 && (b.score as number) < 10_000_000 ? (b.score as number) : fail(422, "점수를 읽지 못했어요.");
+    if (verified(me)) run(db, "INSERT INTO game_rank (user_id, score, at) VALUES (?,?,?) ON CONFLICT (user_id) DO UPDATE SET score=excluded.score, at=excluded.at WHERE excluded.score>score", me.id, score, Date.now());
+    return ranking(db, me);
   },
 
   // 안부 알림은 본인만 켜고 끌 수 있다. 운영자와 기관에는 보여 주지 않는다.

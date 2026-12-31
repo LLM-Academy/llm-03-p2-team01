@@ -26,24 +26,49 @@ export async function games({ a: p }) {
   await g.getByRole("button", { name: "1단계 시작하기" }).click();
   await g.locator("#hud").waitFor();
   await g.getByText(/^\d+초$/).waitFor();
-  // 목표를 못 채우면 같은 단계를 다시 하고, 채우면 시간이 남아도 바로 다음 단계로 간다
+  // 목표를 못 채우면 몇 단계였든 바로 순위가 뜨고 1단계부터 다시 하며, 채우면 시간이 남아도 바로 다음 단계로 간다
   assert.equal(await frame.evaluate(() => window.game.goal), 30);
-  await frame.evaluate(() => window.game.finish());
-  await g.getByRole("button", { name: "1단계 다시 하기" }).click();
+  await frame.evaluate(() => { window.game.P.lv = 5; window.game.start(); window.game.finish(); });
+  await g.getByRole("dialog", { name: "솜뭉치 톡톡 순위" }).waitFor();
+  await g.getByText("점수를 내면 순위에 올라가요.").waitFor(); // 0점은 순위에 올리지 않는다
+  assert.equal(await g.locator("#end").isVisible(), false);
+  await g.getByRole("button", { name: "1단계부터 다시 하기" }).click();
+  assert.equal(await g.locator("#rk").isVisible(), false);
+  assert.deepEqual(await frame.evaluate(() => [window.game.P.lv, window.game.goal]), [1, 30]);
   const clear = () => frame.evaluate(() => {
     const goal = window.game.goal;
     while (window.game.run && window.game.st.cnt < goal) {
       const m = window.game.moves();
       if (m) window.game.swap(...m.map(([c, r]) => window.game.G[c][r]));
+      else { const t = window.game.G.flat().find((t) => t?.sp); if (t) window.game.tap(t); } // 맞출 자리가 없으면 특수 솜뭉치를 누른다
       window.game.step(1 / 60);
     }
   });
   await clear();
   await g.getByRole("heading", { name: "1단계 성공!" }).waitFor();
-  assert.equal(await g.locator("#tip").isVisible(), false);
+  assert.equal(await g.getByRole("button", { name: /순위/ }).count(), 0); // 단계를 깬 화면에는 순위를 두지 않는다
+  assert.equal(await g.locator("#rk").isVisible(), false);
   assert.equal(await g.locator("#bonus").isVisible(), false);
   await g.getByRole("button", { name: "2단계 시작하기" }).click();
   assert.equal(await frame.evaluate(() => window.game.goal), 40);
+  // 깬 판의 점수도 저절로 올라가 있어, 놀이가 끝나면 내 순위가 보인다
+  await frame.evaluate(() => window.game.finish());
+  await g.locator("#rl .me").getByText("(나)", { exact: false }).waitFor();
+  assert.ok((await g.locator("#rl li:not(.me) span").allTextContents()).every((t) => t.endsWith("(예시)"))); // 가상 점수임을 표시한다
+  assert.ok((await g.locator("#rl li").count()) >= 3);
+  // 친구 초대: 공유 창에 놀이방 링크를 넘기고, 닫으면 아무 말도 하지 않는다. 공유 창이 없으면 복사한다
+  await frame.evaluate(() => { window.sent = []; Object.defineProperty(navigator, "share", { configurable: true, value: async (d) => { window.sent.push(d); throw new DOMException("", "AbortError"); } }); });
+  const invite = g.getByRole("button", { name: "친구 초대하기" });
+  await invite.click();
+  const [card] = await frame.evaluate(() => window.sent);
+  assert.equal(new URL(card.url).pathname, "/games");
+  assert.match(card.text, /최고 점수는 [\d,]+점/);
+  assert.equal(await g.locator("#rn").textContent(), "");
+  await frame.evaluate(() => { Object.defineProperty(navigator, "share", { configurable: true, value: undefined }); Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.sent.push(t); } } }); });
+  await invite.click();
+  await g.getByText("초대 글을 복사했어요.", { exact: false }).waitFor();
+  assert.ok((await frame.evaluate(() => window.sent[1])).endsWith("/games"));
+  await g.getByRole("button", { name: "1단계부터 다시 하기" }).click();
   // 3단계를 깨면 결과 화면 없이 '보너스 게임!'이 뜨고 카드 뒤집기로 넘어간다. 다르면 다시 덮이고, 다 찾거나 건너뛰면 4단계로 간다
   const splash = async (lv) => {
     await frame.evaluate((lv) => { window.game.P.lv = lv; window.game.start(); }, lv);

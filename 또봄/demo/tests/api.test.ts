@@ -49,6 +49,28 @@ test("손님은 메인 화면만 보고, 사람과 만나는 기능은 가입해
   for (const r of ["GET welfare", "POST welfare/read", "GET meet", "GET friends", "GET mailbox", "GET memory", "GET inbox", "POST connections"]) status(401, () => call(999, r));
 });
 
+test("솜뭉치 톡톡 순위에는 한 판을 마친 점수가 저절로 올라가고, 최고 점수만 남고, 떠나면 사라진다", () => {
+  const rank = (uid: number) => call(uid, "GET games/rank");
+  const nicks = (uid: number) => rank(uid).top.map((r: { nick: string }) => r.nick);
+  status(401, () => rank(999));
+  assert.deepEqual(nicks(1), ["정호", "순자", "동수"]);
+  assert.ok(rank(1).top.every((r: { sample: boolean }) => r.sample)); // 가상 점수임을 화면에 표시한다
+  assert.equal(rank(1).mine, null);
+  for (const score of [0, -5, 1.5, "900", 10_000_000, undefined]) status(422, () => call(1, "POST games/rank", { score }));
+  assert.equal(call(1, "POST games/rank", { score: 1500 }).mine.place, 3);
+  assert.equal(call(1, "POST games/rank", { score: 300 }).mine.score, 1500); // 낮은 점수로 바뀌지 않는다
+  assert.equal(call(1, "POST games/rank", { score: 3000 }).mine.place, 1);
+  call(1, "POST blocks", { userId: 2 });
+  assert.ok(!nicks(1).includes("정호"));
+  assert.ok(!nicks(2).includes("박금자"));
+  // 이웃에게 별명이 보이므로 본인 확인을 마치지 않은 회원의 점수는 남기지 않는다
+  run(db, "UPDATE users SET id_state=NULL WHERE id=3");
+  const before = call(3, "POST games/rank", { score: 900 });
+  assert.deepEqual([before.mine, before.ready], [null, false]);
+  call(5, "DELETE me");
+  assert.equal(one(db, "SELECT 1 FROM game_rank WHERE user_id=5"), undefined);
+});
+
 test("같은 요청 키로 두 번 게시해도 글은 하나다", () => {
   const a = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
   const b = call(1, "POST posts", { room: "free", text: "동생 교복", key: "same" });
