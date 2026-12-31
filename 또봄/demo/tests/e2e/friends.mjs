@@ -42,8 +42,8 @@ export async function friends(s) {
   // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
   assert.equal(await a.getByText("추천 친구").count(), 0);
   await a.goto("/meet");
-  await a.getByText("1 / 3").waitFor();
-  await a.getByRole("article").filter({ hasText: "정호 님" }).filter({ hasText: "나와 같은 점 3개" }).waitFor();
+  await a.getByRole("article", { name: /3명 중 1번째/ }).waitFor();
+  await a.getByRole("article").filter({ hasText: "정호 님" }).getByRole("list", { name: "관심사" }).waitFor();
   await btn(a, "친구 요청").click();
   assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
   await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
