@@ -117,14 +117,14 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     const end = () => { setSaying(false); if (!then) letGo(); then?.(); }; // 쉴 때는 마이크를 끈다
     clearTimeout(pause.current);
     setSaying(true);
-    if (navigator.userActivation?.hasBeenActive ?? true) { letGo(); return readAloud(text, end); }
+    if (navigator.userActivation?.hasBeenActive ?? true) { letGo(); return readAloud(text, end, { personal: true }); }
     if (!mic.current?.active) {
       const opened = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => undefined);
       if (mine !== turn.current) return opened?.getTracks().forEach((t) => t.stop());
       mic.current = opened;
     }
     const from = performance.now();
-    readAloud(text, () => { if (performance.now() - from < 300) pause.current = setTimeout(end, still); else end(); }); // 막히면 곧바로 끝난다
+    readAloud(text, () => { if (performance.now() - from < 1000) pause.current = setTimeout(end, still); else end(); }, { personal: true }); // 막히면 곧바로 끝난다
   };
   const quiet = () => { turn.current++; letGo(); clearTimeout(pause.current); stopSound(); setSaying(false); heard.current = -1; ear.current.stop(); };
   const listen = () => { heard.current = now.current; ear.current.start(); };

@@ -1,5 +1,6 @@
 // 화면 검사가 함께 쓰는 도구. 실제 Chrome과 가짜 마이크, 가짜 AI 서버를 쓰고, 자료는 임시 폴더에 만들고 끝나면 지운다.
 import { spawn } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -11,7 +12,7 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-"));
 export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], stored: { members: [], book: [] } };
+export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], voice: false, voices: [], stored: { members: [], book: [] } };
 const fake = http.createServer((req, res) => {
   // 가짜 Supabase. 가입 정보와 인생 이야기를 ai.stored에 모은다
   if (req.url.startsWith("/rest/v1/")) {
@@ -40,7 +41,17 @@ const fake = http.createServer((req, res) => {
   }
   let body = "";
   req.on("data", (d) => (body += d)).on("end", () => {
+    // 글을 소리로 읽기. voice를 켠 검사에서만 0.2초짜리 소리를 주고, 나머지는 실패시켜 기기 음성으로 읽게 한다
+    if (req.url === "/token") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ access_token: "test", expires_in: 3600 })); }
     const asked = JSON.parse(body);
+    if (req.url.includes("text:synthesize")) {
+      if (!ai.voice) { res.writeHead(503); return res.end(); }
+      ai.voices.push(asked);
+      const wav = Buffer.alloc(44 + 9600);
+      wav.write("RIFF", 0); wav.write("WAVEfmt ", 8); wav.write("data", 36); wav.writeUInt32LE(9600, 40);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ audioContent: wav.toString("base64") }));
+    }
     const rule = asked.systemInstruction.parts[0].text;
     const send = (status, out, wait = 0) => {
       res.writeHead(status, { "Content-Type": "application/json" });
@@ -81,7 +92,7 @@ export const ok = (t) => console.log("✔", t);
 export async function start() {
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
   // .env.local에 진짜 키가 있어도 검사로 가입한 회원을 진짜 Supabase에 쌓지 않고 가짜 서버로 보낸다.
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_SECRET_KEY: "test", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_SECRET_KEY: "test", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, GOOGLE_TTS_CREDENTIALS: JSON.stringify({ client_email: "test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${fake.address().port}/token` }), GOOGLE_TTS_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (out += d));
   server.stderr.on("data", (d) => (out += d));
   for (let i = 0; ; i++) {

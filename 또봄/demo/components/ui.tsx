@@ -2,6 +2,7 @@
 import HobbyPicture from "./hobby-picture";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { REPORT_REASONS, type Cheer } from "@/lib/options";
+import { speak, wakeAudio, type How } from "./voice";
 
 export type Person = { id: number; nick: string; admin: boolean };
 export type Voice = { id: number; ms: number } | null;
@@ -110,15 +111,13 @@ export const Problem = ({ text }: { text: string }) => (text ? <p role="alert" c
 export const Loading = ({ error, reload }: { error: string; reload: () => void }) =>
   error ? <div className="page"><Problem text={error} /><button className="btn line" onClick={reload}>다시 불러오기</button></div> : <p className="page text-soft" role="status">불러오고 있어요…</p>;
 
-const FACES = ["#60584c", "#a0522d", "#5b6275", "#7d6212", "#4d6b66", "#8f5562"];
-// 지붕 아래 별명 첫 글자를 넣은 동그란 표시.
-// square는 네모난 그림 자리에 넣을 때 쓴다. 동그라미 대신 모서리까지 색을 채운다.
+// 사진이 없는 회원의 기본 프로필. 한지 꽃 가운데에 별명 첫 글자를 넣고, 꽃 색 여섯 가지로 회원을 나눈다.
+// 꽃 그림은 design/profile/render_hanji.mjs로 만든다. square는 네모난 그림 자리에 넣을 때 쓴다. 모서리를 깎지 않고 다 채운다.
 export function House({ who, size = 56, square }: { who: Person; size?: number; square?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className="shrink-0">
-      <rect width="52" height="52" rx={square ? 0 : 19.8} fill={who.admin ? "#38342c" : FACES[who.id % FACES.length]} />
-      <path d="M12 21 26 10l14 11" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-      <text x="26" y="40" textAnchor="middle" fontSize="20" fontWeight="800" fill="#fff">{who.nick[0]}</text>
+    <svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true" className={`shrink-0 ${square ? "" : "rounded-[38%]"}`}>
+      <image href={`/profile/hanji-${who.admin ? "admin" : who.id % 6}.webp`} width="52" height="52" />
+      <text x="26" y="33" textAnchor="middle" fontSize="20" fontWeight="800" fill="#2a2620">{who.nick[0]}</text>
     </svg>
   );
 }
@@ -142,12 +141,12 @@ export const Name = ({ who, at }: { who: Person; at?: number }) => (
   </div>
 );
 
-// 한 번에 한 목소리만 나온다. 글은 휴대전화에 들어 있는 음성으로 읽어 준다.
+// 한 번에 한 목소리만 나온다. 글은 구글 음성(voice.ts)으로 읽고, 안 되면 휴대전화에 들어 있는 음성으로 읽어 준다.
 let stopCurrent: (() => void) | undefined;
 export const stopSound = () => stopCurrent?.();
 // AI 캐릭터의 대답이나 가입 질문처럼 말로 주고받을 때만 바로 읽는다. 읽지 못하는 기기에서는 글만 보인다.
 // then은 다 읽은 뒤 한 번 부른다. 다 읽었다고 알리지 않는 기기를 위해 글 길이만큼 기다린 뒤에도 부른다. 중간에 멈추면 부르지 않는다.
-export function readAloud(text: string, then?: () => void) {
+export function readAloud(text: string, then?: () => void, how: How = {}) {
   stopSound();
   let over = false;
   const finish = (go: boolean) => {
@@ -157,25 +156,33 @@ export function readAloud(text: string, then?: () => void) {
     if (stopCurrent === cancel) stopCurrent = undefined;
     if (go) then?.();
   };
-  const cancel = () => { finish(false); window.speechSynthesis?.cancel(); };
-  const can = "speechSynthesis" in window;
-  const late = setTimeout(() => finish(true), can ? 4000 + text.length * 300 : 1500);
+  let halt = () => {};
+  const cancel = () => { finish(false); halt(); };
+  let late = setTimeout(() => { halt(); finish(true); }, 12_000 + text.length * 500);
   stopCurrent = cancel;
-  if (!can) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "ko-KR";
-  u.rate = 0.9;
-  u.onend = u.onerror = () => finish(true);
-  speechSynthesis.speak(u);
+  const device = () => {
+    const can = "speechSynthesis" in window;
+    clearTimeout(late);
+    late = setTimeout(() => finish(true), can ? 4000 + text.length * 300 : 1500);
+    if (!can) return;
+    halt = () => speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ko-KR";
+    u.rate = 0.9;
+    u.onend = u.onerror = () => finish(true);
+    speechSynthesis.speak(u);
+  };
+  halt = speak(text, how, () => finish(true), (started) => { if (over) return; if (started) finish(true); else device(); });
 }
 // 아이폰은 누를 때 소리를 한 번 열어 두어야 화면이 바뀐 뒤에 저절로 읽을 수 있다. 편지로 가는 링크와 봉투를 누를 때 부른다.
 // 빈 말을 바로 취소하지 않는다. 크롬을 켜고 처음 내는 소리를 시작하자마자 취소하면 그 뒤의 말이 나오지 않는다.
-export const wakeVoice = () => { stopSound(); if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); };
+export const wakeVoice = () => { stopSound(); wakeAudio(); if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); };
 // 긴 글을 한 번에 읽으면 중간에 멎는 브라우저가 있어 문장이나 낱말 사이에서 나눠 읽는다.
 const pieces = (text: string) => (text.match(/[\s\S]{1,120}[.!?\n](?=\s|$)|[\s\S]{1,120}(?=\s|$)|[\s\S]{1,120}/g) ?? []).map((t) => t.trim()).filter(Boolean);
 // auto: 화면이 열리고 그 시간(ms)이 지나면 바로 읽는다. 편지를 눌러 펼쳤을 때와 봄이가 인생 이야기에 적은 글을 보여줄 때만 쓴다.
+// personal: 편지처럼 AI 회사로 보내는 데 따로 동의받지 않은 글. 발표용 데모가 아니면 기기 음성으로만 읽는다(lib/api.ts의 voiceInput).
 // onEnd: 멈추지 않고 끝까지 읽었을 때만 부른다. speaker: 말풍선 옆에 두는 스피커 모양.
-export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto, speaker = false, onStart, onEnd }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: number; speaker?: boolean; onStart?: () => void; onEnd?: () => void;}) {
+export function Listen({ text, voice, src, label = "듣기", className = "line", rate = 0.9, auto, speaker = false, personal, onStart, onEnd }: { text?: string | null; voice?: Voice; src?: string; label?: string; className?: string; rate?: number; auto?: number; speaker?: boolean; personal?: boolean; onStart?: () => void; onEnd?: () => void;}) {
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
   const stop = useRef<(() => void) | undefined>(undefined);
@@ -206,18 +213,21 @@ export function Listen({ text, voice, src, label = "듣기", className = "line",
       a.onerror = failed;
       a.play().catch(failed);
     } else {
-      if (!("speechSynthesis" in window)) return setError("이 기기에서는 글을 읽어 드릴 수 없어요.");
-      halt = () => speechSynthesis.cancel();
-      lines.current = pieces(text ?? "").map((t) => {
-        const u = new SpeechSynthesisUtterance(t);
-        u.lang = "ko-KR";
-        u.rate = rate;
-        u.onerror = failed;
-        return u;
-      });
-      if (!lines.current.length) return;
-      lines.current.at(-1)!.onend = finish;
-      lines.current.forEach((u) => speechSynthesis.speak(u));
+      if (!text?.trim()) return;
+      const device = () => {
+        if (!("speechSynthesis" in window)) { setError("이 기기에서는 글을 읽어 드릴 수 없어요."); return done(); }
+        halt = () => speechSynthesis.cancel();
+        lines.current = pieces(text).map((t) => {
+          const u = new SpeechSynthesisUtterance(t);
+          u.lang = "ko-KR";
+          u.rate = rate;
+          u.onerror = failed;
+          return u;
+        });
+        lines.current.at(-1)!.onend = finish;
+        lines.current.forEach((u) => speechSynthesis.speak(u));
+      };
+      halt = speak(text, { slow: rate < 0.8, personal }, finish, (started) => { if (ended) return; if (started) failed(); else device(); });
     }
     stop.current = stopCurrent = done;
     setOn(true);
@@ -273,7 +283,7 @@ export const Said = ({ text, voice, read = true }: { text: string | null; voice:
   <>
     {text ? <p>{text}</p> : null}
     {read || voice ? <div className="flex flex-wrap items-center gap-3">
-      <Listen text={text} voice={voice} label={voice ? `목소리 듣기 (${Math.max(1, Math.round(voice.ms / 1000))}초)` : "듣기"} />
+      <Listen personal text={text} voice={voice} label={voice ? `목소리 듣기 (${Math.max(1, Math.round(voice.ms / 1000))}초)` : "듣기"} />
     </div> : null}
   </>
 );

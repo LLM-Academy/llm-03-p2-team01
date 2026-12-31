@@ -231,7 +231,7 @@ export async function letters({ a, b, box }) {
   const heard = () => r.evaluate(() => window.read.filter((t) => t.includes("주말에 시장에")).length);
   const before = await heard();
   await btn(old, "편지 읽어주기").click(); // 편지지 안의 읽어주기로 다시 듣기
-  assert.equal(await heard(), before + 1);
+  await r.waitForFunction((n) => window.read.filter((t) => t.includes("주말에 시장에")).length === n, before + 1); // 서버에 먼저 물어본 뒤 기기 음성으로 읽는다
   // 편지지에는 받는 사람과 보낸 사람이 적혀 있고, 글꼴은 고딕이다
   await old.getByText("박금자 님께,").waitFor();
   await old.getByText("- 정호 올림").waitFor();
