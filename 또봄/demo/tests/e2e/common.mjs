@@ -1,6 +1,6 @@
 // [공통] 여러 화면에 걸친 규칙
 import assert from "node:assert/strict";
-import { open, btn, shot, ok, problems } from "./kit.mjs";
+import { open, btn, homeOnly, shot, ok, problems } from "./kit.mjs";
 import { talker, tell } from "./join.mjs";
 
 // '뒤로' 버튼은 봄이와 이야기하기에만 있다. 휴대폰 뒤로 가기는 열어 둔 단계만 닫고, 쓰던 것이 있을 때 하단 메뉴를 누르면 한 번 묻는다
@@ -61,6 +61,22 @@ export async function backward() {
   await k.goto("/posts/12");
   await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
   await at("/");
+  // 홈에 오면 앞에 남은 기록이 없어 휴대폰 뒤로 가기로 앱이 꺼진다. 새로고침을 거쳐 온 기록도, 이어서 옮겨 다닌 기록도 비운다
+  await homeOnly(k);
+  await k.evaluate(() => { window.stayed = true; });
+  for (const name of ["친구", "편지함", "설정", "홈"]) {
+    await k.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name }).click();
+    await at({ 친구: "/friends", 편지함: "/letters", 설정: "/settings", 홈: "/" }[name]);
+  }
+  await homeOnly(k);
+  assert.ok(await k.evaluate(() => window.stayed), "홈으로 갈 때 화면을 새로 불러왔다");
+  // 홈이 아닌 화면으로 처음 들어왔어도 홈에서 꺼진다
+  const n = await open(5);
+  await n.goto("/friends");
+  await n.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
+  await homeOnly(n);
+  await n.goBack();
+  assert.equal(n.url(), "about:blank"); // 또봄을 벗어났다
   ok("안쪽 화면의 뒤로");
 }
 
