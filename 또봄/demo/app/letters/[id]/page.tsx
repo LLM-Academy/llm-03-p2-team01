@@ -264,8 +264,7 @@ export default function Letters() {
     </div>
     <RoomSheet user={user} id={id} panel={panel} setPanel={setPanel} />
     {/* 한 통마다 편지지 한 장이다. 대화창의 글자는 다른 화면보다 3포인트 크고, 편지 글은 그보다 더 크다. 받은 편지는 흰 종이, 내가 쓴 편지는 노란 종이다. */}
-    <div className={`page grow gap-5! pt-4! pb-12! text-[1.2rem] ${SPRING}`}>
-      <Spring plain />
+    <div className="page grow gap-5! pt-4! text-[1.2rem]">
       <p className="text-[1rem] leading-snug text-soft">두 분만 볼 수 있어요. 돈이나 인증번호를 달라고 하면 편지지 안의 ‘편지 신고하기’를 눌러 주세요.</p>
       {letters.length ? null : <p className="text-soft">아직 편지가 없어요. 첫 편지를 써 보세요.</p>}
       <ol className="flex flex-col gap-5">
