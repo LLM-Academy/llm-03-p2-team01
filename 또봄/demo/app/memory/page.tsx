@@ -148,7 +148,7 @@ const Tell = ({ topic: t, onDone }: { topic: Topic; onDone: () => Promise<unknow
   <div className="page grow gap-3! pt-1! pb-0!">
     <p className="font-bold text-soft">오늘의 이야깃거리</p>
     <h1 className="-mt-2 text-[1.3rem]!">{t.text}</h1>
-    <Composer side fill pin audience="또봄 회원들이 볼 수 있어요." action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
+    <Composer side fill pin action="이야기 올리기" onSend={async (p) => { await api("POST", "posts", { ...p, promptId: t.id }); await onDone(); }}>
       {t.story ? (
         <div className="flex flex-col gap-2 [.card:has(textarea)~&]:hidden">
           <div className="flex flex-wrap items-start gap-3">

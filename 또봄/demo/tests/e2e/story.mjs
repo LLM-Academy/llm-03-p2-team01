@@ -409,19 +409,15 @@ export async function dictation() {
   await v.getByText("이렇게 적었어요").waitFor();
   const box = v.getByRole("textbox");
   assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요");
-  await v.evaluate(() => window.say.push("낮잠은 안 자요"));
-  await btn(v, "이어서 말하기").click();
-  await v.getByText("낮잠은 안 자요").waitFor();
-  await btn(v, "다 말했어요").click();
-  await v.getByText("이렇게 적었어요").waitFor();
-  assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요 낮잠은 안 자요"); // 처음 말씀에 이어 붙인다
+  // 다 말하면 버튼은 두 개뿐이다
+  assert.deepEqual(await v.locator("main .card button").allTextContents(), ["다음: 확인하기", "지우고 다시"]);
   await v.getByText("글을 누르면 바로 고칠 수 있어요.").waitFor();
   await shot(v, "speech-done");
   // 버튼을 따로 누르지 않고 적힌 글을 눌러 바로 고친다
   assert.equal(await btn(v, "직접 고칠게요").count(), 0);
   await box.click();
   await box.evaluate((e) => e.setSelectionRange(e.value.length, e.value.length)); // 글 끝으로 가는 키는 맥과 윈도우가 달라 커서를 직접 놓는다
-  await v.keyboard.type(" 고쳤어요");
+  await v.keyboard.type(" 낮잠은 안 자요 고쳤어요");
   assert.ok((await box.inputValue()).endsWith("낮잠은 안 자요 고쳤어요"));
   await btn(v, "다음: 확인하기", true).click();
   await btn(v, "이야기 올리기", true).click();
@@ -543,19 +539,21 @@ export async function device() {
   const before = await mics();
   // 준비되면 브라우저의 음성 인식을 켜지 않는다
   await v.waitForTimeout(300);
-  await btn(v, "이어서 말하기").click();
-  await v.getByText("처음 말씀 오늘은 날이", { exact: true }).waitFor();
+  await btn(v, "지우고 다시").click();
+  await btn(v, "눌러서 말로 쓰기").click();
+  await v.getByText("오늘은 날이", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("이렇게 적었어요").waitFor();
-  assert.equal(await box.inputValue(), "처음 말씀 오늘은 날이 좋아요.");
+  assert.equal(await box.inputValue(), "오늘은 날이 좋아요.");
   assert.equal(await mics(), before);
   // 모델이 고장 나면 누르지 않아도 브라우저의 음성 인식으로 이어 듣는다
   await v.evaluate(() => window.say.push("다시 말씀"));
-  await btn(v, "이어서 말하기").click();
-  await v.getByText("좋아요. 다시 말씀").waitFor();
+  await btn(v, "지우고 다시").click();
+  await btn(v, "눌러서 말로 쓰기").click();
+  await v.getByText("다시 말씀", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("이렇게 적었어요").waitFor();
-  assert.equal(await box.inputValue(), "처음 말씀 오늘은 날이 좋아요. 다시 말씀");
+  assert.equal(await box.inputValue(), "다시 말씀");
   assert.ok(await mics() > before);
   await v.context().close();
   ok("모델이 준비되면 기기 안에서 글로 바꾸고, 준비 전이나 고장 때는 브라우저의 음성 인식으로 듣기");
