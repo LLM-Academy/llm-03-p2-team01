@@ -1,6 +1,6 @@
 // [봄이와이야기하기]
 import assert from "node:assert/strict";
-import { open, btn, shot, shots, listen, ok, ai } from "./kit.mjs";
+import { homeOnly, open, btn, shot, shots, listen, ok, ai } from "./kit.mjs";
 
 export async function buddy() {
   const g = await open(3);
@@ -196,13 +196,13 @@ export async function buddy() {
   await v.getByText("국수를 먹었어요", { exact: true }).waitFor();
   await btn(v, "다 말했어요").click();
   await v.getByText("국수를 먹었어요 그러셨군요.").waitFor();
-  // '뒤로'를 누르면 홈으로 가고, 휴대폰 뒤로 가기로 대화 화면이 다시 열리지 않는다
+  // '뒤로'를 누르면 홈으로 가고, 거기서 휴대폰 뒤로 가기를 누르면 대화 화면이 다시 열리지 않고 앱이 꺼진다
   await v.getByRole("link", { name: "뒤로" }).click();
   await v.waitForURL((u) => u.pathname === "/");
   await v.getByRole("navigation", { name: "주요 메뉴" }).waitFor();
-  await v.evaluate(() => history.back());
-  await v.waitForTimeout(500);
-  assert.equal(new URL(v.url()).pathname, "/");
+  await homeOnly(v);
+  await v.goBack();
+  assert.equal(v.url(), "about:blank");
   ok("AI 캐릭터와 동의 후 말로 대화, 안 될 때 안내, 도움 전화");
   await sound();
 }
