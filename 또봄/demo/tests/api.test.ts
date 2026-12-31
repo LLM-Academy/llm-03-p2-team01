@@ -7,7 +7,7 @@ import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, re
 import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
-import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
+import { checkBook, checkCare, kstTime, saveSteps } from "../lib/care.ts";
 import { asks, helpFor, joined, mixHelp } from "../lib/buddy.ts";
 import { draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
@@ -456,6 +456,38 @@ test("안부 알림: 자정을 넘겨도 보내고, 끄면 자녀 번호와 알�
   call(1, "POST care", { on: false });
   assert.equal(call(1, "GET care").phone, "");
   assert.equal(alerts().length, 0);
+});
+
+test("인생 이야기는 따로 동의했을 때만 일주일마다 자녀에게 보낸다", () => {
+  const book = () => (call(1, "GET care") as { book: { on: boolean; message: string | null } }).book;
+  status(409, () => call(1, "POST care/book", { on: true })); // 자녀 연락처가 먼저 있어야 한다
+  careOn();
+  const text = one<{ text: string }>(db, "SELECT text FROM book WHERE user_id=1")!.text;
+  checkBook(db, 1, Date.now() + 30 * DAY);
+  assert.deepEqual([book().on, book().message], [false, null]); // 안부 알림에만 동의하면 보내지 않는다
+  call(1, "POST care/book", { on: true });
+  const start = Date.now();
+  checkBook(db, 1, start + 5 * DAY);
+  assert.equal(book().message, null);
+  checkBook(db, 1, start + 8 * DAY);
+  assert.ok(book().message!.startsWith("[또봄] 박금자님이") && book().message!.endsWith(text));
+  assert.equal((call(1, "GET book") as { to: string }).to, "큰딸");
+  assert.ok(!JSON.stringify(call(1, "GET home")).includes(text));
+  // 달라진 글이 없으면 다시 만들지 않고, 새로 적히면 보낸다
+  run(db, "UPDATE users SET nick='금자' WHERE id=1");
+  checkBook(db, 1, start + 15 * DAY);
+  assert.ok(book().message!.startsWith("[또봄] 박금자님이"));
+  run(db, "UPDATE book SET text='새 글이에요.' WHERE user_id=1");
+  checkBook(db, 1, start + 22 * DAY);
+  assert.ok(book().message!.endsWith("새 글이에요."));
+  // 글을 지우면 만들어 둔 문자도 지우고, 그만두면 보내지 않는다
+  call(1, "DELETE book");
+  assert.equal(book().message, null);
+  call(1, "POST care/book", { on: false });
+  assert.deepEqual([book().on, (call(1, "GET care") as { on: boolean }).on], [false, true]);
+  call(1, "POST care", { on: false });
+  call(1, "POST care", { name: "큰딸", phone: "010-0000-0000", agree: true, told: true, book: true }); // 처음 켤 때 함께 고를 수 있다
+  assert.equal(book().on, true);
 });
 
 test("안부 알림: 동의와 올바른 번호가 필요하다", () => {

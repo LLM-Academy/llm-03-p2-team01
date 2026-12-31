@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { type Draft, keepable, themesIn } from "./book.ts";
-import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
+import { bookTo, careView, checkBook, checkCare, kstTime, mySteps, saveSteps, setWeekly, weeklyView } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
@@ -734,7 +734,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   // 안부 알림은 본인만 켜고 끌 수 있다. 운영자와 기관에는 보여 주지 않는다.
   "GET care": ({ db, me }) => {
     member(me);
-    return careView(db, me.id);
+    checkBook(db, me.id);
+    return { ...careView(db, me.id), book: weeklyView(db, me.id) };
   },
   "POST care": ({ db, me, b }) => {
     member(me);
@@ -747,7 +748,13 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (!/^01\d{8,9}$/.test(phone)) fail(422, "자녀의 휴대전화 번호를 확인해 주세요.");
     if (b.agree !== true || b.told !== true) fail(422, "두 가지 확인 사항에 모두 표시해 주세요.");
     run(db, "INSERT INTO care (user_id, on_, name, phone, consent_at) VALUES (?,1,?,?,?) ON CONFLICT (user_id) DO UPDATE SET on_=1, name=excluded.name, phone=excluded.phone, consent_at=excluded.consent_at", me.id, name, phone, Date.now());
+    if (b.book === true) setWeekly(db, me.id, true); // 인생 이야기는 따로 고른 때만 보낸다
     return { ok: true };
+  },
+  "POST care/book": ({ db, me, b }) => {
+    member(me);
+    if (typeof b.on !== "boolean") fail(422, "보낼지 다시 골라 주세요.");
+    return setWeekly(db, me.id, b.on === true) ? { ok: true } : fail(409, "자녀 연락처를 먼저 적어 주세요.");
   },
   "POST care/ok": ({ db, me }) => {
     run(db, "UPDATE care_alerts SET status='ok' WHERE user_id=? AND status='asked'", me.id);
@@ -761,15 +768,16 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       run(db, "DELETE FROM care_alerts WHERE user_id=? AND day=?", me.id, day);
       saveSteps(db, me.id, day, b.step === "still" ? 3 : 2140);
     } else if (b.step === "ask" || b.step === "wait") checkCare(db, me.id, kstTime(day, b.step === "ask" ? 20 : 22));
+    else if (b.step === "week") checkBook(db, me.id, Date.now() + 8 * DAY);
     else fail(422, "시연 단계를 골라 주세요.");
     return careView(db, me.id);
   },
 
-  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
+  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게는 자녀 안부 알림에서 동의했을 때만 일주일마다 보낸다(lib/care.ts).
   "GET book": ({ db, me }) => {
     member(me);
     const p = bookOf(db, me);
-    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null };
+    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null, to: bookTo(db, me.id) };
   },
   "PATCH book": ({ db, me, b }) => {
     member(me);
@@ -779,6 +787,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "DELETE book": ({ db, me }) => {
     member(me);
     run(db, "DELETE FROM book WHERE user_id=?", me.id);
+    run(db, "UPDATE care SET book_msg=NULL WHERE user_id=?", me.id); // 문자에 담긴 글도 지운다
     return { ok: true };
   },
 

@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS reports (
   status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS moderation_logs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, target INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, target INTEGER, created_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS care (user_id INTEGER PRIMARY KEY REFERENCES users(id), on_ INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, consent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS care (user_id INTEGER PRIMARY KEY REFERENCES users(id), on_ INTEGER NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL, consent_at INTEGER NOT NULL,
+  book_at INTEGER, book_due INTEGER, book_msg TEXT); -- 인생 이야기를 일주일마다 보내는 데 동의한 때, 다음에 보낼 때, 마지막으로 만든 문자
 -- 약 챙기기는 뺐다(2026-12-28). 전에 남긴 기록을 탈퇴할 때 지울 수 있게 표만 둔다.
 CREATE TABLE IF NOT EXISTS meds (user_id INTEGER PRIMARY KEY REFERENCES users(id), slots TEXT NOT NULL, consent_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS med_logs (user_id INTEGER NOT NULL REFERENCES users(id), day TEXT NOT NULL, slot TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, day, slot));
@@ -107,6 +108,7 @@ export function openDb(file: string): DB {
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_at INTEGER");
   // 편지를 AI가 정리하는 데 동의한 시각. 채팅이던 때의 이름을 그대로 쓴다.
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "tidy_chat_at")) db.exec("ALTER TABLE users ADD COLUMN tidy_chat_at INTEGER");
+  if (!all<{ name: string }>(db, "PRAGMA table_info(care)").some((c) => c.name === "book_at")) db.exec("ALTER TABLE care ADD COLUMN book_at INTEGER; ALTER TABLE care ADD COLUMN book_due INTEGER; ALTER TABLE care ADD COLUMN book_msg TEXT");
   // 가입 정보와 인생 이야기를 Supabase에 보관하는 데 동의한 시각
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "store_at")) db.exec("ALTER TABLE users ADD COLUMN store_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(book)").some((c) => c.name === "synced")) db.exec("ALTER TABLE book ADD COLUMN synced INTEGER NOT NULL DEFAULT 0");

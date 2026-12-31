@@ -4,6 +4,7 @@ import { ApiError, bookInput, keepBook, bookLeft, getUser, handle, join, session
 import { draft } from "@/lib/book";
 import { dropBook, pullBook, pushBook, setStore } from "@/lib/book-store";
 import { chat } from "@/lib/buddy";
+import { bookTo } from "@/lib/care";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { dropMember, saveEdited, saveJoined } from "@/lib/members";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
@@ -64,11 +65,15 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       const input = bookInput(db, me, body);
       const text = await draft(input);
       await pullBook(db, me!.id); // 정리하는 사이에 다른 서버에서 지우거나 고치셨을 수 있다
-      return Response.json({ kept: keepBook(db, me!.id, input.old, text) && await pushBook(db, me!.id) });
+      return Response.json({ kept: keepBook(db, me!.id, input.old, text) && await pushBook(db, me!.id), to: bookTo(db, me!.id) });
     }
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
     if (me && key === "DELETE me") { await mineOnly(me.id); await dropMember(me.id); }
+    if (me && path[0] === "care") {
+      await mineOnly(me.id); // 자녀에게 보낼 인생 이야기가 함께 나온다
+      await pullBook(db, me.id).catch(() => {}); // 불러오지 못해도 안부 알림은 쓰실 수 있게 한다
+    }
     if (me && at === "book") {
       await mineOnly(me.id);
       if (key === "DELETE book") await dropBook(me.id); else await pullBook(db, me.id);
