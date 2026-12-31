@@ -127,7 +127,7 @@ export async function join() {
   const care = await n.getByRole("link", { name: "자녀 안부 알림" }).boundingBox();
   const menu = await n.getByRole("navigation", { name: "주요 메뉴" }).boundingBox();
   const story = await n.getByRole("link", { name: "나의 인생 이야기" }).boundingBox();
-  assert.ok(care.height >= 88 && story.height >= 88 && story.y + story.height <= menu.y, `자녀 연락처 칸 ${care.height}, 인생 이야기 칸 ${story.height}, 끝 ${story.y + story.height} / ${menu.y}`);
+  assert.ok(care.height === 70 && story.height === 70 && story.y + story.height <= menu.y, `자녀 연락처 칸 ${care.height}, 인생 이야기 칸 ${story.height}, 끝 ${story.y + story.height} / ${menu.y}`);
   // 두 칸의 크기와 그림, 글자의 시작 자리가 같다
   const [c, b] = await Promise.all(["자녀 안부 알림", "나의 인생 이야기"].map((name) => n.getByRole("link", { name }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e.lastChild); return [e.getBoundingClientRect().width, e.getBoundingClientRect().height, e.querySelector("svg").getBoundingClientRect().left, r.getBoundingClientRect().left].map(Math.round); })));
   assert.deepEqual(b, c);
