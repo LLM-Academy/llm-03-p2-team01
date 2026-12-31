@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Gate from "@/components/gate";
 import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
@@ -8,38 +8,6 @@ import { KMS, kmName } from "@/lib/near";
 import { api, Loading, Problem, useAction, useApi, type Person } from "@/components/ui";
 
 type Neighbor = Person & { photo: number | null; interests: string[]; gu: string | null; km: number | null };
-const TALL = 1.35; // 사진 높이는 폭의 이 비율까지만 키운다. 더 길면 정사각형 사진의 양옆이 많이 잘린다.
-const LOW = 0.74; // 이름이 얼굴을 가리지 않게 사진 높이는 폭의 이 비율보다 줄이지 않는다. 자리가 모자라면 아래로 내려서 본다.
-const GAP = 14; // 카드와 하단 메뉴 사이
-
-// 사진이 남는 높이를 모두 쓰되, 친구 요청 버튼까지 카드 전체가 내리지 않고 하단 메뉴 위에 보이게 높이를 맞춘다.
-function useFit(note: string) {
-  const box = useRef<HTMLDivElement>(null);
-  const name = useRef<HTMLDivElement>(null);
-  const info = useRef<HTMLDivElement>(null);
-  const end = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    let on = true;
-    const fit = () => {
-      const el = box.current;
-      const nav = document.querySelector("nav");
-      if (!on || !el || !name.current || !end.current || !nav) return;
-      const wide = el.offsetWidth;
-      const tall = wide * TALL;
-      el.style.height = `${tall}px`;
-      const over = end.current.getBoundingClientRect().bottom + scrollY + GAP - (innerHeight - nav.offsetHeight);
-      // 글자를 크게 키워 이름이 여러 줄이 되어도 한가운데의 화살표가 이름을 가리지 않게 한다.
-      el.style.height = `${Math.max(wide * LOW, name.current.offsetHeight * 2, tall - Math.max(over, 0))}px`;
-    };
-    fit();
-    document.fonts.ready.then(fit);
-    addEventListener("resize", fit);
-    const seen = new ResizeObserver(fit); // 글자 크기나 설명의 줄 수가 바뀌면 다시 맞춘다
-    if (info.current) seen.observe(info.current);
-    return () => { on = false; seen.disconnect(); removeEventListener("resize", fit); };
-  }, [note]);
-  return { box, name, info, end };
-}
 
 // 사진 양옆 한가운데에 얹는 화살표
 function Arrow({ next, onClick }: { next?: boolean; onClick?: () => void }) {
@@ -50,30 +18,28 @@ function Arrow({ next, onClick }: { next?: boolean; onClick?: () => void }) {
   );
 }
 
-// 사진이 카드 위쪽을 크게 채우고 그 위에 별명과 동네를 얹는다. 관심사와 친구 요청 버튼은 카드 안 흰 바탕에 둔다(사용자가 2026-12-31에 요청).
-function Card({ who, order, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighbor; order: string; note: string; onPrev?: () => void; onNext: () => void; onAsk: () => void; busy: boolean; problem: string }) {
-  const { box, name, info, end } = useFit(note);
+// 사진은 늘 정사각형이고, 그 위에 관심사, 별명, 동네를 차례로 얹는다. 친구 요청 버튼은 카드 안 흰 바탕에 둔다(사용자가 2026-12-31에 요청).
+// 글자를 크게 키워도 한가운데의 화살표를 가리지 않게 글자 크기를 화면 폭에 맞춰 묶는다.
+function Card({ who, order, onPrev, onNext, onAsk, busy, problem }: { who: Neighbor; order: string; onPrev?: () => void; onNext: () => void; onAsk: () => void; busy: boolean; problem: string }) {
   return (
     <div className="-mx-2.5">
       {/* 컴퓨터처럼 넓고 낮은 화면에서는 카드 폭을 화면 높이에 맞춰 줄인다. */}
       <article aria-label={`${who.nick} 님, ${order}`} className="mx-auto max-w-[max(60svh,340px)] rounded-3xl bg-white shadow-[0_2px_10px_rgb(84_80_69/.08)]">
-        <div ref={box} data-photo className="@container-size relative overflow-hidden rounded-t-3xl">
-          {/* 그림은 자리를 다 덮는 정사각형으로 두고 넘치는 쪽만 자른다. 올린 사진은 자리에 맞춰 채운다. */}
-          <div className={who.photo ? "size-full" : "absolute top-0 left-1/2 aspect-square w-[max(100cqw,100cqh)] -translate-x-1/2"}><Portrait who={who} photo={who.photo} face /></div>
-          <div ref={name} className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
-            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.km ? <p className="text-[min(1.2rem,8vw)] leading-tight font-bold">{[who.gu, who.km && kmName(who.km)].filter(Boolean).join(" · ")}</p> : null}
+        <div data-photo className="relative aspect-square overflow-hidden rounded-t-3xl">
+          <div className="size-full"><Portrait who={who} photo={who.photo} face /></div>
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
+            <ul aria-label="관심사" className="flex w-full flex-wrap gap-x-3 text-[max(19px,min(1rem,5vw))] leading-tight font-bold">{who.interests.map((t) => <li key={t}>{t}</li>)}</ul>
+            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.km ? <p className="text-[max(19px,min(1.2rem,6vw))] leading-tight font-bold">{[who.gu, who.km && kmName(who.km)].filter(Boolean).join(" · ")}</p> : null}
           </div>
           {!who.photo && drawn(who.id) ? <p className="absolute top-3 left-3 rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</p> : null}
           <Arrow onClick={onPrev} />
           <Arrow next onClick={onNext} />
         </div>
-        <div ref={info} className="flex flex-col gap-2 px-4 pt-3 pb-4 text-[1.3rem]">
-          <ul aria-label="관심사" className="flex flex-wrap gap-2">{who.interests.map((t) => <li key={t} className="rounded-full bg-butter px-3 py-0.5 font-bold text-umber">{t}</li>)}</ul>
+        <div className="flex flex-col gap-2 p-4">
           <Problem text={problem} />
-          <button className="btn main big mt-1 w-full px-2! leading-tight whitespace-nowrap" disabled={busy} onClick={onAsk}>친구 요청</button>
+          <button className="btn main big w-full px-2! leading-tight whitespace-nowrap" disabled={busy} onClick={onAsk}>친구 요청</button>
         </div>
       </article>
-      <div ref={end} />
     </div>
   );
 }
@@ -108,7 +74,7 @@ export default function Meet() {
       {!me.verified ? <Gate /> : !data.on ? (
         <div className="card"><p>이웃 소개를 켜시면 비슷한 이웃을 한 분씩 보여 드려요. 내 별명과 관심사, 올린 사진도 이웃에게 보여요.</p><Link href="/settings" className="btn main big">설정에서 켜기</Link></div>
       ) : who ? (
-        <Card key={who.id} who={who} order={`${data.picks.length}명 중 ${at + 1}번째`} note={sent} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} busy={busy} problem={problem} onAsk={() => ask(who)} />
+        <Card key={who.id} who={who} order={`${data.picks.length}명 중 ${at + 1}번째`} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} busy={busy} problem={problem} onAsk={() => ask(who)} />
       ) : (
         <div className="card">
           <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : me.near ? `${kmName(me.near)}에는 소개할 이웃이 없어요` : "오늘은 소개할 이웃이 더 없어요"}</h2>

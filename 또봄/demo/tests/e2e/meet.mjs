@@ -1,6 +1,6 @@
 // [새이웃만나기]
 import assert from "node:assert/strict";
-import { open, btn, shot, ok } from "./kit.mjs";
+import { open, btn, shot, shots, ok } from "./kit.mjs";
 
 // 위치는 처음 시작할 때 한 번만 여쭙고, 다음부터는 묻지 않고 새로 고친다. 정확한 좌표는 서버로 가지 않는다
 async function near() {
@@ -28,38 +28,64 @@ async function near() {
   await p.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
   assert.equal(await ask(p).count(), 0);
   assert.equal(sent.length, 2);
-  // 5km 안의 이웃만 나오고, 거리는 구간으로만 보인다
+  // 3km 안의 이웃만 나오고, 거리는 구간으로만 보인다
   const picks = async () => (await (await p.request.get("/api/meet")).json()).picks;
-  assert.ok((await picks()).length && (await picks()).every((x) => [3, 5].includes(x.km)));
+  assert.ok((await picks()).length && (await picks()).every((x) => x.km === 3));
   await p.getByRole("link", { name: /새 이웃 만나기/ }).click();
   await p.getByText(/부산진구 · 3km 안/).first().waitFor();
   await shot(p, "meet-near");
   // 가까이에 이웃이 없으면 넓혀 찾는다
   await p.request.post("/api/me/spot", { data: { lat: 37.57, lng: 126.98 } });
   await p.context().setGeolocation({ latitude: 37.57, longitude: 126.98 });
+  const moved = p.waitForResponse("**/api/me/spot");
   await p.goto("/meet");
-  await p.getByText("5km 안에는 소개할 이웃이 없어요").waitFor();
+  await moved;
+  await p.getByText("3km 안에는 소개할 이웃이 없어요").waitFor();
   await shot(p, "meet-none");
+  await btn(p, "5km까지 넓혀 찾기").click();
   await btn(p, "10km까지 넓혀 찾기").click();
   await btn(p, "거리 상관없이 찾기").click();
   await p.getByRole("article").waitFor();
-  // 설정에서 끄면 지워지고 다시 열어도 묻거나 보내지 않는다
+  // 설정에는 위치 메뉴가 없다
   await p.goto("/settings");
-  // 내 정보 상자 안, 내 정보 고치기 바로 아래에 있다
-  const [fix, near] = await Promise.all(["내 정보 고치기", "가까운 이웃 찾기"].map((t) => p.getByRole("region", { name: "내 정보" }).getByText(t).boundingBox()));
-  assert.ok(near.y > fix.y && near.y - fix.y < 110, `가까운 이웃 찾기 자리 ${fix.y} ${near.y}`);
-  await p.getByText("가까운 이웃 찾기").click();
-  // 거리 버튼은 두 개씩 놓인다
-  const far = await Promise.all(["3km 안", "5km 안", "10km 안", "거리 상관없이"].map((n) => btn(p, n).boundingBox()));
-  assert.ok(far[0].y === far[1].y && far[2].y === far[3].y && far[2].y > far[0].y, "거리 버튼 자리");
-  await shot(p, "place-settings");
-  await btn(p, "위치 끄고 지우기").click();
-  await btn(p, "위치 켜기").waitFor();
-  const count = sent.length;
+  await btn(p, "내 정보 고치기").waitFor();
+  assert.equal(await p.getByText("가까운 이웃 찾기").count(), 0);
+  await shot(p, "settings-no-place");
+  // 내 정보 고치기에서 이웃 소개를 끄면 위치도 지우고, 켜면 다시 받는다
+  const near = async () => (await (await p.request.get("/api/session")).json()).me.near;
+  const turn = async (on) => {
+    await btn(p, "내 정보 고치기").click();
+    const box = p.getByLabel("내 근처, 나와 비슷한 이웃을 서로 소개 받을래요.");
+    assert.equal(await box.isChecked(), !on);
+    await box.click();
+    await box.scrollIntoViewIfNeeded();
+    if (shots) await p.screenshot({ path: `${shots}/profile-near-${on ? "on" : "off"}.png` });
+    await btn(p, "저장하기").click();
+    await p.getByRole("dialog").waitFor({ state: "detached" });
+  };
+  await turn(false);
+  await p.getByText("받지 않아요").waitFor();
+  assert.equal(await near(), null);
+  await turn(true);
+  await p.getByText("받고 있어요").waitFor();
+  assert.equal(await near(), 3);
+  // 휴대폰에서 위치 허용을 끄면 다음에 열 때 저장된 위치를 지우고, 다시 묻지 않는다
+  await p.context().clearPermissions();
+  await p.context().grantPermissions(["microphone"]);
+  const off = p.waitForResponse("**/api/me/spot");
   await p.goto("/");
+  await off;
+  assert.deepEqual(sent.at(-1), { on: false });
   await p.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
-  await p.waitForTimeout(300);
-  assert.equal(sent.length, count);
+  assert.equal(await near(), null);
+  assert.equal(await ask(p).count(), 0);
+  // 위치를 받지 못해도 이웃 소개는 켜지고, 까닭을 알린다
+  await p.goto("/settings");
+  await turn(false);
+  await p.getByText("받지 않아요").waitFor();
+  await turn(true);
+  await p.getByText("위치를 확인하지 못해").waitFor();
+  assert.equal(await near(), null);
   // 허용하지 않아도 그대로 쓰고, 다시 묻지 않는다
   await no.goto("/");
   await ask(no).waitFor();
@@ -160,8 +186,9 @@ export async function meet() {
   const under = async () => { const b = await btn(w, "친구 요청").boundingBox(); return b.y + b.height - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y; };
   // 화살표는 사진 양옆 한가운데에 얹고, 친구 요청은 카드 안에서 한 줄을 채운다. 숨기기와 신고·차단은 두지 않는다
   const arrows = async (width) => {
-    const [l, r, face, box, ask, nick] = await Promise.all([btn(w, "이전 이웃"), btn(w, "다음 이웃"), w.locator("[data-photo]"), w.getByRole("article"), btn(w, "친구 요청"), name].map((x) => x.boundingBox()));
-    assert.ok(l.y + l.height <= nick.y, `폭 ${width}에서 화살표가 이름을 가리지 않는다`);
+    const [l, r, face, box, ask, nick] = await Promise.all([btn(w, "이전 이웃"), btn(w, "다음 이웃"), w.locator("[data-photo]"), w.getByRole("article"), btn(w, "친구 요청"), w.getByRole("list", { name: "관심사" })].map((x) => x.boundingBox()));
+    assert.ok(Math.abs(face.width - face.height) < 1, `폭 ${width}에서 사진이 정사각형이다`);
+    assert.ok(l.y + l.height <= nick.y, `폭 ${width}에서 화살표가 관심사를 가리지 않는다`);
     assert.ok(l.x >= face.x && r.x + r.width <= face.x + face.width && l.width >= 56 && r.height >= 56, `폭 ${width}에서 화살표가 사진 안에 있다`);
     assert.ok(Math.abs(l.x + l.width / 2 + r.x + r.width / 2 - face.x * 2 - face.width) < 2 && Math.abs(l.y + l.height / 2 - face.y - face.height / 2) < 2 && l.y === r.y, `폭 ${width}에서 화살표가 양옆 한가운데에 있다`);
     assert.ok(box.width >= Math.min(width, 520) - 40, `폭 ${width}에서 카드가 크다 ${box.width}`);
@@ -175,17 +202,19 @@ export async function meet() {
   // 설명에는 관심사만 적는다
   assert.equal(await w.getByText("같은 점").count(), 0);
   assert.deepEqual(await w.getByRole("list", { name: "관심사" }).getByRole("listitem").allTextContents(), ["시장 나들이", "사진", "산책"]);
-  // 사진은 카드 폭을 채우고, 이름은 사진 위에 얹는다
+  // 사진은 카드 폭을 채우는 정사각형이고, 관심사와 이름은 사진 위에 얹는다
   const [photo, card, title] = await Promise.all([w.locator("[data-photo]"), w.getByRole("article"), name].map((x) => x.boundingBox()));
-  assert.ok(Math.abs(photo.width - card.width) < 1 && photo.height > 400, `사진 ${photo.width}x${photo.height}`);
+  assert.ok(Math.abs(photo.width - card.width) < 1 && Math.abs(photo.width - photo.height) < 1, `사진 ${photo.width}x${photo.height}`);
+  const likes = await w.getByRole("list", { name: "관심사" }).boundingBox();
+  assert.ok(likes.y > photo.y && likes.y + likes.height <= title.y + 1, "관심사는 사진 안, 이름 위에 있다");
   assert.ok(title.y > photo.y && title.y + title.height <= photo.y + photo.height, "이름은 사진 안에 있다");
   assert.ok(await under() <= 0, "버튼이 하단 메뉴에 가리지 않아야 한다");
-  // 화면이 낮으면 사진 높이를 줄여 카드 전체가 내리지 않고 보인다
+  // 낮은 화면에서도 사진은 정사각형이고 카드 전체가 내리지 않고 보인다
   for (const height of [844, 740, 700, 660]) {
     await w.setViewportSize({ width: 390, height });
     await w.waitForTimeout(100);
     const [face, whole, nav] = await Promise.all([w.locator("[data-photo]"), w.getByRole("article"), w.getByRole("navigation", { name: "주요 메뉴" })].map((x) => x.boundingBox()));
-    assert.ok(face.height >= face.width * 0.73, `높이 ${height}에서 사진 ${face.height}`);
+    assert.ok(Math.abs(face.height - face.width) < 1, `높이 ${height}에서 사진 ${face.height}`);
     assert.ok(whole.y >= 0 && whole.y + whole.height <= nav.y, `높이 ${height}에서 카드 전체가 바로 보인다`);
     if (height === 700) await shot(w, "meet-low");
   }
@@ -210,13 +239,12 @@ export async function meet() {
   await w.waitForTimeout(100);
   const [big, wide] = await Promise.all([w.getByRole("article"), btn(w, "친구 요청")].map((x) => x.boundingBox()));
   assert.ok(wide.y + wide.height < big.y + big.height && wide.width > wide.height, "큰 글자에서 버튼 자리");
-  const [back, label] = [await btn(w, "이전 이웃").boundingBox(), await name.boundingBox()];
-  assert.ok(back.y + back.height <= label.y, "큰 글자에서 화살표가 이름을 가리지 않는다");
+  const [back, label] = [await btn(w, "이전 이웃").boundingBox(), await w.getByRole("list", { name: "관심사" }).boundingBox()];
+  assert.ok(back.y + back.height <= label.y, "큰 글자에서 화살표가 관심사를 가리지 않는다");
   await shot(w, "meet-big");
   await w.evaluate(() => { document.documentElement.style.fontSize = ""; });
   await w.setViewportSize({ width: 390, height: 844 });
   await w.waitForTimeout(100);
-  assert.ok((await w.locator("[data-photo]").boundingBox()).height > 400, "글자 크기를 되돌리면 사진도 다시 커진다");
   await shot(w, "meet");
   await btn(w, "이전 이웃").click();
   await w.getByRole("article", { name: /3명 중 1번째/ }).waitFor();

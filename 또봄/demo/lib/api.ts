@@ -188,7 +188,7 @@ function candidates(db: DB, me: User) {
 }
 // 두 사람 모두 위치를 켰을 때만 거리를 안다.
 const kmTo = (me: User, u: User) => (me.lat === null || me.lng === null || u.lat === null || u.lng === null ? null : kmBetween({ lat: me.lat, lng: me.lng }, { lat: u.lat, lng: u.lng }));
-// 위치를 켠 회원에게는 고른 거리 안의 이웃만 소개한다. 위치를 끄거나 '거리 상관없이'(0)를 고르면 거리로 거르지 않는다.
+// 위치를 켠 회원에게는 3km(넓혔으면 넓힌 거리) 안의 이웃만 소개한다. 위치를 끄거나 '거리 상관없이'(0)로 넓히면 거리로 거르지 않는다.
 const reach = (me: User) => (me.lat === null ? null : (me.near_km ?? START_KM));
 const within = (me: User, u: User) => { const max = reach(me); if (!max) return true; const km = kmTo(me, u); return km !== null && km <= max; };
 export function recommend(db: DB, me: User) {
@@ -500,6 +500,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     const p = profile(b);
     if (one(db, "SELECT 1 FROM users WHERE nick=? AND status='active' AND id<>?", p.nick, me.id)) fail(409, "이미 있는 별명이에요. 다른 별명을 적어 주세요.");
     run(db, "UPDATE users SET nick=?, interests=?, relation=?, gu=?, show_gu=?, recommend=?, talk_time=NULL, age=NULL, show_age=0 WHERE id=?", ...Object.values(p), me.id);
+    if (!p.recommend) run(db, "UPDATE users SET lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id); // 이웃 소개를 끄면 위치도 지운다
     return { ok: true };
   },
   "DELETE me": ({ db, me }) => {
@@ -511,7 +512,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     run(db, "UPDATE users SET status='left', nick='떠난 이웃', interests='[]', relation=NULL, talk_time=NULL, gu=NULL, show_gu=0, age=NULL, show_age=0, recommend=0, id_state=NULL, consent_at=NULL, lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id);
     return { ok: true };
   },
-  // 가까운 이웃을 찾을 위치. 기기에서 뭉뚱그려 보내지만 서버도 한 번 더 뭉뚱그린다. 가장 최근 것 하나만 두고 지나온 곳은 남기지 않는다.
+  // 가까운 이웃을 찾을 위치. 기기에서 뭉뚱그려 보내지만 서버도 한 번 더 뭉뚱그린다. 가장 최근 것 하나만 두고 지나온 곳은 남기지 않는다. 앱을 열어 위치를 새로 고치면 넓힌 거리도 3km로 돌아간다.
   "POST me/spot": ({ db, me, b }) => {
     member(me);
     if (b.on === false) run(db, "UPDATE users SET lat=NULL, lng=NULL, near_km=NULL WHERE id=?", me.id);
@@ -521,7 +522,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     } else {
       if (!isSpot(b.lat, b.lng)) fail(422, "위치를 다시 확인해 주세요.");
       const s = blur({ lat: b.lat as number, lng: b.lng as number });
-      run(db, "UPDATE users SET lat=?, lng=?, near_km=COALESCE(near_km, ?) WHERE id=?", s.lat, s.lng, START_KM, me.id);
+      run(db, "UPDATE users SET lat=?, lng=?, near_km=? WHERE id=?", s.lat, s.lng, START_KM, me.id);
     }
     return { ok: true };
   },

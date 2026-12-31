@@ -1,7 +1,7 @@
 // 가까운 이웃 찾기. 정확한 위치는 기기 밖으로 나가지 않는다. 약 1km로 뭉뚱그린 좌표만 서버에 둔다.
-// 고를 수 있는 거리(km). 0은 거리 상관없이. 숫자는 가정이다.
+// 처음에는 3km 안에서 찾고(사용자가 2026-12-31에 요청), 이웃이 없을 때만 다음 거리로 넓힌다. 0은 거리 상관없이. 숫자는 가정이다.
 export const KMS = [3, 5, 10, 0];
-export const START_KM = 5;
+export const START_KM = 3;
 export const kmName = (km: number) => (km ? `${km}km 안` : "거리 상관없이");
 
 export type Spot = { lat: number; lng: number };

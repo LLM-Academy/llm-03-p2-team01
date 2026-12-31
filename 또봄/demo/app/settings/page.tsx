@@ -3,7 +3,7 @@ import { BUDDY } from "@/lib/options";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import Gate from "@/components/gate";
-import { PlaceSettings, savePlace } from "@/components/place";
+import { savePlace } from "@/components/place";
 import Portrait from "@/components/portrait";
 import ProfilePopup from "@/components/profile-popup";
 import { useMe } from "@/components/shell";
@@ -24,32 +24,32 @@ export default function Settings() {
   const { me, storing, refresh } = useMe();
   const { busy, error, act } = useAction();
   const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState("");
   const info = [["좋아하는 것", me.interests.join(", ")], ["만나고 싶은 친구", me.relation.join(", ")], ["사는 곳", me.gu], ["이웃 소개", me.recommend ? "받고 있어요" : "받지 않아요"]];
   return (
     <div className="page">
-      <h1>설정</h1>
+      {/* 제목은 읽어 주는 기능에만 남긴다(사용자가 2026-12-31에 요청). 회원 설정이 없는 운영자에게는 보인다. */}
+      <h1 className={me.admin ? "" : "sr-only"}>설정</h1>
       {me.admin ? <p>운영자 계정에는 회원 설정이 없어요.</p> : (
         <>
-          {/* 내 정보, 자녀 안부 알림, 나의 인생 이야기까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 10.4rem은 제목과 하단 메뉴의 높이다. */}
-          <div className="-mt-2 flex min-h-[calc(100svh-10.4rem-env(safe-area-inset-bottom))] flex-col gap-3">
-          <section aria-label="내 정보" className="card gap-3! py-4!">
+          {/* 내 정보, 자녀 안부 알림, 나의 인생 이야기까지 한 화면에 보이게, 남는 높이를 아래 두 칸이 채운다. 두 칸의 그림과 글자는 같은 자리에서 시작한다. 6.2rem은 위 여백과 하단 메뉴의 높이다. 낮은 휴대폰 화면(700px 이하)에서는 여백과 그림을 줄인다. */}
+          <div className="-mt-2 flex min-h-[calc(100svh-6.2rem-env(safe-area-inset-bottom))] flex-col gap-3 [@media(max-height:700px)]:-mt-4 [@media(max-height:700px)]:min-h-[calc(100svh-5.8rem-env(safe-area-inset-bottom))] [@media(max-height:700px)]:gap-2">
+          <section aria-label="내 정보" className="card gap-3! py-4! [@media(max-height:700px)]:gap-2! [@media(max-height:700px)]:py-3!">
             <div className="flex items-center gap-4">
-            <div className="aspect-square w-[min(3.6rem,36%)] shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={me} photo={me.photo} /></div>
+            <div className="aspect-square w-[min(3.6rem,36%)] [@media(max-height:700px)]:w-[min(2.6rem,36%)] shrink-0 overflow-hidden rounded-[38%] [&_svg]:size-full"><Portrait who={me} photo={me.photo} /></div>
             <h2 className="min-w-0 text-[1.5rem]! break-all">{me.nick} 님</h2>
             </div>
-            <dl className="flex w-full flex-col gap-1.5">{info.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 leading-snug"><dt className="text-soft">{k}</dt><dd className="ml-auto text-right font-bold">{v || "아직 적지 않았어요"}</dd></div>)}</dl>
-            {saved ? <p role="status" className="font-bold text-bark">저장했어요.</p> : null}
-            <button className="btn line w-full" onClick={() => { setSaved(false); setEditing(true); }}>내 정보 고치기</button>
-            <Fold title="가까운 이웃 찾기"><PlaceSettings me={me} refresh={refresh} /></Fold>
-            {editing ? <ProfilePopup key={me.id} me={me} onChange={refresh} onClose={() => setEditing(false)} onSaved={() => setSaved(true)} /> : null}
+            <dl className="flex w-full flex-col gap-1.5 [@media(max-height:700px)]:gap-0.5">{info.map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-x-4 leading-snug"><dt className="text-soft">{k}</dt><dd className="ml-auto text-right font-bold">{v || "아직 적지 않았어요"}</dd></div>)}</dl>
+            {saved ? <p role="status" className="font-bold text-bark">{saved}</p> : null}
+            <button className="btn line w-full" onClick={() => { setSaved(""); setEditing(true); }}>내 정보 고치기</button>
+            {editing ? <ProfilePopup key={me.id} me={me} onChange={refresh} onClose={() => setEditing(false)} onSaved={setSaved} /> : null}
           </section>
-          <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
-            <span className="grid size-[min(3.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12.5 21h3" /></svg></span>
+          <Link href="/care" className="btn bg-white text-ink min-h-[4.4rem]! [@media(max-height:700px)]:min-h-(--tall)! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
+            <span className="grid size-[min(3.6rem,18vw)] [@media(max-height:700px)]:size-[min(2.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12.5 21h3" /></svg></span>
             자녀 안부 알림
           </Link>
-          <Link href="/book" className="btn bg-white text-ink min-h-[4.4rem]! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
-            <span className="grid size-[min(3.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 7c-3-2-6-2.500-10-2.500V21c4 0 7 .5 10 2.500 3-2 6-2.500 10-2.500V4.500C20 4.500 17 5 14 7zM14 7v16.500" /></svg></span>
+          <Link href="/book" className="btn bg-white text-ink min-h-[4.4rem]! [@media(max-height:700px)]:min-h-(--tall)! grow justify-start! gap-4! rounded-3xl! text-left! big shadow-[0_2px_10px_rgb(84_80_69/.08)] active:bg-butter">
+            <span className="grid size-[min(3.6rem,18vw)] [@media(max-height:700px)]:size-[min(2.6rem,18vw)] shrink-0 place-items-center rounded-full bg-sun text-ink"><svg width="56%" height="56%" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 7c-3-2-6-2.500-10-2.500V21c4 0 7 .5 10 2.500 3-2 6-2.500 10-2.500V4.500C20 4.500 17 5 14 7zM14 7v16.500" /></svg></span>
             나의 인생 이야기
           </Link>
           </div>
