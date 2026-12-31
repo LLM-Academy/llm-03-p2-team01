@@ -8,7 +8,7 @@ import { api, message, Problem, readAloud, stopSound, wakeVoice } from "@/compon
 import { BUDDY, GUEST_LIMIT, type Help, type Line } from "@/lib/options";
 
 // 말씀을 마치신 것으로 보는 조용한 시간. 가정이며 실제 어르신과 맞춰 봐야 한다.
-const PAUSE = 2000;
+const PAUSE = 5000;
 // 한 번에 보내는 글자 수. 인식기는 480자가 넘으면 스스로 마친다(components/speech.ts).
 const [LONG, MAX] = [480, 500];
 
