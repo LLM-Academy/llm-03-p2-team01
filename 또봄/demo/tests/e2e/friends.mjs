@@ -9,6 +9,22 @@ export async function friends(s) {
   await a.getByText("2,140걸음").waitFor();
   assert.equal(await a.getByText("친구가 되고 싶어 해요").count(), 0);
   await shot(a, "inbox");
+  // Android 앱이 넘긴 걸음은 이 기기에만 두고 가상 걸음 대신 보여준다. 주소에는 남기지 않는다
+  const day = (ago) => new Date(Date.now() + 9 * 3_600_000 - ago * 86_400_000).toISOString().slice(0, 10);
+  const asked = [];
+  const note = (r) => asked.push(r.url() + (r.postData() ?? ""));
+  a.on("request", note);
+  await a.goto(`/steps.html#${day(1)}=4120&${day(0)}=3456&at=${Date.now()}&since=${day(5)}&to=inbox`);
+  await a.getByText("3,456걸음").waitFor();
+  await a.getByText("어제 4,120걸음").waitFor();
+  await a.getByRole("link", { name: "걸음 다시 보기" }).waitFor();
+  assert.equal(await a.getByText("시연용 가상 걸음 수예요.").count(), 0);
+  assert.ok(a.url().endsWith("/inbox"));
+  assert.ok(!asked.some((x) => x.split("#")[0].includes("3456")), "걸음을 서버로 보내지 않는다");
+  a.off("request", note);
+  await shot(a, "inbox-phone-steps");
+  await a.goto("/steps.html#to=inbox"); // 걸음을 못 읽으면 가상 걸음으로 돌아간다
+  await a.getByText("2,140걸음").waitFor();
   await a.goto("/friends");
   await a.locator("[aria-controls=finder]").filter({ hasText: /친구 요청.*1개/ }).waitFor();
   assert.equal(await a.getByText("말순 님이 친구가 되고 싶어 해요").isVisible(), false);
