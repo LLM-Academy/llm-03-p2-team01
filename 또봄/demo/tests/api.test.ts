@@ -8,7 +8,7 @@ import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "../lib/answ
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkBook, checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { asks, helpFor, joined, mixHelp } from "../lib/buddy.ts";
+import { asks, fresh, helpFor, joined, mixHelp } from "../lib/buddy.ts";
 import { draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
@@ -971,6 +971,10 @@ test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
   assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
   assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
   assert.equal(joined(null, "누구와 타셨어요?"), "");
+  // 하신 말씀을 따라 말하며 시작하면 그 문장을 뺀다. 그 말뿐이거나 따라 말한 것이 아니면 그대로 둔다
+  assert.equal(fresh("영도에 사셨군요. 바닷바람이 셌겠어요.", "어릴 때 영도에 살았어요"), "바닷바람이 셌겠어요.");
+  for (const t of ["영도에 사셨군요.", "참 든든하네요. 바닷바람이 셌겠어요.", "영도 바람은 유명하지요. 많이 추우셨어요?"]) assert.equal(fresh(t, "어릴 때 영도에 살았어요"), t);
+  assert.equal(fresh(null, "네"), null);
   // 바로 앞에서 물었으면 또 묻지 않는다. 물어봐 달라고 하시거나 급한 말씀에는 묻는다
   const after = (bomi: string, said: string) => [{ me: true, text: "공장에 다녔어요" }, { me: false, text: bomi }, { me: true, text: said }];
   assert.deepEqual([asks([{ me: true, text: "심심해요" }], null), asks(after("고생하셨네요.", "네"), null), asks(after("어떤 일을 하셨어요?", "신발이요"), null), asks(after("어떤 일을 하셨어요?", "딴 거 물어봐 줘요"), null), asks(after("어떤 일을 하셨어요?", "가슴이 아파요"), "119")], [true, true, false, true, true]);
