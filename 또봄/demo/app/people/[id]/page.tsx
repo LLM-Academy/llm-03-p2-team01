@@ -6,7 +6,7 @@ import { LIST, Story } from "@/components/story";
 import type { Last } from "@/lib/room";
 import { House, Loading, useApi, type PostView } from "@/components/ui";
 
-type Data = { id: number; nick: string; mine: boolean; about: string[]; tie: PostView["tie"]; posts: (PostView & { last: Last })[] };
+type Data = { id: number; nick: string; photo: number | null; mine: boolean; about: string[]; tie: PostView["tie"]; posts: (PostView & { last: Last })[] };
 
 // 이야기방에서 이름을 누르면 오는 화면. 친구 요청을 맨 위에 두고, 그 아래에 이때까지 올린 글을 보여준다.
 export default function People() {
@@ -14,7 +14,7 @@ export default function People() {
   const { me } = useMe();
   const { data, error, reload } = useApi<Data>(`people/${id}`);
   if (!data) return <Loading error={error} reload={reload} />;
-  const who = { id: data.id, nick: data.nick, admin: false };
+  const who = { id: data.id, nick: data.nick, admin: false, photo: data.photo };
   return (
     <div className="page gap-4!">
       <section className="flex flex-col gap-4">
