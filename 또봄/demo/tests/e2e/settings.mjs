@@ -57,9 +57,14 @@ export async function care({ a }) {
 }
 
 export async function admin({ op }) {
-  await op.goto("/admin");
+  await op.goto("/"); // 운영자가 홈을 열면 바로 운영 화면이 나온다
+  await op.waitForURL(/\/admin$/);
   await op.getByText("40%").first().waitFor();
   await shot(op, "admin");
+  await op.getByRole("link", { name: "이야기방 보기" }).click();
+  await op.waitForURL(/\/memory$/);
+  await op.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: "홈" }).click();
+  await op.waitForURL(/\/admin$/);
   // 메뉴에는 없는 /demo에서 고를 수 있는 가상 회원은 박금자뿐이다. 정호나 운영자로는 들어갈 수 없다
   await op.goto("/demo");
   await btn(op, "박금자 화면 보기").click();

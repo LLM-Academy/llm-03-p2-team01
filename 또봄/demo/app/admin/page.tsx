@@ -44,6 +44,7 @@ export default function AdminPage() {
       <section><h2>답장을 기다리는 이야기 {data.unanswered.length}개</h2>{none(data.unanswered, "모든 이야기에 답장이 있어요.")}{data.unanswered.map((p) => <div key={p.id} className="item"><Name who={p.author} at={p.at} /><PostPhoto post={p} /><Said text={p.text} voice={p.voice} /><Link className="btn line" href={`/posts/${p.id}`}>운영자로 답하기</Link></div>)}</section>
       <section><h2>신고 {data.reports.length}개</h2>{none(data.reports, "처리할 신고가 없어요.")}{data.reports.map((r) => <div key={r.id} className="item"><p className="font-bold text-coral">{r.reason}</p><Name who={r.author} />{/* eslint-disable-next-line @next/next/no-img-element */}
 {r.photo ? <img src={`/api/media/${r.photo}`} alt="신고된 사진" className="max-h-72 rounded-2xl object-contain" /> : null}<Said text={r.text} voice={r.voice} /><button className="btn main" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "hide" })}>내용 숨기기</button><button className="btn line" disabled={busy} onClick={() => send("PATCH", `admin/reports/${r.id}`, { action: "dismiss" })}>문제없음</button></div>)}</section>
+      <Link href="/memory" className="btn line">이야기방 보기</Link>
       {data.invites ? null : <Link href="/demo" className="btn line">회원 바꾸기</Link>}
     </div>
   );
