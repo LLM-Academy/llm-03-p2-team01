@@ -84,8 +84,9 @@ export async function daily() {
   await d.getByText("다들 무슨 꽃 키우세요?").waitFor();
   await d.getByText("다들 점심은 뭐 드셨어요?").waitFor();
   await shot(d, "memory");
-  // 글만 있는 이야기에는 듣기가 없고, 목소리로 올린 이야기에만 남는다
-  assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), 0);
+  // 글이 있는 이야기에는 읽어주는 듣기가 하나씩, 목소리로만 올린 이야기에는 목소리 듣기만 있다
+  const spoken = d.locator("main article").filter({ has: d.getByRole("button", { name: /목소리 듣기/ }) });
+  assert.equal(await d.locator("main").getByRole("button", { name: "듣기", exact: true }).count(), await d.locator("main article").count() - await spoken.count());
   await d.getByRole("button", { name: /목소리 듣기/ }).waitFor();
   // 카드에서 바로 누르는 것은 친구 요청, 꽃, 댓글이다
   // 이름을 누르면 그 사람이 올린 글만 모아 보이고 친구 요청이 있다
@@ -107,6 +108,20 @@ export async function daily() {
   // 친구 요청은 버튼 모양이다. 올리기 버튼은 글의 버튼을 가리지 않게 화면 폭을 채운다
   assert.equal(await d.getByText("이웃 보기").count(), 0);
   assert.ok((await btn(d, "글쓰기").boundingBox()).width > 300);
+  // 읽어주는 버튼은 친구 요청 오른쪽, 같은 줄에 있다. 누르면 글을 읽고 멈출 수 있다
+  await d.evaluate(() => { window.told = []; speechSynthesis.speak = (u) => { window.told.push(u.text); }; });
+  const readable = d.getByRole("article").filter({ hasText: "베란다 화분" });
+  for (const width of [360, 390]) {
+    await d.setViewportSize({ width, height: 844 });
+    const [askBox, hearBox] = await Promise.all([readable.getByRole("button", { name: /님께 친구 요청$/ }), btn(readable, "듣기", true)].map((x) => x.boundingBox()));
+    assert.ok(hearBox.x >= askBox.x + askBox.width && Math.abs(hearBox.y - askBox.y) < 2 && hearBox.height >= 70 && hearBox.width >= 70, `듣기 자리 ${width}: ${JSON.stringify([askBox, hearBox])}`);
+    await shot(d, `memory-read-${width}`);
+  }
+  await btn(readable, "듣기", true).click();
+  await btn(readable, "멈추기", true).waitFor();
+  await d.waitForFunction(() => window.told.some((t) => t.includes("베란다 화분")));
+  await btn(readable, "멈추기", true).click();
+  await btn(readable, "듣기", true).waitFor();
   // 종류를 나누지 않는다: 위에서 고르는 버튼도, 글에 붙는 이름도 없다
   assert.equal(await d.getByRole("group").count(), 0);
   assert.equal(await d.locator("main").getByText(/^(전체|취미|일상)$/).count(), 0);

@@ -2,12 +2,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Cheers, TOOL } from "./cheers";
 import { AddNeighbor } from "./greet";
-import { api, Confirm, House, PostPhoto, Said, type Person, type PostView } from "./ui";
+import { api, Confirm, House, Listen, PostPhoto, Said, type Person, type PostView } from "./ui";
 
 const day = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" });
 
 // 누르면 그 사람이 올린 글을 모아 보는 화면으로 간다. 떠난 이웃과 운영자는 그 화면이 없다. 내 글에만 옆에 버튼 모양을 붙이고, 이웃의 글에는 그 자리에 친구 요청을 둔다.
-const See = () => <span className="inline-flex min-h-(--tall) shrink-0 items-center rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber">내 글 보기</span>;
+const See = () => <span className="inline-flex min-h-(--tall) w-min min-w-(--tall) shrink-0 items-center justify-center rounded-2xl border-2 border-wheat bg-white px-1 text-center leading-tight font-bold text-umber">내 글 보기</span>;
 const about = (who: Person, me: number) => who.id === me ? "내가 올린 글 모아 보기" : `${who.nick} 님이 올린 글과 친구 요청`;
 
 // 긴 이야기는 세 줄까지만 보이고, 더보기를 누르면 그 자리에서 나머지가 열린다. 줄 수는 화면 폭과 글자 크기에 따라 달라 그려진 높이로 잰다.
@@ -30,6 +30,9 @@ function Body({ text }: { text: string }) {
   );
 }
 
+// 글을 읽어 주는 버튼. 친구 요청 오른쪽에 둔다(사용자가 2026-12-31에 요청). 이야기방의 글은 AI에 보내지 않으므로 편지처럼 기기 음성으로 읽는다. 목소리로 올린 글에는 듣기 버튼이 따로 있다.
+const Read = ({ text }: { text: string | null }) => text ? <div className="contents [&>button]:min-w-(--tall) [&>button]:shrink-0 [&>button]:border-2 [&>button]:border-wheat [&>button]:bg-white [&>p]:w-full"><Listen personal speaker label="듣기" text={text} /></div> : null;
+
 // 방금 올린 글은 몇 분 전인지, 하루가 지난 글은 날짜로 보여준다.
 const ago = (at: number) => {
   const m = Math.max(0, Math.floor((Date.now() - at) / 60000));
@@ -46,10 +49,11 @@ export function Story({ post: p, me, onDone, named = false }: { post: PostView; 
     <article className="flex flex-col gap-3 px-5 py-4">
       {!named ? <p className="text-soft">{when}</p> : p.author.id && !p.author.admin ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href={`/people/${p.author.id}`} className="flex min-w-[min(7rem,100%)] flex-1 flex-wrap items-center justify-between gap-2" aria-label={about(p.author, me)}><span className="flex min-w-[min(7rem,100%)] flex-1 items-center gap-2.5">{who}</span>{mine ? <See /> : null}</Link>
+          <Link href={`/people/${p.author.id}`} className="flex min-w-[min(6.5rem,100%)] flex-1 flex-wrap items-center justify-between gap-2" aria-label={about(p.author, me)}><span className="flex min-w-[min(6.5rem,100%)] flex-1 items-center gap-2.5">{who}</span>{mine ? <See /> : null}</Link>
           {mine ? null : <AddNeighbor who={p.author} tie={p.tie} onDone={onDone} />}
+          <Read text={p.text} />
         </div>
-      ) : <div className="flex items-center gap-2.5">{who}</div>}
+      ) : <div className="flex flex-wrap items-center gap-2.5">{who}<Read text={p.text} /></div>}
       {p.prompt ? <p className="text-soft">이야깃거리 · {p.prompt}</p> : null}
       <div className="flex flex-col gap-2 text-[1.25rem] leading-normal text-ink">
         {p.text ? <Body text={p.text} /> : null}

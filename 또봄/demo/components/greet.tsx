@@ -34,8 +34,8 @@ export function Befriend({ who, tie, onDone }: { who: Person; tie: Tie; onDone: 
 
 // 이야기방에서는 인사말을 쓰지 않고 한 번에 요청한다. 받는 분이 어디서 보고 요청했는지 알 수 있게 정해 둔 인사가 함께 간다.
 const HELLO = "이야기방에서 글을 보고 반가워서 친구 요청을 드려요.";
-const CHIP = "inline-flex min-h-(--tall) shrink-0 items-center gap-1 rounded-2xl border-2 border-wheat bg-white px-3 font-bold text-umber active:bg-butter";
-// 목록에서 이름 옆에 붙는 작은 버튼이라, 이름이 줄지 않게 그림을 뺀다.
+const CHIP = "inline-flex min-h-(--tall) w-min min-w-(--tall) shrink-0 items-center justify-center rounded-2xl border-2 border-wheat bg-white px-1 text-center leading-tight font-bold text-umber active:bg-butter";
+// 목록에서 이름 옆에 붙는 작은 버튼이라, 이름이 줄지 않게 그림을 빼고 두 줄로 적는다. 오른쪽에 같은 크기의 듣기가 온다.
 export function AddNeighbor({ who, tie, onDone }: { who: Person; tie: Tie; onDone: () => Promise<unknown> }) {
   const { me } = useMe();
   const router = useRouter();
