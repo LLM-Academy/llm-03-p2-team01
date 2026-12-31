@@ -327,7 +327,14 @@ export async function dictation() {
   await btn(v, "다 말했어요").click();
   await v.getByText("이렇게 적었어요").waitFor();
   assert.equal(await box.inputValue(), "어 요즘 잠이 잘 안 와요 잠이 다들 어떻게 하세요 낮잠은 안 자요"); // 처음 말씀에 이어 붙인다
+  await v.getByText("글을 누르면 바로 고칠 수 있어요.").waitFor();
   await shot(v, "speech-done");
+  // 버튼을 따로 누르지 않고 적힌 글을 눌러 바로 고친다
+  assert.equal(await btn(v, "직접 고칠게요").count(), 0);
+  await box.click();
+  await box.evaluate((e) => e.setSelectionRange(e.value.length, e.value.length)); // 글 끝으로 가는 키는 맥과 윈도우가 달라 커서를 직접 놓는다
+  await v.keyboard.type(" 고쳤어요");
+  assert.ok((await box.inputValue()).endsWith("낮잠은 안 자요 고쳤어요"));
   await btn(v, "다음: 확인하기", true).click();
   await btn(v, "이야기 올리기", true).click();
   await v.getByRole("article").filter({ hasText: "낮잠은 안 자요" }).waitFor();

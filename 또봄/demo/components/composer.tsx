@@ -9,7 +9,8 @@ type Payload = { text: string; key: string };
 
 // 말하면 글자로 바뀌는 방식을 먼저 권한다. 목소리는 올리지 않고 글만 올린다.
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것은 처음 동의받을 때 알린다.
-// 화면을 내리지 않고 보낼 수 있게 쓰는 칸의 높이를 화면에 맞추고, 말로 쓴 편지를 확인할 때는 직접 고치기, 보내기, 지우고 다시만 둔다(사용자가 2026-12-31에 요청).
+// 화면을 내리지 않고 보낼 수 있게 쓰는 칸의 높이를 화면에 맞추고, 말로 쓴 편지를 확인할 때는 보내기와 지우고 다시만 둔다(사용자가 2026-12-31에 요청).
+// 편지와 이야기방(draft, pin)에서는 고치는 버튼 없이 적힌 글을 누르면 바로 고칠 수 있다(사용자가 2026-12-31에 요청).
 // fill: 쓰기 전에는 두 버튼이 할 일의 전부인 화면(편지, 이야기방 글쓰기, 이야깃거리)에서 버튼이 홈의 상자처럼 남는 자리를 가득 채운다(사용자가 2026-12-31에 요청). 아래에 함께 보여줄 것이 있으면 좌우로 놓고 남는 만큼만 키운다.
 // tidy: 말로 쓴 편지를 AI가 정리한다. 고치고 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
@@ -127,28 +128,29 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
     return (
       <>
         <Problem text={error} />
-      <div className={`grid grow auto-rows-fr gap-3 ${letter ? "" : "mb-5"} ${children ? "grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))]" : ""} [&_svg]:size-[min(5rem,10svh,20vw)] [&_svg]:shrink-0`}>
-        <button className={`btn main ${box}`} onClick={() => speak()}><Mic />{name("눌러서 말로 쓰기", "말씀을 글로 적어요")}</button>
-        <button className={`btn line ${box}`} onClick={() => setWriting(true)}><Pencil />{name("직접 작성할게요", "글자판으로 써요")}</button>
-      </div>
+        <div className={`grid grow auto-rows-fr gap-3 ${letter ? "" : "mb-5"} ${children ? "grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))]" : ""} [&_svg]:size-[min(5rem,10svh,20vw)] [&_svg]:shrink-0`}>
+          <button className={`btn main ${box}`} onClick={() => speak()}><Mic />{name("눌러서 말로 쓰기", "말씀을 글로 적어요")}</button>
+          <button className={`btn line ${box}`} onClick={() => setWriting(true)}><Pencil />{name("직접 작성할게요", "글자판으로 써요")}</button>
+        </div>
         {children}
       </>
     );
   }
   const twin = side && !writing && !text;
   const tight = !!draft || pin; // 쓰는 화면이 따로 있는 글쓰기와 댓글은 화면을 내리지 않아도 모두 보이게 한다
+  const direct = letter || tight; // 말로 쓴 글을 누르면 바로 고칠 수 있다
   const TWIN = `flex-col px-1! py-3! ${tight ? "min-h-36! gap-2! text-[1.1rem] [&>svg]:size-12" : "gap-1!"}`; // 쓰는 화면에서는 이 두 칸이 할 일의 전부라 크게 보여준다
   return (
     <>
     <div className={`card ${tight ? "gap-3! p-3!" : letter ? "gap-2! p-4!" : ""}`}>
       {writing || text ? (
         <label className="flex flex-col gap-2 font-bold"><span className={tight ? "sr-only" : undefined}>{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}</span>
-          <textarea className={`field font-normal ${tight ? "h-[clamp(5.2rem,calc(100svh-31.8rem),6.5rem)] resize-none px-3! py-2!" : letter ? "h-[clamp(5.2rem,calc(100svh-27.8rem),18rem)] resize-none px-3! py-2!" : ""}`} rows={4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
+          <textarea className={`field font-normal ${tight ? "h-[clamp(5.2rem,calc(100svh-31.8rem),6.5rem)] resize-none px-3! py-2!" : letter ? "h-[clamp(5.2rem,calc(100svh-27.8rem),18rem)] resize-none px-3! py-2!" : ""}`} rows={4} maxLength={limit} value={text} readOnly={(!writing && !direct) || sending} placeholder={placeholder} onFocus={() => { if (direct && !sending) setWriting(true); }} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
         </label>
       ) : null}
       {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
       {neat?.ai && !writing && text === neat.ai ? <p className="text-soft">뜻이 달라졌는지 읽어 보세요.</p> : null}
-      {letter && !writing && text ? <button className="btn line self-start" disabled={sending} onClick={() => setWriting(true)}>직접 고칠게요</button> : null}
+      {direct && !writing && text ? <p className="text-soft">글을 누르면 바로 고칠 수 있어요.</p> : null}
       <Problem text={error} />
       {tight && (writing || text.trim()) ? <button className="btn main big" disabled={disabled || sending} onClick={() => { if (!text.trim()) return setError("하고 싶은 말을 먼저 써 주세요."); if (!draft) return send(); stopSound(); draft.next(); }}>{sending ? busyLabel : action}</button> : null}
       {text.trim() ? (
@@ -159,7 +161,6 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
             <Listen personal text={text} label="들어 보기" />
             <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
             <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button>
-            {tight && !writing ? <button className="btn line" disabled={sending} onClick={() => setWriting(true)}>직접 고칠게요</button> : null}
           </div>}
         </>
       ) : twin ? (
