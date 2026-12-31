@@ -86,7 +86,12 @@ export async function meet() {
   await m.locator("#photo").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   // 밀거나 마우스 휠을 굴려 보일 곳을 맞춘다. 끝까지 밀어도 빈 곳은 보이지 않는다
   const frame = m.locator("[data-crop]");
-  const middle = async () => { const [f, i] = [await frame.boundingBox(), await m.getByAltText("고른 사진").boundingBox()]; assert.ok(i.x <= f.x + 1 && i.y <= f.y + 1 && i.x + i.width >= f.x + f.width - 1 && i.y + i.height >= f.y + f.height - 1, "사진 밖이 보임"); return (i.x + i.width / 2 - f.x) / f.width; };
+  // 테두리 안쪽과 사진을 한 번에 잰다. 따로 재면 그사이 화면이 움직일 수 있다
+  const middle = async () => {
+    const [f, i] = await frame.evaluate((e) => { const r = e.getBoundingClientRect(), p = e.querySelector("img").getBoundingClientRect(); return [{ x: r.x + e.clientLeft, y: r.y + e.clientTop, w: e.clientWidth, h: e.clientHeight }, { x: p.x, y: p.y, w: p.width, h: p.height }]; });
+    assert.ok(i.x <= f.x + 1 && i.y <= f.y + 1 && i.x + i.w >= f.x + f.w - 1 && i.y + i.h >= f.y + f.h - 1, "사진 밖이 보임");
+    return (i.x + i.w / 2 - f.x) / f.w;
+  };
   assert.ok(Math.abs(await middle() - 0.5) < 0.01);
   await frame.scrollIntoViewIfNeeded();
   const f = await frame.boundingBox();
