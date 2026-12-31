@@ -163,7 +163,22 @@ export async function daily() {
   const cheered = d.getByRole("article").filter({ hasText: "베란다 화분" });
   await cheered.getByRole("button", { name: "꽃 2송이", exact: true, pressed: false }).click(); // 예시 이웃 둘이 먼저 눌러 두었다
   await cheered.getByRole("button", { name: "꽃 3송이", exact: true, pressed: true }).waitFor();
+  // 화분 사진이 보이고, 크게 보면 넓고 낮은 화면에서도 닫기 버튼과 함께 다 보인다
+  const plant = cheered.getByAltText("베란다에 놓인 꽃 화분들");
+  await plant.scrollIntoViewIfNeeded();
+  await d.waitForFunction(() => document.querySelector('img[src="/story/flower.webp"]')?.naturalWidth === 1152);
+  await cheered.getByText("시연용 그림").waitFor();
   await shot(d, "memory-flower");
+  await cheered.getByRole("button", { name: /크게 보기/ }).click();
+  const [large, shut] = [d.getByRole("dialog").getByRole("img"), d.getByRole("dialog").getByRole("button", { name: "닫기" })];
+  for (const [width, height] of [[1280, 700], [390, 844]]) {
+    await d.setViewportSize({ width, height });
+    const [pic, close] = [await large.boundingBox(), await shut.boundingBox()];
+    assert.ok(pic.y >= 0 && pic.y + pic.height <= close.y && pic.width <= width, `${width}×${height}에서 화분 사진이 잘린다`);
+  }
+  await shot(d, "memory-plant-large");
+  await shut.click();
+  await d.getByRole("dialog").waitFor({ state: "detached" });
   await btn(cheered, "꽃 3송이", true).click();
   await cheered.getByRole("button", { name: "꽃 2송이", exact: true, pressed: false }).waitFor();
   assert.equal(await btn(cheered, "공유").count(), 0);
