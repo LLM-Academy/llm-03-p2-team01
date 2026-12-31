@@ -3,6 +3,7 @@ import { use, useEffect, useRef, useState } from "react";
 import JoinForm from "@/components/join-form";
 import { useMe } from "@/components/shell";
 import { NOT_HEARD, useDictation } from "@/components/speech";
+import { MIC } from "@/components/asr";
 import { api, markHere, message, Problem, readAloud, stopSound, useAction } from "@/components/ui";
 import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "@/lib/answer";
 import { ANY, BUDDY } from "@/lib/options";
@@ -121,7 +122,7 @@ export default function Onboarding({ searchParams }: { searchParams: Promise<{ n
     setSaying(true);
     if (navigator.userActivation?.hasBeenActive ?? true) { letGo(); return readAloud(text, end, { personal: true }); }
     if (!mic.current?.active) {
-      const opened = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => undefined);
+      const opened = await navigator.mediaDevices?.getUserMedia({ audio: MIC }).catch(() => undefined);
       if (mine !== turn.current) return opened?.getTracks().forEach((t) => t.stop());
       mic.current = opened;
     }

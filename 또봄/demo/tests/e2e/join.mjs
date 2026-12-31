@@ -150,7 +150,7 @@ export async function join() {
     Object.defineProperty(Navigator.prototype, "userActivation", { get: () => ({ hasBeenActive: false }) });
     const [speak, ask] = [speechSynthesis.speak, navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)];
     window.tracks = [];
-    navigator.mediaDevices.getUserMedia = async (x) => { const s = await ask(x); window.tracks.push(...s.getTracks()); return s; };
+    navigator.mediaDevices.getUserMedia = async (x) => { const s = await ask(x); window.tracks.push(...s.getTracks()); (window.echo ??= []).push(x.audio.echoCancellation); return s; };
     window.live = () => window.tracks.filter((t) => t.readyState === "live").length;
     speechSynthesis.speak = (u) => { if (window.live()) speak(u); else setTimeout(() => u.onerror?.(), 5); };
   });
@@ -161,6 +161,7 @@ export async function join() {
   const aloud = await l.evaluate(() => window.read);
   assert.ok(aloud.length === 2 && aloud[0].startsWith("반가워요, 봄이예요!") && aloud[1].includes("별명"), aloud.join(" / "));
   assert.equal(await l.evaluate(() => window.live()), 1); // 하나만 열어 두고 이어 쓴다
+  assert.deepEqual(await l.evaluate(() => window.echo), [false]); // 안드로이드가 통화 상태로 바뀌어 음량 버튼이 통화 음량을 조절하지 않게 한다
   await l.context().close();
   // 브라우저가 끝까지 소리를 막아도 눌러 달라고 하지 않고, 글로 묻고 바로 듣는다
   const m = await open(0);
