@@ -263,7 +263,8 @@ export async function join() {
   // 견본으로 해 보면 저장하지 않고 바로 확인된다
   await n.request.delete("/api/me/id");
   await n.goto("/verify");
-  await n.locator("#share").click(); await n.locator("#card").click(); await n.locator("#meet").click();
+  await n.locator("#share").click(); await n.locator("#card").click(); await btn(n, "내 근처, 나와 비슷한 이웃을 서로 소개 받을래요.").click();
+  await shot(n, "verify-meet");
   await btn(n, "동의하고 계속하기").click();
   await btn(n, "견본 신분증으로 해 보기").click();
   await n.getByText("뒷자리를 까맣게 가렸어요").waitFor({ timeout: 30_000 });
