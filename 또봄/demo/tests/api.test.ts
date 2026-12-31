@@ -3,13 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, bookLeft, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput } from "../lib/api.ts";
 import { fixOf, nickAnswer, nickOf, over65Of, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
 import { checkCare, kstTime, saveSteps } from "../lib/care.ts";
-import { helpFor, joined, mixHelp } from "../lib/buddy.ts";
-import { BOOK_MAX, draftOf } from "../lib/book.ts";
+import { asks, helpFor, joined, mixHelp } from "../lib/buddy.ts";
+import { draftOf } from "../lib/book.ts";
 import { backSpots } from "../lib/idcard.ts";
 import { choose } from "../lib/choose.ts";
 import { pickDay, TOPICS, welfareNow } from "../lib/daily.ts";
@@ -816,27 +816,33 @@ test("AI 캐릭터와의 대화는 동의한 회원만, 하루 쉰 번까지, �
   assert.equal(u(1)!.talk_at, null);
 });
 
-test("인생 이야기는 한 사람에 한 편이고 본인만 보고 남기고 지운다", () => {
+test("인생 이야기는 한 사람에 한 편이고 본인만 보고 지운다", () => {
   const page = (id: number) => call(id, "GET book").page;
   assert.deepEqual([page(1).shared, page(1).sample], [true, true]); // 가상 이야기
   assert.equal(page(2), null);
   status(401, () => call(999, "GET book"));
   status(403, () => call(9, "GET book")); // 운영자도 볼 수 없다
   status(404, () => call(2, "PATCH book", { shared: true }));
-  for (const text of ["", " ", "가".repeat(BOOK_MAX + 1)]) status(422, () => call(2, "POST book", { text }));
+  status(404, () => call(2, "POST book", { text: "아무 글" })); // 정리한 글은 서버만 저장한다
+  const keep = (old: string, text: string, covered: string[] = []) => keepBook(db, 2, old, { text, covered });
+  assert.equal(keep("", "저는 약속을 지켜요."), false); // 동의하지 않았다
+  call(2, "POST me/talk", { on: true });
+  assert.equal(keepBook(db, 2, "", null), false);
   assert.equal(bookLeft(db, getUser(db, 2)!).length, THEMES_ALL.length);
-  call(2, "POST book", { text: "저는 약속을 지켜요.", covered: ["지키며 살아온 것", "없는 주제"] });
+  assert.equal(keep("", "저는 약속을 지켜요.", ["지키며 살아온 것"]), true);
   assert.deepEqual(page(2), { text: "저는 약속을 지켜요.", shared: false, sample: false }); // 처음에는 나만 본다
   assert.deepEqual(bookLeft(db, getUser(db, 2)!), THEMES_ALL.filter((t) => t !== "지키며 살아온 것"));
   status(422, () => call(2, "PATCH book", {}));
   call(2, "PATCH book", { shared: true });
-  call(2, "POST book", { text: "저는 약속을 지켜요." }); // 두 번 눌러도 그대로다
+  assert.equal(keep("저는 약속을 지켜요.", "저는 약속을 지켜요."), true); // 새로 넣을 것이 없으면 그대로다
   assert.equal(page(2).shared, true);
-  call(2, "POST book", { text: "저는 약속을 지켜요. 산책을 좋아해요." });
+  assert.equal(keep("저는 약속을 지켜요.", "저는 약속을 지켜요. 산책을 좋아해요."), true);
   assert.equal(page(2).shared, false); // 글이 바뀌면 다시 고른다
   call(2, "DELETE book");
+  assert.equal(keep("저는 약속을 지켜요. 산책을 좋아해요.", "저는 약속을 지켜요. 산책을 좋아해요. 낚시도 해요."), false); // 정리하는 사이에 지우신 글을 되살리지 않는다
   assert.deepEqual([page(2), !!page(1)], [null, true]);
   call(1, "DELETE me");
+  assert.equal(keepBook(db, 1, "", { text: "떠난 뒤의 글", covered: [] }), false);
   assert.equal(one<{ n: number }>(db, "SELECT COUNT(*) n FROM book")!.n, 0);
 });
 
@@ -877,6 +883,9 @@ test("봄이의 대답은 질문으로 맺되 두 번 묻지 않는다", () => {
   assert.equal(joined("무엇을 잡으셨어요?", "누구와 타셨어요?"), "무엇을 잡으셨어요?");
   assert.equal(joined("편히 쉬세요.", ""), "편히 쉬세요.");
   assert.equal(joined(null, "누구와 타셨어요?"), "");
+  // 바로 앞에서 물었으면 또 묻지 않는다. 물어봐 달라고 하시거나 급한 말씀에는 묻는다
+  const after = (bomi: string, said: string) => [{ me: true, text: "공장에 다녔어요" }, { me: false, text: bomi }, { me: true, text: said }];
+  assert.deepEqual([asks([{ me: true, text: "심심해요" }], null), asks(after("고생하셨네요.", "네"), null), asks(after("어떤 일을 하셨어요?", "신발이요"), null), asks(after("어떤 일을 하셨어요?", "딴 거 물어봐 줘요"), null), asks(after("어떤 일을 하셨어요?", "가슴이 아파요"), "119")], [true, true, false, true, true]);
 });
 
 test("하루에 하나만 적던 복지 소식 기록을 지우지 않고 같은 날 둘을 적게 옮긴다", () => {

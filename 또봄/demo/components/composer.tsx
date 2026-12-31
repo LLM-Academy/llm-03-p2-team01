@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import Gate from "./gate";
 import { useDraft, useMe } from "./shell";
 import { useDictation } from "./speech";
-import { api, Listen, message, Problem, stopSound, useBackClose, WIDE } from "./ui";
+import { api, Listen, message, Problem, stopSound } from "./ui";
 
 type Payload = { text: string; key: string };
 
 // 말하면 글자로 바뀌는 방식을 먼저 권한다. 목소리는 올리지 않고 글만 올린다.
 // letter: 친구에게 보내는 편지. 글로만 보낸다. 말로 쓰면 목소리가 밖으로 나간다는 것은 처음 동의받을 때 알린다.
-// tidy: 말로 쓴 편지를 AI가 정리한다. 말씀하신 그대로도 남겨 두고, 보내는 것은 본인이 정한다. 동의를 따로 받는다.
+// 화면을 내리지 않고 보낼 수 있게 쓰는 칸의 높이를 화면에 맞추고, 말로 쓴 편지를 확인할 때는 직접 고치기, 보내기, 지우고 다시만 둔다(사용자가 2026-12-31에 요청).
+// tidy: 말로 쓴 편지를 AI가 정리한다. 고치고 보내는 것은 본인이 정한다. 동의를 따로 받는다.
 // brief: 친구 요청에 담는 짧은 인사에는 보내기, 다시 말하기, 직접 고치기만 보여준다.
 // side: 말로 쓰기와 직접 작성을 좌우로 나란히 놓는다(이야기방과 답장). 글자를 크게 키우면 위아래로 놓인다.
 // draft: 여러 단계 중 쓰는 단계에만 쓴다. 화면을 내리지 않아도 되게 쓰는 칸의 높이를 화면에 맞추고 버튼을 두 칸씩 놓는다. 글은 부른 쪽이 갖고 있어 앞뒤로 오가도 남고, 바로 올리지 않고 다음 단계로 넘긴다.
@@ -18,22 +19,6 @@ type Payload = { text: string; key: string };
 export const Mic = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="8" height="13" rx="4" fill="currentColor" /><path d="M5 12a8 8 0 0 0 16 0M13 20v3" /></svg>;
 
 const Pencil = () => <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>;
-
-// 편지를 보내기 전에 화면 가운데에 띄워 한 번 더 묻는다. 휴대폰 뒤로 가기로 닫으면 쓰던 편지로 돌아간다.
-function SendAsk({ onYes, onClose }: { onYes: () => void; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
-  const dismiss = useBackClose(true, onClose);
-  useEffect(() => { const d = box.current; d?.showModal(); return () => d?.close(); }, []);
-  return (
-    <dialog ref={box} aria-labelledby="send-title" onCancel={(e) => { e.preventDefault(); dismiss(); }} className="m-auto max-h-[92svh] w-[calc(100%-2.5rem)] max-w-md overflow-y-auto rounded-3xl bg-butter p-5 text-ink backdrop:bg-black/60">
-      <p id="send-title" className="mb-5 text-center text-[1.3rem] font-bold">답장은 한 번만 보낼 수 있어요. 이대로 보낼까요?</p>
-      <div className={WIDE}>
-        <button className="btn" onClick={() => { dismiss(); onYes(); }}>네, 보낼게요</button>
-        <button className="btn" onClick={dismiss}>더 고칠래요</button>
-      </div>
-    </dialog>
-  );
-}
 
 type Props = {
   audience?: string; action: string; onSend?: (p: Payload) => Promise<unknown>; draft?: { text: string; set: Dispatch<SetStateAction<string>>; next: () => void }; children?: React.ReactNode; pin?: boolean; placeholder?: string; disabled?: boolean; tidy?: boolean; brief?: boolean; letter?: boolean; limit?: number; side?: boolean;
@@ -55,7 +40,6 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
   const { me, refresh } = useMe();
   const [asking, setAsking] = useState(false);
   const agreed = useRef(false); // 동의가 저장되는 동안 다시 말하기를 눌러도 또 묻지 않는다
-  const [sure, setSure] = useState(false); // 편지는 한 번만 보낼 수 있어 보내기 전에 한 번 더 묻는다
   const [neat, setNeat] = useState<{ raw: string; ai: string | null }>();
   const [tidying, setTidying] = useState(false);
   // 다시 말하기: 새 말씀이 들어온 뒤에야 앞의 글을 바꾼다. 아무 말도 없으면 그대로 남는다.
@@ -141,26 +125,21 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
   const TWIN = `flex-col px-1! py-3! ${tight ? "min-h-36! gap-2! text-[1.1rem] [&>svg]:size-12" : "gap-1!"}`; // 쓰는 화면에서는 이 두 칸이 할 일의 전부라 크게 보여준다
   return (
     <>
-    {sure ? <SendAsk onYes={send} onClose={() => setSure(false)} /> : null}
-    <div className={`card ${tight ? "gap-3! p-3!" : ""}`}>
+    <div className={`card ${tight ? "gap-3! p-3!" : letter ? "gap-2! p-4!" : ""}`}>
       {writing || text ? (
         <label className="flex flex-col gap-2 font-bold"><span className={tight ? "sr-only" : undefined}>{writing ? "직접 쓰기" : neat?.ai && text === neat.ai ? "AI가 이렇게 정리했어요" : "이렇게 적었어요"}</span>
-          <textarea className={`field font-normal ${tight ? "h-[clamp(5.2rem,calc(100svh-31.8rem),6.5rem)] resize-none px-3! py-2!" : ""}`} rows={letter ? 8 : 4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
+          <textarea className={`field font-normal ${tight ? "h-[clamp(5.2rem,calc(100svh-31.8rem),6.5rem)] resize-none px-3! py-2!" : letter ? "h-[clamp(5.2rem,calc(100svh-27.8rem),18rem)] resize-none px-3! py-2!" : ""}`} rows={4} maxLength={limit} value={text} readOnly={!writing || sending} placeholder={placeholder} onChange={(e) => { setText(e.target.value); if (tight) setError(""); }} />
         </label>
       ) : null}
       {neat && !neat.ai && !writing && text ? <p role="status" className="text-soft">지금은 AI가 정리하지 못해서 말씀하신 그대로 적었어요.</p> : null}
-      {neat?.ai && !writing && text ? (
-        <>
-          {text === neat.ai ? <p className="text-soft">뜻이 달라진 곳은 없는지 읽어 보세요.</p> : null}
-          <button className="btn plain self-start" disabled={sending} onClick={() => setText(text === neat.ai ? neat.raw.slice(0, 500) : neat.ai!)}>{text === neat.ai ? "말한 그대로 보기" : "정리한 글로 보기"}</button>
-        </>
-      ) : null}
+      {neat?.ai && !writing && text === neat.ai ? <p className="text-soft">뜻이 달라졌는지 읽어 보세요.</p> : null}
+      {letter && !writing && text ? <button className="btn line self-start" disabled={sending} onClick={() => setWriting(true)}>직접 고칠게요</button> : null}
       <Problem text={error} />
       {tight && (writing || text.trim()) ? <button className="btn main big" disabled={disabled || sending} onClick={() => { if (!text.trim()) return setError("하고 싶은 말을 먼저 써 주세요."); if (!draft) return send(); stopSound(); draft.next(); }}>{sending ? busyLabel : action}</button> : null}
       {text.trim() ? (
         <>
           {audience ? <p className="font-semibold text-soft">{audience}</p> : null}
-          {draft || pin ? null : <button className="btn main big" disabled={disabled || sending} onClick={letter ? () => setSure(true) : send}>{sending ? busyLabel : action}</button>}
+          {draft || pin ? null : <button className="btn main big" disabled={disabled || sending} onClick={send}>{sending ? busyLabel : action}</button>}
           {letter ? null : brief ? <button className="btn line" disabled={sending} onClick={() => speak(true)}>다시 말하기</button> : <div className={tight ? "grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3 [&>.btn]:px-1!" : "flex flex-wrap gap-3"}>
             <Listen text={text} label="들어 보기" />
             <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
@@ -174,10 +153,10 @@ function Writer({ audience, action, onSend, placeholder = "여기에 써 주세�
           <button className={`btn line ${TWIN}`} onClick={() => setWriting(true)}><Pencil />직접 작성할게요</button>
         </div>
       ) : <button className={`btn ${tight ? "line" : "main"}`} onClick={() => speak()}><Mic />{brief ? "눌러서 말하기" : "눌러서 말로 쓰기"}</button>}
-      {writing || twin || (tight && text.trim()) ? null : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
+      {writing || twin || (tight && text.trim()) ? null : letter && text ? <button className="btn line" disabled={sending} onClick={() => { setText(""); setNeat(undefined); setWriting(false); }}>지우고 다시</button> : <button className="btn line" onClick={() => setWriting(true)}>{text ? "직접 고칠게요" : "직접 작성할게요"}</button>}
     </div>
-    {/* 편지는 흰 칸 아래에 세 버튼을 나란히 둔다. */}
-    {letter && text.trim() ? (
+    {/* 편지를 직접 쓸 때는 흰 칸 아래에 세 버튼을 나란히 둔다. */}
+    {letter && writing && text.trim() ? (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(4.2rem,100%),1fr))] gap-2 [&>.btn]:px-1! [&>.btn]:leading-tight [&>p]:col-span-full">
         <Listen text={text} label="들어 보기" className="line gap-1!" />
         <button className="btn line" disabled={sending} onClick={() => speak()}>이어서 말하기</button>
