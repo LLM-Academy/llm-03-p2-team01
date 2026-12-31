@@ -51,6 +51,7 @@ export async function meet() {
   await btn(w, "다음 이웃").click();
   await w.getByText("2 / 3").waitFor();
   await w.getByText("시연용", { exact: true }).waitFor();
+  for (const n of [2, 4, 5]) assert.equal((await w.request.get(`/neighbor/${n}.webp`)).status(), 200, `이웃 사진 ${n}`);
   for (const n of ["grandma", "grandpa"]) assert.equal((await w.request.get(`/character/${n}.webp`)).status(), 200, n);
   const under = async () => { const b = await btn(w, "친구 요청").boundingBox(); return b.y + b.height - (await w.getByRole("navigation", { name: "주요 메뉴" }).boundingBox()).y; };
   // 화살표는 카드의 양옆 한가운데에 있고, 친구 요청은 한 줄을 채운다. 숨기기와 신고·차단은 두지 않는다
