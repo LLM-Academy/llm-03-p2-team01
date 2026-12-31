@@ -1,14 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Composer from "@/components/composer";
 import Gate from "@/components/gate";
 import MemoryPicture from "@/components/memory-picture";
-import { Camera } from "@/components/camera";
 import { Pinned } from "@/components/pinned";
 import { useDraft, useMe } from "@/components/shell";
 import { LIST, Story } from "@/components/story";
 import { api, Listen, Loading, Problem, useAction, useApi, useBackClose, type PostView } from "@/components/ui";
+import { Note, Photos } from "@/components/write-art";
 import type { Topic } from "@/lib/daily";
 import type { Last } from "@/lib/room";
 import { shrink } from "@/lib/shrink";
@@ -35,7 +35,17 @@ const Steps = ({ step }: { step: number }) => (
     </ol>
   </div>
 );
-const BIG = "min-h-[clamp(6rem,calc((100svh-19.5rem)/2),9rem)]! flex-col gap-2! text-[max(19px,min(1.25rem,7vw))]"; // 첫 단계에서 고르는 두 칸
+// 첫 단계에서 고르는 두 칸. 왼쪽에 그림, 오른쪽에 이름과 짧은 설명을 둔다.
+const PICK = "w-full min-h-[clamp(6.5rem,calc((100svh-18rem)/2),9rem)]! justify-start! gap-3! rounded-3xl! border-2 px-3! text-left! text-ink!";
+const Pick = ({ art, name, note }: { art: ReactNode; name: string; note: string }) => (
+  <>
+    <span className="grid h-[clamp(4.8rem,calc((100svh-22rem)/2),7rem)] w-[44%] shrink-0 place-items-center rounded-2xl bg-butter p-2">{art}</span>
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="text-[max(19px,min(1.25rem,7vw))] leading-tight font-extrabold">{name}</span>
+      <span className="text-[max(19px,.95rem)] leading-snug font-normal">{note}</span>
+    </span>
+  </>
+);
 // 한 화면에 한 가지씩 세 단계로 올린다. 보통 크기의 휴대폰에서는 단계마다 화면을 내리지 않아도 모두 보이게 한다. 앞 단계로 돌아가도 고른 사진과 쓴 글이 남는다.
 // 사진은 골라도, 고르지 않아도 된다. 이야기는 한마디라도 있어야 이웃이 말을 걸 수 있다.
 function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
@@ -77,7 +87,7 @@ function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
         <>
           {photo("max-h-[clamp(6rem,calc(100svh-32rem),16rem)]")}
           <div className={pic ? "grid grid-cols-[repeat(auto-fit,minmax(min(7.4rem,100%),1fr))] gap-3" : "contents"}>
-          <label className={`btn ${pic ? "line px-2!" : `main ${BIG}`} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral`}>{pic ? null : <Camera className="size-[clamp(2.4rem,8svh,4rem)] shrink-0" />}{pic ? "다른 사진 고르기" : "사진 찍기·고르기"}
+          <label className={`btn ${pic ? "line px-2!" : `main border-bark ${PICK}`} cursor-pointer has-focus-visible:outline-4 has-focus-visible:outline-coral`}>{pic ? "다른 사진 고르기" : <Pick art={<Photos className="size-full" />} name="사진 찍기·고르기" note="사진과 함께 이야기해요" />}
             <input id="snap" type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) choose(f); }} />
           </label>
           {pic ? <button className="btn line px-2!" disabled={busy} onClick={() => { sent.current = null; setPic(undefined); }}>사진 빼기</button> : null}
@@ -89,7 +99,7 @@ function Upload({ onDone }: { onDone: () => Promise<unknown> }) {
               <p>다른 분이 나온 사진은 그분께 먼저 여쭤봐 주세요.</p>
               <Pinned><button className="btn main w-full" disabled={busy} onClick={() => act(async () => go(2))}>다음: 이야기 쓰기</button></Pinned>
             </>
-          ) : <button className={`btn line ${BIG}`} disabled={busy} onClick={() => act(async () => go(2))}><svg aria-hidden="true" viewBox="0 0 26 26" className="size-[clamp(2rem,6svh,3rem)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22l1.500-6L17 4.500l4.500 4.500L10 20.500zM14 7.500l4.500 4.500" /></svg>사진 없이 쓰기</button>}
+          ) : <button className={`btn line ${PICK}`} disabled={busy} onClick={() => act(async () => go(2))}><Pick art={<Note className="size-full" />} name="사진 없이 쓰기" note="이야기만 들려주세요" /></button>}
         </>
       ) : step === 2 ? (
           <Composer side fill action="다음: 확인하기" draft={{ text, set: setText, next: () => go(3) }} />

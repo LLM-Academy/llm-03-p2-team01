@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, readableMedia, session, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput, voiceInput, VOICE_LIMIT } from "../lib/api.ts";
+import { addId, addSnap, ApiError, bookInput, bookLeft, keepBook, BOOK_LIMIT, restore, score, snapshot, getUser, handle, join, newsRead, readableMedia, session, setNewsRead, setPhoto, sortInput, talked, talkInput, TALK_LIMIT, tidyInput, voiceInput, VOICE_LIMIT } from "../lib/api.ts";
 import { fixOf, nickAnswer, nickOf, over65Of, storeOf, wants } from "../lib/answer.ts";
 import { regionOf } from "../lib/region.ts";
 import { GUEST_LIMIT, THEMES as THEMES_ALL } from "../lib/options.ts";
@@ -613,6 +613,13 @@ test("복지 소식 알리미의 새 소식은 편지함 숫자에 세고, 대�
   assert.ok(call(1, "GET welfare").items.every((w: { unread: boolean; url: string }) => w.unread && w.url.startsWith("https://")));
   call(1, "POST welfare/read");
   call(1, "POST welfare/read"); // 두 번 열어도 괜찮다
+  // 읽은 소식을 브라우저에 적어 두면 다른 서버에서도 읽은 것으로 보이고, 적힌 것이 없으면 모두 새 소식이다
+  const read = newsRead(db, 1);
+  assert.deepEqual([...read].sort(), sent.map((w) => w.id).sort());
+  setNewsRead(db, 1, []);
+  assert.equal(call(1, "GET mailbox").welfare.unread, sent.length);
+  setNewsRead(db, 1, [...read, "이상한 값", "x".repeat(99)]);
+  assert.deepEqual([newsRead(db, 1).length, call(1, "GET mailbox").welfare.unread], [read.length, 0]);
   assert.deepEqual([call(1, "GET mailbox").welfare.unread, letters(1), letters(2)], [0, one1 - sent.length, two]);
   status(404, () => call(1, "POST welfare", { text: "안녕하세요" })); // 답장은 보낼 수 없다
   assert.deepEqual(welfareNow(Date.parse("2026-12-24T08:59:59+09:00")), []); // 보낼 때가 되기 전에는 없다

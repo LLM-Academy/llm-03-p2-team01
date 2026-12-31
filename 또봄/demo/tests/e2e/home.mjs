@@ -64,6 +64,60 @@ export async function news() {
   assert.equal(await t.getByRole("article").count(), 10);
   await shot(t, "scam");
   await t.close();
+  await popup(d);
   assert.equal(await d.getByRole("link", { name: /안부 알림|자녀 연락처/ }).count(), 0);
   ok("사기 조심");
+}
+
+// 홈에 들어올 때마다 뜨는 팝업. '확인'은 이번만, '오늘 하루 보지 않음'은 그날 하루 닫는다
+async function popup(d) {
+  const p = await d.context().newPage();
+  const box = p.getByRole("dialog", { name: /사기 조심/ });
+  const menu = p.getByRole("navigation", { name: "주요 메뉴" });
+  const again = async () => {
+    await menu.getByRole("link", { name: "설정" }).click();
+    await p.waitForURL(/settings/);
+    await menu.getByRole("link", { name: "홈" }).click();
+    await p.getByRole("region", { name: "사기 조심" }).waitFor();
+  };
+  await p.clock.install({ time: new Date("2027-01-04T10:00:00+09:00") });
+  await p.goto("/scam");
+  await p.getByRole("article").first().waitFor();
+  const kinds = await p.getByRole("article").getByRole("heading").allTextContents();
+  await p.evaluate(() => localStorage.setItem("ttobom-scam-closed", "2020-01-01"));
+  await p.goto("/");
+  await box.waitFor();
+  const kind = async () => (await box.locator("#scam-kind").textContent()).replace("사기 조심 · ", "");
+  const first = await kind();
+  await p.evaluate(() => document.fonts.ready);
+  await shot(p, "scam-popup");
+  await p.setViewportSize({ width: 320, height: 700 });
+  assert.ok(await box.evaluate((e) => e.scrollWidth <= e.clientWidth && [...e.querySelectorAll("button")].every((b) => b.getBoundingClientRect().height >= 48)), "320px에서 팝업이 넘치거나 버튼이 48px보다 작다");
+  await shot(p, "scam-popup-320");
+  await p.setViewportSize({ width: 390, height: 844 });
+  // 확인: 닫히지만 홈에 다시 오면 같은 내용이 또 뜬다
+  await box.getByRole("button", { name: "확인" }).click();
+  await box.waitFor({ state: "detached" });
+  await again();
+  await box.waitFor();
+  assert.equal(await kind(), first);
+  // 휴대폰 뒤로 가기는 홈을 떠나지 않고 팝업만 닫는다
+  await p.evaluate(() => history.back());
+  await box.waitFor({ state: "detached" });
+  assert.equal(new URL(p.url()).pathname, "/");
+  // 오늘 하루 보지 않음: 그날은 다시 뜨지 않고, 다음 날 다음 내용으로 뜬다
+  await again();
+  await box.getByRole("button", { name: "오늘 하루 보지 않음" }).click();
+  await box.waitFor({ state: "detached" });
+  await again();
+  assert.equal(await box.count(), 0);
+  await p.reload();
+  await p.getByRole("region", { name: "사기 조심" }).waitFor();
+  assert.equal(await box.count(), 0);
+  await p.clock.setSystemTime(new Date("2027-01-05T00:01:00+09:00"));
+  await again();
+  await box.waitFor();
+  assert.equal(await kind(), kinds[(kinds.indexOf(first) + 1) % kinds.length]);
+  await p.close();
+  ok("사기 조심 팝업");
 }

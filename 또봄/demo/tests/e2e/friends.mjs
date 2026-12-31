@@ -27,7 +27,7 @@ export async function friends(s) {
   const names = await list.locator("li b").allTextContents();
   assert.ok(names.length > 1);
   assert.deepEqual(names, [...names].sort((x, y) => x.localeCompare(y, "ko")));
-  const total = await list.getByText(`친구|${names.length}명`, { exact: true }).boundingBox();
+  const total = await list.getByText(`친구 ${names.length}명`, { exact: true }).boundingBox();
   assert.ok(total.y > (await a.locator("main").getByText("친구 요청", { exact: true }).boundingBox()).y && total.y < (await list.getByRole("listitem").first().boundingBox()).y, "친구 수 자리");
   await shot(a, "friends-name");
   ok("박금자 혼자서 받은 친구 요청 수락, 친구 수와 가나다순 목록");
@@ -36,14 +36,14 @@ export async function friends(s) {
   const n = await open(0);
   assert.equal((await n.request.post("/api/members", { data: { nick: "새내기", over65: true, interests: ["산책"] } })).status(), 200);
   await n.goto("/friends");
-  await n.getByText("친구|0명", { exact: true }).waitFor();
+  await n.getByText("친구 0명", { exact: true }).waitFor();
   await shot(n, "friends-zero");
 
   // 추천은 친구 탭이 아니라 새 이웃 만나기에서만 보여 준다
   assert.equal(await a.getByText("추천 친구").count(), 0);
   await a.goto("/meet");
-  await a.getByText("1 / 3").waitFor();
-  await a.getByRole("article").filter({ hasText: "정호 님" }).filter({ hasText: "나와 같은 점 3개" }).waitFor();
+  await a.getByRole("article", { name: /3명 중 1번째/ }).waitFor();
+  await a.getByRole("article").filter({ hasText: "정호 님" }).getByRole("list", { name: "관심사" }).waitFor();
   await btn(a, "친구 요청").click();
   assert.equal(await a.getByText(/예시|아는 분/).count(), 0);
   await a.getByText("정호 님께 친구 요청을 보냈어요").waitFor();
@@ -61,6 +61,8 @@ export async function friends(s) {
   await shot(b, "friends-plain");
   await btn(b, "친구 할래요").click();
   await b.getByText("박금자 님과 친구가 됐어요.").waitFor();
+  // 둘째 사람부터 이름이 시작하는 자리에 짧은 선이 있다
+  assert.deepEqual(await b.getByRole("region", { name: "친구 목록" }).locator("li").evaluateAll((all) => all.map((e) => { const s = getComputedStyle(e, "::before"); return s.content === "none" ? null : [s.height, Math.abs(parseFloat(s.left) - (e.querySelector("b").getBoundingClientRect().left - e.getBoundingClientRect().left)) < 2]; }).filter((x, i) => i ? x?.[0] !== "1px" || !x[1] : x)), []);
   await shot(b, "friends-list");
   await b.getByRole("listitem").filter({ hasText: "박금자 님" }).getByRole("link", { name: "편지함 열기" }).click();
   await b.waitForURL(/letters\/\d/);

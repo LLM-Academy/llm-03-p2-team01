@@ -1,5 +1,6 @@
 "use client";
 import HomeTabs from "@/components/home-tabs";
+import ScamPopup from "@/components/scam-popup";
 import ScamTicker from "@/components/scam-ticker";
 import { useMe } from "@/components/shell";
 import { api, Loading, Problem, useAction, useApi } from "@/components/ui";
@@ -15,6 +16,7 @@ export default function Today() {
   if (!data) return <Loading error={error} reload={reload} />;
   return (
     <>
+      {/* 안부를 여쭙는 동안에는 가리지 않게 사기 조심 팝업을 띄우지 않는다 */}
       {data.care?.alert?.status === "asked" ? (
         <section role="alert" className="flex flex-col gap-3 bg-coral p-5 text-white">
           <h2>{me.nick} 님, 오늘 괜찮으세요?</h2>
@@ -22,7 +24,7 @@ export default function Today() {
           <button className="btn bg-white text-coral" disabled={care.busy} onClick={() => care.act(async () => { await api("POST", "care/ok", {}); await reload(); })}>네, 괜찮아요</button>
           <Problem text={care.error} />
         </section>
-      ) : null}
+      ) : <ScamPopup />}
       <div className="page gap-4! pt-1!">
         <h1 className="sr-only">홈</h1>
         <HomeTabs admin={me.admin} />

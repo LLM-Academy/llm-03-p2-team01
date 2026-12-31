@@ -101,6 +101,13 @@ export async function start() {
     await new Promise((r) => setTimeout(r, 250));
   }
   browser = await chromium.launch({ channel: "chrome", args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+  // 홈의 사기 조심 팝업이 다른 검사를 가리지 않게 '오늘 하루 보지 않음'을 누른 기기로 한다. 이미 적힌 날짜는 그대로 둔다
+  const make = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const ctx = await make(opts);
+    await ctx.addInitScript(() => { try { if (!localStorage.getItem("ttobom-scam-closed")) localStorage.setItem("ttobom-scam-closed", new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" })); } catch {} });
+    return ctx;
+  };
 }
 
 export async function stop() {

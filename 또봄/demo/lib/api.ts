@@ -468,6 +468,14 @@ type Ctx = { db: DB; me: User; id: number; b: Body };
 const admin = (me: User) => (me.role === "admin" ? undefined : fail(403, "운영자만 볼 수 있어요."));
 const member = (me: User) => (me.role === "member" ? undefined : fail(403, "회원 계정으로 이용해 주세요."));
 
+// 시연용 배포는 서버가 여러 대라 읽은 소식을 브라우저에도 적어 둔다(lib/http.ts). 브라우저에 적힌 것과 똑같이 맞춰, 같은 가상 회원을 쓰는 다른 사람이 읽은 것과 섞이지 않게 한다.
+const NEWS_ID = /^[\w-]{1,60}$/;
+export const newsRead = (db: DB, id: number) => all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=? ORDER BY at DESC, news LIMIT 60", id).map((r) => r.news);
+export function setNewsRead(db: DB, id: number, news: string[]) {
+  run(db, "DELETE FROM welfare_reads WHERE user_id=?", id);
+  for (const n of news.slice(0, 60)) if (NEWS_ID.test(n)) run(db, "INSERT OR IGNORE INTO welfare_reads (user_id, news, at) VALUES (?,?,?)", id, n, Date.now());
+}
+
 // 복지 소식 알리미가 보낸 소식과 아직 보지 않았는지
 const welfare = (db: DB, me: User) => {
   const seen = new Set(all<{ news: string }>(db, "SELECT news FROM welfare_reads WHERE user_id=?", me.id).map((r) => r.news));
