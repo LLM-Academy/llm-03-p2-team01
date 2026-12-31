@@ -5,7 +5,7 @@ export const STEP_LIMIT = 10;
 export const ASK_HOUR = 20;
 export const WAIT_MS = 2 * 3_600_000;
 
-export type Care = { user_id: number; on_: number; name: string; phone: string };
+export type Care = { user_id: number; on_: number; name: string; phone: string; book_at: number | null; book_due: number | null; book_msg: string | null };
 type Alert = { id: number; user_id: number; day: string; steps: number; status: "asked" | "ok" | "sent"; asked_at: number; sent_at: number | null; message: string | null };
 
 export const kstTime = (day: string, hour: number) => Date.parse(`${day}T00:00:00Z`) + (hour - 9) * 3_600_000;
@@ -45,4 +45,31 @@ export function careView(db: DB, uid: number, now = Date.now()) {
     steps: stepsOn(db, uid, day),
     alert: a ? { status: a.status, steps: a.steps, message: a.message } : null,
   };
+}
+
+// 나의 인생 이야기를 일주일마다 등록한 자녀 번호로 보낸다(사용자가 2026-12-31에 요청). 본인이 따로 동의했을 때만 하며, 보낼 때마다 다시 여쭙지 않는다.
+// 안부 알림과 같이 문자 문구만 만든다. 실제로 보내려면 문자 발송 업체와 정해진 시각에 이 함수를 부르는 서버가 필요하다.
+export const BOOK_HOUR = 10; // 가정
+const bookDue = (now: number) => kstTime(kstDay(now + 7 * DAY), BOOK_HOUR);
+const weekly = (db: DB, uid: number) => one<Care>(db, "SELECT * FROM care WHERE user_id=? AND on_=1 AND book_at IS NOT NULL", uid);
+// 인생 이야기를 받을 자녀. 보내지 않으면 null이다.
+export const bookTo = (db: DB, uid: number) => weekly(db, uid)?.name ?? null;
+export function setWeekly(db: DB, uid: number, on: boolean, now = Date.now()) {
+  if (on && weekly(db, uid)) return true;
+  return !!run(db, "UPDATE care SET book_at=?, book_due=?, book_msg=NULL WHERE user_id=? AND on_=1", on ? now : null, on ? bookDue(now) : null, uid).changes;
+}
+export function checkBook(db: DB, uid: number, now = Date.now()) {
+  const c = weekly(db, uid);
+  if (!c || now < c.book_due!) return;
+  const text = one<{ text: string }>(db, "SELECT text FROM book WHERE user_id=?", uid)?.text;
+  // 글이 없거나 지난번에 보낸 것과 같으면 이번 주는 보내지 않는다.
+  const fresh = text && !c.book_msg?.endsWith(`\n\n${text}`);
+  const nick = one<{ nick: string }>(db, "SELECT nick FROM users WHERE id=?", uid)!.nick;
+  // 시연에서 시간을 앞당겨도 다음에 보내는 날은 오늘부터 센다
+  run(db, "UPDATE care SET book_due=?, book_msg=? WHERE user_id=?", bookDue(Math.min(now, Date.now())), fresh ? `[또봄] ${nick}님이 들려주신 인생 이야기예요. AI가 말씀을 정리한 글이라 틀린 곳이 있을 수 있어요.\n\n${text}` : c.book_msg, uid);
+}
+const dayName = (at: number) => new Date(at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "long" });
+export function weeklyView(db: DB, uid: number) {
+  const c = weekly(db, uid);
+  return { on: !!c, next: c ? dayName(c.book_due!) : "", message: c?.book_msg ?? null, written: !!one(db, "SELECT 1 FROM book WHERE user_id=?", uid) };
 }

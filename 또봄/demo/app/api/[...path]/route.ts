@@ -2,8 +2,9 @@ import { cookies } from "next/headers";
 import { after, type NextRequest } from "next/server";
 import { ApiError, bookInput, keepBook, bookLeft, getUser, handle, join, session, sortInput, talked, talkInput, tidyInput, voiceInput } from "@/lib/api";
 import { draft } from "@/lib/book";
-import { dropBook, pullBook, pushBook } from "@/lib/book-store";
+import { dropBook, pullBook, pushBook, setStore } from "@/lib/book-store";
 import { chat } from "@/lib/buddy";
+import { bookTo } from "@/lib/care";
 import { DEMO_USERS, getDb, resetDb } from "@/lib/db";
 import { dropMember, saveEdited, saveJoined } from "@/lib/members";
 import { savePhoto, saveVoice, sendMedia } from "@/lib/files";
@@ -31,7 +32,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     const enter = async (id: number) => (await cookies()).set(COOKIE, String(id), { httpOnly: true, sameSite: "lax", path: "/", secure: OPEN });
     const key = `${req.method} ${at}`;
     if (key === "GET session") after(() => refreshWelfare()); // 대답을 보낸 뒤에 받는다
-    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
+    if (key === "GET session") return Response.json(DEMO ? { ...session(db, await currentUser()), open: OPEN } : { open: false, idOff: false, storing: false, me: null, unread: { news: 0, letters: 0, requests: 0 }, users: [] });
     if (["POST demo/enter", "POST demo/reset", "POST members"].includes(key)) {
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
@@ -72,14 +73,26 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       const input = bookInput(db, me, body);
       const text = await draft(input);
       await pullBook(db, me!.id); // 정리하는 사이에 다른 서버에서 지우거나 고치셨을 수 있다
-      return Response.json({ kept: keepBook(db, me!.id, input.old, text) && await pushBook(db, me!.id) });
+      return Response.json({ kept: keepBook(db, me!.id, input.old, text) && await pushBook(db, me!.id), to: bookTo(db, me!.id) });
     }
     if (key === "POST ai/tidy") return Response.json({ text: await tidy(tidyInput(db, await currentUser(), body), body.letter === true) });
     const me = await currentUser();
     if (me && key === "DELETE me") { await mineOnly(me.id); await dropMember(me.id); }
+    if (me && path[0] === "care") {
+      await mineOnly(me.id); // 자녀에게 보낼 인생 이야기가 함께 나온다
+      await pullBook(db, me.id).catch(() => {}); // 불러오지 못해도 안부 알림은 쓰실 수 있게 한다
+    }
     if (me && at === "book") {
       await mineOnly(me.id);
       if (key === "DELETE book") await dropBook(me.id); else await pullBook(db, me.id);
+    }
+    // 번호만 아는 다른 브라우저가 바깥에 둔 정보를 고치거나 지우지 못하게 한다
+    if (me && (key === "POST me/store" || (key === "PATCH me" && me.store_at))) await mineOnly(me.id);
+    if (me && key === "POST me/store") {
+      if (typeof body.on !== "boolean") throw new ApiError(422, "보관할지 다시 골라 주세요.");
+      await setStore(db, me.id, body.on);
+      await keep(me.id);
+      return Response.json({ ok: true });
     }
     const out = handle(db, me, req.method, path, body);
     if (me && key === "PATCH book" && !(await pushBook(db, me.id))) throw new ApiError(503, "지금은 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");

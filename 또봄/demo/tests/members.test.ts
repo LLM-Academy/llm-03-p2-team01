@@ -31,7 +31,7 @@ beforeEach(() => {
   process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
   db = openDb(":memory:");
 });
-const add = async (nick: string) => { const id = join(db, { nick, interests: ["노래"], relation: ["말벗"], gu: "해운대구", over65: true }); await saveJoined(db, id, nick); return id; };
+const add = async (nick: string) => { const id = join(db, { nick, interests: ["노래"], relation: ["말벗"], gu: "해운대구", over65: true, store: true }); await saveJoined(db, id, nick); return id; };
 const nick = (id: number) => getUser(db, id)!.nick;
 
 test("가입 정보 다섯 가지만 쌓고, 비밀 키는 apikey로만 보낸다", async () => {

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/shell";
 import { api, Confirm, Listen, Loading, Problem, useAction, useApi, useBackClose } from "@/components/ui";
@@ -17,26 +18,35 @@ const Sheet = ({ page }: { page: Page }) => (
 // 지우기와 자녀에게 보여주기는 맨 아래 버튼 안에 둔다.
 export default function Book() {
   const { me } = useMe();
-  const { data, error, reload } = useApi<{ page: Page | null }>("book");
+  const { data, error, reload } = useApi<{ page: Page | null; to: string | null }>("book");
   const { busy, error: problem, act } = useAction();
   const [view, setView] = useState<"manage" | "child" | null>(null);
   const close = useBackClose(view !== null, () => setView(null));
   if (me.admin) return <div className="page"><h1>나의 인생 이야기</h1><p>회원 계정에서 쓸 수 있어요.</p></div>;
   if (!data) return <Loading error={error} reload={reload} />;
-  const { page } = data;
+  const { page, to } = data; // to는 일주일마다 이 글을 받는 자녀다
   if (page && view === "child") return (
     <div className="page">
-      <p className="rounded-2xl bg-honey p-4 font-bold text-umber">미리보기예요. 자녀에게 실제로 보내지 않아요.</p>
+      <p className="rounded-2xl bg-honey p-4 font-bold text-umber">미리보기예요. 시연이라 실제로 보내지 않아요.</p>
       <h1>{me.nick} 님의 인생 이야기</h1>
-      {page.shared ? <Sheet page={page} /> : <p>아직 자녀에게 보여주기를 고르지 않으셨어요.</p>}
+      {page.shared || to ? <Sheet page={page} /> : <p>아직 자녀에게 보여주기를 고르지 않으셨어요.</p>}
     </div>
   );
   if (page && view === "manage") return (
     <div className="page">
       <h1>지우기·자녀에게 보여주기</h1>
       <section aria-label="자녀에게 보여주기" className="card">
+        {to ? (
+          <>
+            <p role="status" className="font-bold">일주일마다 {to}에게 보내고 있어요.</p>
+            <Link href="/care" className="btn line">자녀 안부 알림에서 바꾸기</Link>
+          </>
+        ) : (
+        <>
         <p role="status" className="font-bold">{page.shared ? "자녀에게 보여주기로 고르셨어요." : "지금은 나만 볼 수 있어요."}</p>
         <button className={`btn ${page.shared ? "line" : "main"}`} disabled={busy} onClick={() => act(async () => { await api("PATCH", "book", { shared: !page.shared }); await reload(); })}>{page.shared ? "나만 볼게요" : "자녀에게 보여줄게요"}</button>
+        </>
+        )}
         <button className="btn line" onClick={() => setView("child")}>자녀가 볼 화면 미리보기</button>
         <Problem text={problem} />
       </section>

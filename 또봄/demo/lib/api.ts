@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { type Draft, keepable, themesIn } from "./book.ts";
-import { careView, checkCare, kstTime, mySteps, saveSteps } from "./care.ts";
+import { bookTo, careView, checkBook, checkCare, kstTime, mySteps, saveSteps, setWeekly, weeklyView } from "./care.ts";
 import { CHECKED, DAILY, TOPICS, pickDay, welfareNow } from "./daily.ts";
 import { all, DAY, DEMO_USERS, insert, kstDay, MEDIA_DIR, one, run, type DB } from "./db.ts";
 import { nextDelivery } from "./letters.ts";
@@ -25,7 +25,7 @@ const fail = (status: number, message: string): never => {
 
 export type User = {
   id: number; cohort: string; role: string; status: string; nick: string; interests: string; relation: string | null;
-  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
+  gu: string | null; show_gu: number; recommend: number; photo_id: number | null; speech_at: number | null; tidy_at: number | null; tidy_chat_at: number | null; comment_at: number | null; talk_at: number | null; store_at: number | null; consent_at: number | null; id_state: "pending" | "verified" | "retry" | null; id_photo: number | null; created_at: number;
 };
 type Content = { id: number; user_id: number; text: string | null; media_id: number | null; hidden: number; deleted_at: number | null; created_at: number };
 type Post = Content & { prompt_id: number | null; room: string | null; photo_id: number | null; art: string | null };
@@ -246,7 +246,7 @@ function profile(b: Body) {
   };
 }
 const view = (u: User) => ({
-  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
+  id: u.id, nick: u.nick, admin: u.role === "admin", interests: tags(u), relation: wants(u), gu: u.gu, showGu: !!u.show_gu, recommend: !!u.recommend, photo: u.photo_id, speech: agreedTo(u.speech_at), tidyLetter: agreedTo(u.tidy_chat_at), talk: agreedTo(u.talk_at), store: !!u.store_at, agreed: !!u.consent_at, verified: verified(u), idOff: skipId(), idState: u.id_state,
 });
 
 // 같은 별명이 있으면 뒤에 번호를 붙여 구분한다(박금자, 박금자2, 박금자3). 번호까지 열 글자를 넘지 않게 한다. taken은 다른 곳에 쌓인 별명이다(lib/members.ts).
@@ -261,17 +261,17 @@ export function join(db: DB, b: Body) {
   p.nick = freeNick(db, p.nick);
   // 본인 확인을 건너뛰는 데모에서는 이웃 소개를 켠 채 시작한다. 확인할 때는 그 화면에서 고른다.
   // 번호를 차례로 매기면 서버가 처음 자료로 돌아갔을 때 다른 분의 계정으로 이어질 수 있다.
-  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), created_at: Date.now() });
+  return insert(db, "users", { id: randomInt(1000, 2 ** 47), cohort: "demo", ...p, ...(skipId() ? { recommend: 1 } : {}), store_at: b.store === true ? Date.now() : null, created_at: Date.now() });
 }
 
 // 시연용 배포는 서버가 여러 대로 나뉘고 저장한 것을 서로 나누지 않는다. 가입한 분이 사라지지 않게 회원 정보를 본인 브라우저의 쿠키에도 담아 두었다가 되살린다.
 // 글과 대화는 되살리지 못한다. 실제 서비스에서는 외부 데이터베이스를 쓰고 이것을 뺀다.
-const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at" } as const;
+const FLAGS = { speech: "speech_at", tidyLetter: "tidy_chat_at", talk: "talk_at", store: "store_at" } as const;
 // 편지 글 정리의 AI 회사. 다른 회사일 때 담은 쿠키의 동의는 되살리지 않는다.
 const AI_COMPANY = "google";
 export const snapshot = (u: User) => {
   const v = view(u);
-  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, ai: AI_COMPANY };
+  return { id: v.id, nick: v.nick, interests: v.interests, relation: v.relation, gu: v.gu, showGu: v.showGu, recommend: v.recommend, speech: !!u.speech_at, tidyLetter: !!u.tidy_chat_at, talk: !!u.talk_at, store: !!u.store_at, ai: AI_COMPANY };
 };
 export function restore(db: DB, id: number, b: Body): User | undefined {
   // 예시 회원과 운영자(1~9번)는 쿠키로 만들거나 바꿀 수 없다.
@@ -752,7 +752,8 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   // 안부 알림은 본인만 켜고 끌 수 있다. 운영자와 기관에는 보여 주지 않는다.
   "GET care": ({ db, me }) => {
     member(me);
-    return careView(db, me.id);
+    checkBook(db, me.id);
+    return { ...careView(db, me.id), book: weeklyView(db, me.id) };
   },
   "POST care": ({ db, me, b }) => {
     member(me);
@@ -765,7 +766,13 @@ const routes: Record<string, (c: Ctx) => unknown> = {
     if (!/^01\d{8,9}$/.test(phone)) fail(422, "자녀의 휴대전화 번호를 확인해 주세요.");
     if (b.agree !== true || b.told !== true) fail(422, "두 가지 확인 사항에 모두 표시해 주세요.");
     run(db, "INSERT INTO care (user_id, on_, name, phone, consent_at) VALUES (?,1,?,?,?) ON CONFLICT (user_id) DO UPDATE SET on_=1, name=excluded.name, phone=excluded.phone, consent_at=excluded.consent_at", me.id, name, phone, Date.now());
+    if (b.book === true) setWeekly(db, me.id, true); // 인생 이야기는 따로 고른 때만 보낸다
     return { ok: true };
+  },
+  "POST care/book": ({ db, me, b }) => {
+    member(me);
+    if (typeof b.on !== "boolean") fail(422, "보낼지 다시 골라 주세요.");
+    return setWeekly(db, me.id, b.on === true) ? { ok: true } : fail(409, "자녀 연락처를 먼저 적어 주세요.");
   },
   "POST care/ok": ({ db, me }) => {
     run(db, "UPDATE care_alerts SET status='ok' WHERE user_id=? AND status='asked'", me.id);
@@ -779,15 +786,16 @@ const routes: Record<string, (c: Ctx) => unknown> = {
       run(db, "DELETE FROM care_alerts WHERE user_id=? AND day=?", me.id, day);
       saveSteps(db, me.id, day, b.step === "still" ? 3 : 2140);
     } else if (b.step === "ask" || b.step === "wait") checkCare(db, me.id, kstTime(day, b.step === "ask" ? 20 : 22));
+    else if (b.step === "week") checkBook(db, me.id, Date.now() + 8 * DAY);
     else fail(422, "시연 단계를 골라 주세요.");
     return careView(db, me.id);
   },
 
-  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게 보여주는 화면은 미리보기만 있다.
+  // 나의 인생 이야기는 본인만 보고 지운다. 이웃, 운영자, 기관에는 보여주지 않는다. 자녀에게는 자녀 안부 알림에서 동의했을 때만 일주일마다 보낸다(lib/care.ts).
   "GET book": ({ db, me }) => {
     member(me);
     const p = bookOf(db, me);
-    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null };
+    return { page: p ? { text: p.text, shared: !!p.shared, sample: !!p.sample } : null, to: bookTo(db, me.id) };
   },
   "PATCH book": ({ db, me, b }) => {
     member(me);
@@ -797,6 +805,7 @@ const routes: Record<string, (c: Ctx) => unknown> = {
   "DELETE book": ({ db, me }) => {
     member(me);
     run(db, "DELETE FROM book WHERE user_id=?", me.id);
+    run(db, "UPDATE care SET book_msg=NULL WHERE user_id=?", me.id); // 문자에 담긴 글도 지운다
     return { ok: true };
   },
 
@@ -870,9 +879,12 @@ function unread(db: DB, me: User) {
   return { news: replies, letters: messages + welfare(db, me).filter((w) => w.unread).length, requests };
 }
 
+// 바깥 보관소(Supabase)를 쓰는 서버인지. 쓰지 않으면 보관 동의를 여쭙지 않는다.
+export const storing = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 export const session = (db: DB, me: User | undefined) => ({
   me: me ? view(me) : null,
   idOff: skipId(),
+  storing: storing(),
   unread: me ? unread(db, me) : { news: 0, letters: 0, requests: 0 },
   users: all<User>(db, "SELECT * FROM users WHERE status='active' ORDER BY id").filter((u) => DEMO_USERS.includes(u.id) || u.id === me?.id).map((u) => ({ id: u.id, nick: u.nick })),
 });
