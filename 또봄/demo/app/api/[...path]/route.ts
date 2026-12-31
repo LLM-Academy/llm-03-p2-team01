@@ -12,7 +12,7 @@ import { sort } from "@/lib/sort";
 import { tidy } from "@/lib/tidy";
 import { cloudVoice } from "@/lib/voice";
 import { refreshWelfare } from "@/lib/welfare";
-import { COOKIE, currentUser, DEMO, giveSeal, guard, guestId, keep, OPEN, ownsBook } from "@/lib/http";
+import { COOKIE, currentUser, DEMO, dropRead, giveSeal, guard, guestId, keep, keepRead, OPEN, ownsBook } from "@/lib/http";
 
 const mineOnly = async (id: number) => { if (!(await ownsBook(id))) throw new ApiError(403, "본인인지 확인하지 못했어요. 가입하신 기기와 브라우저에서 열어 주세요."); };
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -37,6 +37,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
       if (!DEMO) throw new ApiError(403, "시연용 데모에서만 쓸 수 있어요.");
       if (key === "POST demo/reset") {
         resetDb(db);
+        await dropRead();
         await enter(1);
         return Response.json({ ok: true });
       }
@@ -98,6 +99,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
     if (me && key === "PATCH book" && !(await pushBook(db, me.id))) throw new ApiError(503, "지금은 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     if (me && key === "PATCH me") await saveEdited(db, me.id, me.nick);
     if (me && path[0] === "me") await keep(me.id);
+    if (me && key === "POST welfare/read") await keepRead(me.id);
     return Response.json(out);
   });
 }

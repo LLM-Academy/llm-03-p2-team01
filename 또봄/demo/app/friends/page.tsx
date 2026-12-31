@@ -78,7 +78,7 @@ export default function FriendsPage() {
       ) : null}
       <Problem text={problem} />
       <section aria-label="친구 목록" className="-mt-3">
-        <p className="mb-3 text-[1.15rem] font-extrabold text-umber">친구<span className="mx-2 font-normal text-wheat" aria-hidden="true">|</span>{friends.length}명</p>
+        <p className="mb-3 text-[1.15rem] font-extrabold text-umber">친구 {friends.length}명</p>
         {friends.length ? (
           // 메신저의 친구 목록처럼 상자 없이 한 줄에 한 사람씩 놓고, 둘째 사람부터 편지함처럼 이름 위에만 짧고 옅은 선을 긋는다(사용자가 2026-12-31에 고름). 누르면 바로 대화방으로 간다.
           <ul className="-mx-5 bg-white py-2">
