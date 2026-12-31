@@ -98,7 +98,7 @@ export async function narrow({ postId, box }) {
         await pg.getByRole("dialog").waitFor({ state: "detached" });
       }
       if (url === "/onboarding") {
-        for (const said of ["네", "가라고 불러 주세요", "바둑을 둬요", "해운대구요"]) await tell(pg, said);
+        for (const said of ["네", "가라고 불러 주세요", "바둑을 둬요", "해운대구요", "아무나 괜찮아요"]) await tell(pg, said);
         await pg.getByText("지금 말씀하세요").waitFor(); // 마지막 질문까지 답하면 바로 들어가므로 그 앞에서 본다
       }
       if (css) await pg.addStyleTag({ content: css });

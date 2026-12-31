@@ -51,7 +51,7 @@ export default function BuddyTalk() {
   const replay = useRef(false); // 듣던 것을 멈추고 봄이의 말을 다시 들려주는 중
   const now = useRef<Line[]>([]);
   // 인생 이야기: 생각이나 살아온 이야기를 들려주시면 대화를 멈추지 않고 뒤에서 적는다. 적은 뒤에는 화면에 글로만 알린다.
-  const [kept, setKept] = useState(false);
+  const [kept, setKept] = useState<{ to: string | null } | null>(null); // to는 일주일마다 글을 받는 자녀다
   const from = useRef(0); // 이미 적은 말 다음부터 옮긴다
   const writing = useRef(false);
   const more = useRef(false); // 적는 동안 또 적을 말씀이 들어왔다
@@ -90,12 +90,12 @@ export default function BuddyTalk() {
     if (writing.current) { more.current = true; return; }
     writing.current = true;
     const all = now.current;
-    const done = await api<{ kept: boolean }>("POST", "ai/book", { lines: all.slice(from.current) }).then((r) => r.kept, () => false);
+    const done = await api<{ kept: boolean; to: string | null }>("POST", "ai/book", { lines: all.slice(from.current) }).then((r) => r.kept && { to: r.to }, () => false as const);
     writing.current = false;
     // 적는 사이에 '다시 말하기'로 고치셨으면 고친 말씀을 다시 보낸다
     if (done && now.current[all.length - 1] === all.at(-1)) from.current = all.length;
     if (!alive.current) return;
-    if (done) setKept(true);
+    if (done) setKept(done);
     if (more.current) { more.current = false; write(); }
   };
   const ask = async () => {
@@ -226,7 +226,7 @@ export default function BuddyTalk() {
           {long && !speech.on ? <p role="status" className="rounded-xl bg-white px-4 py-3">말씀이 길어 여기까지만 전했어요. 나머지는 이어서 말씀해 주세요.</p> : null}
           {error ? <div className="rounded-xl bg-white"><Problem text={error} /></div> : null}
           {guest && error.includes("가입") ? <Link className="btn line" href="/onboarding?next=/buddy">가입하기</Link> : null}
-          {kept && !waiting && !speech.live ? <p role="status" className="rounded-xl bg-white px-4 py-3">인생 이야기에 적어 두었어요. 설정에서 보고 지우실 수 있어요.</p> : null}
+          {kept && !waiting && !speech.live ? <p role="status" className="rounded-xl bg-white px-4 py-3">인생 이야기에 적어 두었어요. {kept.to ? `일주일마다 ${kept.to}에게 보내는 글이에요. ` : ""}설정에서 보고 지우실 수 있어요.</p> : null}
           {speech.on ? (
             <>
               <p role="status" className="flex items-center gap-3 border-t-2 border-sun pt-3 text-[1.2rem] font-extrabold text-coral"><span className="pulse size-4 shrink-0 rounded-full bg-coral" />{!speech.ready ? "마이크를 켜고 있어요" : redo ? "다시 말씀하세요" : "지금 말씀하세요"}</p>

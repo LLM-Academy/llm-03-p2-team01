@@ -1,10 +1,8 @@
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { BUDDY } from "@/lib/options";
 import { BuddyFace } from "./buddy";
-import Portrait from "./portrait";
 import { wakeVoice } from "./ui";
-
-const FACES = [{ id: 2, nick: "정호", admin: false }, { id: 5, nick: "순자", admin: false }];
 
 const TABS = [
   { href: "/memory", label: "이야기방", d: "M5 11h15v6a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM20 12h1.5a3 3 0 0 1 0 6H20M10 4v3M15 4v3" },
@@ -28,9 +26,9 @@ export default function HomeTabs({ admin }: { admin: boolean }) {
             <BuddyFace className="w-[min(140px,16svh,38%)] shrink-0" />
             <Name label={`${BUDDY.name}와 이야기하기`} note="심심할 때 AI 말동무" />
           </Link>
-          {/* 진한 바탕과 이웃 얼굴로 눈에 띄게 한다 */}
+          {/* 진한 바탕과 나란히 웃는 두 꽃 그림으로 눈에 띄게 한다 */}
           <Link href="/meet" className={`${WIDE} bg-bark text-white active:bg-umber`}>
-            <span className="flex w-[min(140px,16svh,38%)] shrink-0" aria-hidden="true">{FACES.map((f, i) => <span key={f.id} className={`aspect-square w-[57%] shrink-0 overflow-hidden rounded-[38%] border-4 border-white ${i ? "-ml-[14%]" : ""}`}><Portrait who={f} photo={null} /></span>)}</span>
+            <img src="/home/neighbors.webp" alt="" width={640} height={383} className="h-auto w-[min(170px,20svh,42%)] shrink-0" />
             <Name label="새 이웃 만나기" note="사진 보며 친구 찾기" />
           </Link>
         </>

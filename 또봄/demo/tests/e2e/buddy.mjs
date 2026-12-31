@@ -285,7 +285,7 @@ async function book() {
   await g.getByText("보여주기로 고르셨어요").waitFor();
   await shot(g, "book-manage");
   await btn(g, "자녀가 볼 화면 미리보기").click();
-  await g.getByText("자녀에게 실제로 보내지 않아요").waitFor();
+  await g.getByText("시연이라 실제로 보내지 않아요").waitFor();
   await text.waitFor();
   await g.goBack();
   await manage();

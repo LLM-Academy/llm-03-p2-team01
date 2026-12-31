@@ -12,8 +12,22 @@ const URL_ = `http://127.0.0.1:${PORT}`;
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "ttobom-"));
 export const shots = process.env.SHOTS;
 // 진짜 AI를 부르지 않도록 가짜 AI 서버로 보낸다. 요청 내용을 모아 두고, broken이면 오류를 낸다.
-export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], voice: false, voices: [] };
+export const ai = { asked: [], broken: false, talks: [], asleep: false, letters: [], sorts: [], books: [], voice: false, voices: [], stored: { members: [], book: [] } };
 const fake = http.createServer((req, res) => {
+  // 가짜 Supabase. 가입 정보와 인생 이야기를 ai.stored에 모은다
+  if (req.url.startsWith("/rest/v1/")) {
+    const u = new URL(req.url, "http://x"), t = u.pathname.split("/").at(-1), col = t === "book" ? "user_id" : "id";
+    const mine = (r) => `eq.${r[col]}` === u.searchParams.get(col);
+    let b = "";
+    return req.on("data", (d) => (b += d)).on("end", () => {
+      const all = ai.stored[t];
+      if (req.method === "GET") return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(all.filter(mine)));
+      if (req.method === "DELETE") { if (t === "members") ai.stored.book = ai.stored.book.filter((r) => `eq.${r.user_id}` !== u.searchParams.get("id")); ai.stored[t] = all.filter((r) => !mine(r)); return res.writeHead(204).end(); }
+      const row = JSON.parse(b);
+      ai.stored[t] = [...all.filter((r) => r[col] !== row[col]), row];
+      res.writeHead(201).end();
+    });
+  }
   // 노인 구인정보. 부산에서 접수 중인 공고가 하나 있다
   if (req.url.includes("SenuriService")) {
     res.writeHead(200, { "Content-Type": "application/xml" });
@@ -77,8 +91,8 @@ export const ok = (t) => console.log("✔", t);
 
 export async function start() {
   await new Promise((r) => fake.listen(0, "127.0.0.1", r));
-  // .env.local에 진짜 키가 있어도 검사로 가입한 회원을 Supabase에 쌓지 않는다.
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: "", SUPABASE_SECRET_KEY: "", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, GOOGLE_TTS_CREDENTIALS: JSON.stringify({ client_email: "test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${fake.address().port}/token` }), GOOGLE_TTS_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
+  // .env.local에 진짜 키가 있어도 검사로 가입한 회원을 진짜 Supabase에 쌓지 않고 가짜 서버로 보낸다.
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(PORT)], { env: { ...process.env, TTOBOM_DATA_DIR: data, REQUIRE_ID: "1", SUPABASE_URL: `http://127.0.0.1:${fake.address().port}`, SUPABASE_SECRET_KEY: "test", LETTER_NOW: "1", GEMINI_API_KEY: "test", GEMINI_MODEL: "", GEMINI_BASE_URL: `http://127.0.0.1:${fake.address().port}`, GOOGLE_TTS_CREDENTIALS: JSON.stringify({ client_email: "test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `http://127.0.0.1:${fake.address().port}/token` }), GOOGLE_TTS_BASE_URL: `http://127.0.0.1:${fake.address().port}`, WELFARE_API_KEY: "test", WELFARE_BASE_URL: `http://127.0.0.1:${fake.address().port}` }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (d) => (out += d));
   server.stderr.on("data", (d) => (out += d));
   for (let i = 0; ; i++) {

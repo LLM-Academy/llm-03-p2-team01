@@ -56,7 +56,7 @@ function Card({ who, note, onPrev, onNext, onAsk, busy, problem }: { who: Neighb
       <article className="relative mx-auto w-[calc(100%-50px)] max-w-[400px] @min-[22rem]:max-w-[min(400px,43svh)] rounded-3xl bg-white shadow-[0_2px_10px_rgb(84_80_69/.08)]">
         <div ref={box} data-photo className="relative overflow-hidden rounded-t-3xl">
           {/* 그림은 정사각형 그대로 두고 아래쪽만 자른다. 올린 사진은 자리에 맞춰 채운다. */}
-          <div className={who.photo ? "size-full" : "aspect-square w-full"}><Portrait who={who} photo={who.photo} /></div>
+          <div className={who.photo ? "size-full" : "aspect-square w-full"}><Portrait who={who} photo={who.photo} face /></div>
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
             <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.km ? <p className="text-[min(1.2rem,8vw)] leading-tight font-bold">{[who.gu, who.km && kmName(who.km)].filter(Boolean).join(" · ")}</p> : null}
           </div>

@@ -10,7 +10,12 @@ export async function care({ a }) {
   await a.locator("#care-phone").fill("010-0000-0000");
   await a.locator("#agree").check();
   await a.locator("#told").check();
+  assert.equal(await a.locator("#book").isChecked(), false); // 인생 이야기를 보내는 것은 따로 고른다
+  await a.getByText("일주일마다 큰딸에게 문자로 보내요").waitFor();
+  await shot(a, "care-form");
   await btn(a, "안부 알림 켜기").click();
+  await a.getByRole("heading", { name: "인생 이야기도 보낼까요?" }).waitFor();
+  assert.equal(await btn(a, "인생 이야기 보내는 날로").count(), 0);
   await btn(a, "오늘 3걸음으로").click();
   await a.getByText("오늘 걸음: 3보").waitFor();
   await btn(a, "저녁 8시로").click();
@@ -22,7 +27,22 @@ export async function care({ a }) {
   await btn(a, "답 없이 밤 10시로").click();
   await a.getByText("큰딸에게 보낼 문자").waitFor();
   await shot(a, "care-sent");
-  ok("3걸음 → 본인 확인 → 답이 없을 때 자녀 문자");
+  // 동의하면 일주일마다 인생 이야기를 문자로 만들고, 글 화면에서도 누구에게 가는지 보인다
+  await btn(a, "동의하고 보내기").click();
+  await a.getByText("다음에 보내는 날").waitFor();
+  await btn(a, "인생 이야기 보내는 날로").click();
+  await a.getByText("큰딸에게 보낼 인생 이야기 문자").waitFor();
+  await a.getByText(/박금자님이 들려주신 인생 이야기예요/).waitFor();
+  await shot(a, "care-book");
+  await a.getByRole("link", { name: "보낼 글 보기" }).click();
+  await btn(a, "지우기·자녀에게 보여주기").click();
+  await a.getByText("일주일마다 큰딸에게 보내고 있어요.").waitFor();
+  await a.getByRole("link", { name: "자녀 안부 알림에서 바꾸기" }).click();
+  await btn(a, "인생 이야기 그만 보내기").click();
+  await btn(a, "그만 보낼게요").click();
+  await btn(a, "동의하고 보내기").waitFor();
+  assert.equal(await a.getByText("큰딸에게 보낼 인생 이야기 문자").count(), 0);
+  ok("3걸음 → 본인 확인 → 답이 없을 때 자녀 문자, 인생 이야기를 일주일마다 보내기");
 }
 
 export async function admin({ op }) {
