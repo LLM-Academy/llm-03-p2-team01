@@ -88,6 +88,27 @@ try {
   await a.getByRole("link", { name: "나의 인생 이야기" }).waitFor();
   assert.equal(await a.getByText("자녀 안부 알림").count(), 0);
   await shot(a, "real-settings");
+  // 동의는 내 정보 고치기의 체크 박스로만 켜고 끈다
+  assert.equal(await a.getByText(/이웃과 만나기 동의|말로 쓰기와 AI/).count(), 0);
+  assert.equal((await a.getByRole("link", { name: "나의 인생 이야기" }).boundingBox()).height, 70);
+  const agree = async (id, on, look) => {
+    await btn(a, "내 정보 고치기").click();
+    assert.equal(await a.locator(id).isChecked(), !on);
+    await a.locator(id).setChecked(on);
+    await look?.();
+    await btn(a, "저장하기").click();
+    await a.getByRole("dialog").waitFor({ state: "detached" });
+    const m = await me(a);
+    return [m.verified, m.recommend, m.speech, m.tidyLetter, m.talk];
+  };
+  assert.deepEqual(await agree("#voice", true, async () => {
+    for (const t of ["AI 회사(미국 구글)", "마이크가 저절로 켜져요"]) await a.getByRole("dialog").getByText(t).waitFor(); // 켜기 전에 무엇에 동의하는지 모두 보여준다
+    await a.locator("#share").scrollIntoViewIfNeeded();
+    if (process.env.SHOTS) await a.screenshot({ path: `${process.env.SHOTS}/real-consent-boxes.png` });
+  }), [true, true, true, true, true]);
+  assert.deepEqual(await agree("#voice", false), [true, true, false, false, false]);
+  assert.deepEqual(await agree("#share", false), [false, false, false, false, false]);
+  assert.deepEqual(await agree("#share", true, () => a.locator("#recommend").setChecked(true)), [true, true, false, false, false]);
   ok("신분증 없이 동의하고, 가상 자료 없이 실제 이웃만 보임");
 
   // 사진과 글, 동시에 올리기
