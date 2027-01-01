@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { blur, kmName, START_KM } from "@/lib/near";
+import { blur, NEAR } from "@/lib/near";
 import type { Me } from "./shell";
 import { api } from "./ui";
 
@@ -19,8 +19,8 @@ const locate = () => new Promise<Found>((done) => {
 // 허용하신 뒤에는 앱을 열 때마다 조용히 새로 고친다. 허락 창이 다시 뜰 상황이면 부르지 않고 저장된 위치를 그대로 쓴다.
 // 이웃 소개를 켠 회원의 위치만 보낸다. 휴대폰에서 위치 허용을 끄셨으면 저장된 위치를 지운다.
 export function usePlaceRefresh(me: Me | null | undefined, answered: boolean, refresh: () => void) {
-  const id = me && !me.admin && (me.recommend || me.near !== null) ? me.id : 0;
-  const [share, kept] = [!!me?.recommend, me?.near != null];
+  const id = me && !me.admin && (me.recommend || me.near) ? me.id : 0;
+  const [share, kept] = [!!me?.recommend, !!me?.near];
   const done = useRef(0);
   useEffect(() => {
     if (!id || !answered || done.current === id || placeAnswer() !== "yes") return;
@@ -54,7 +54,7 @@ export function PlaceAsk({ onDone }: { onDone: () => void }) {
       <div className="card">
         <h1>가까운 이웃을 찾아 드릴까요?</h1>
         <p>위치를 허용하시면 가까이 사시는 이웃을 소개해 드려요.</p>
-        <p>정확한 위치는 저장하지 않고, 이웃에게는 “{kmName(START_KM)}”처럼만 보여요. 지금 한 번만 여쭤보고, 앱을 여실 때 위치를 새로 고쳐요. 설정의 ‘내 정보 고치기’에서 언제든 끌 수 있어요.</p>
+        <p>정확한 위치는 저장하지 않고, 이웃에게는 “{NEAR}”처럼만 보여요. 지금 한 번만 여쭤보고, 앱을 여실 때 위치를 새로 고쳐요. 설정의 ‘내 정보 고치기’에서 언제든 끌 수 있어요.</p>
         <button className="btn main big" disabled={busy} onClick={async () => { setBusy(true); answer((await locate()) === "denied" ? "no" : "yes"); }}>{busy ? "위치를 확인하고 있어요" : "위치 허용하기"}</button>
         <button className="btn line" disabled={busy} onClick={() => answer("no")}>허용하지 않을래요</button>
       </div>

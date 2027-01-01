@@ -4,10 +4,10 @@ import { useState } from "react";
 import Gate from "@/components/gate";
 import Portrait, { drawn } from "@/components/portrait";
 import { useMe } from "@/components/shell";
-import { KMS, kmName } from "@/lib/near";
+import { NEAR } from "@/lib/near";
 import { api, Loading, Problem, useAction, useApi, type Person } from "@/components/ui";
 
-type Neighbor = Person & { photo: number | null; interests: string[]; gu: string | null; km: number | null };
+type Neighbor = Person & { photo: number | null; interests: string[]; gu: string | null; near: boolean };
 
 // 사진 양옆 한가운데에 얹는 화살표
 function Arrow({ next, onClick }: { next?: boolean; onClick?: () => void }) {
@@ -29,7 +29,7 @@ function Card({ who, order, onPrev, onNext, onAsk, busy, problem }: { who: Neigh
           <div className="size-full"><Portrait who={who} photo={who.photo} face /></div>
           <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-3 bg-linear-to-t from-black/85 via-black/60 to-transparent px-4 pt-8 pb-2 text-white">
             <ul aria-label="관심사" className="flex w-full flex-wrap gap-x-3 text-[max(19px,min(1rem,5vw))] leading-tight font-bold">{who.interests.map((t) => <li key={t}>{t}</li>)}</ul>
-            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.km ? <p className="text-[max(19px,min(1.2rem,6vw))] leading-tight font-bold">{[who.gu, who.km && kmName(who.km)].filter(Boolean).join(" · ")}</p> : null}
+            <h2 className="text-[min(1.7rem,11vw)]! leading-tight text-white!">{who.nick} 님</h2>{who.gu || who.near ? <p className="text-[max(19px,min(1.2rem,6vw))] leading-tight font-bold">{[who.gu, who.near && NEAR].filter(Boolean).join(" · ")}</p> : null}
           </div>
           {!who.photo && drawn(who.id) ? <p className="absolute top-3 left-3 rounded-full bg-butter px-2 text-[.95rem] leading-tight whitespace-nowrap text-umber">시연용</p> : null}
           <Arrow onClick={onPrev} />
@@ -45,7 +45,7 @@ function Card({ who, order, onPrev, onNext, onAsk, busy, problem }: { who: Neigh
 }
 
 export default function Meet() {
-  const { me, refresh } = useMe();
+  const { me } = useMe();
   const { data, error, reload } = useApi<{ on: boolean; picks: Neighbor[] }>("meet");
   const [at, setAt] = useState(0);
   const [sent, setSent] = useState("");
@@ -62,9 +62,6 @@ export default function Meet() {
     scrollTo(0, 0);
     await new Promise((done) => setTimeout(done, 1000));
   });
-  // 가까이에 소개할 이웃이 모자라면 다음 거리로 넓혀 찾는다.
-  const wider = me.near ? KMS[KMS.indexOf(me.near) + 1] : undefined;
-  const widen = (km: number) => act(async () => { await api("POST", "me/spot", { km }); setAt(0); setSent(""); refresh(); await reload(); });
   const move = (n: number) => { setAt(n); setSent(""); };
   return (
     <div className={`page grow gap-3! overflow-x-clip ${card ? "pt-3! pb-3!" : ""}`}>
@@ -77,10 +74,8 @@ export default function Meet() {
         <Card key={who.id} who={who} order={`${data.picks.length}명 중 ${at + 1}번째`} onPrev={at ? () => move(at - 1) : undefined} onNext={() => move(at + 1)} busy={busy} problem={problem} onAsk={() => ask(who)} />
       ) : (
         <div className="card">
-          <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : me.near ? `${kmName(me.near)}에는 소개할 이웃이 없어요` : "오늘은 소개할 이웃이 더 없어요"}</h2>
+          <h2>{data.picks.length ? "오늘 소개할 이웃을 모두 보셨어요" : me.near ? `${NEAR}에는 소개할 이웃이 없어요` : "오늘은 소개할 이웃이 더 없어요"}</h2>
           <p>하루에 세 분까지 소개해 드려요. 내일 다시 들러 주세요.</p>
-          {wider !== undefined && data.picks.length < 3 ? <button className="btn main big" disabled={busy} onClick={() => widen(wider)}>{wider ? `${wider}km까지 넓혀 찾기` : "거리 상관없이 찾기"}</button> : null}
-          <Problem text={problem} />
           {data.picks.length ? <button className="btn main big" onClick={() => move(0)}>처음부터 다시 보기</button> : null}
           {me.photo ? null : <Link href="/settings" className="btn line">내 사진 올리기</Link>}
         </div>

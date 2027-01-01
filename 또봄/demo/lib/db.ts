@@ -121,7 +121,7 @@ export function openDb(file: string, bare = false): DB {
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "store_at")) db.exec("ALTER TABLE users ADD COLUMN store_at INTEGER");
   if (!all<{ name: string }>(db, "PRAGMA table_info(book)").some((c) => c.name === "synced")) db.exec("ALTER TABLE book ADD COLUMN synced INTEGER NOT NULL DEFAULT 0");
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "talk_at")) db.exec("ALTER TABLE users ADD COLUMN talk_at INTEGER");
-  // 약 1km로 뭉뚱그린 위치(lib/near.ts)와 이웃을 찾는 거리
+  // 약 1km로 뭉뚱그린 위치(lib/near.ts). near_km은 넓혀 찾던 거리를 적던 칸으로, 이제 쓰지 않는다
   if (!all<{ name: string }>(db, "PRAGMA table_info(users)").some((c) => c.name === "near_km")) db.exec("ALTER TABLE users ADD COLUMN lat REAL; ALTER TABLE users ADD COLUMN lng REAL; ALTER TABLE users ADD COLUMN near_km INTEGER");
   const old = !all<{ name: string }>(db, "PRAGMA table_info(posts)").some((c) => c.name === "room");
   if (old) db.exec("ALTER TABLE posts ADD COLUMN room TEXT; ALTER TABLE posts ADD COLUMN photo_id INTEGER; ALTER TABLE posts ADD COLUMN art TEXT");

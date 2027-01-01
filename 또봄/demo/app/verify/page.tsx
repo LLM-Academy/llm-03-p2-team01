@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMe } from "@/components/shell";
-import { kmName, START_KM } from "@/lib/near";
+import { NEAR } from "@/lib/near";
 import { api, Listen, Problem, useAction, useBackClose } from "@/components/ui";
 import { draw, hideBack, paint, sampleCard } from "@/lib/idcard";
 
@@ -145,7 +145,7 @@ export default function Verify() {
           {me.noId ? null : <Check id="card" on={agreed.card} label="뒷자리를 가린 신분증 사진을 운영자가 확인하고 보관하는 데 동의해요. 언제든 지울 수 있어요." onClick={() => setAgreed({ ...agreed, card: !agreed.card })} />}
           <p className="font-bold">아래는 고르지 않아도 돼요</p>
           <Check id="meet" on={agreed.meet} label="내 근처, 나와 비슷한 이웃을 서로 소개 받을래요." onClick={() => setAgreed({ ...agreed, meet: !agreed.meet })} />
-          <p className="-mt-3 px-4 text-soft">이웃에게 내 별명과 관심사, 올린 사진이 보여요. 위치를 허용하셨으면 “{kmName(START_KM)}” 같은 거리도 보여요.</p>
+          <p className="-mt-3 px-4 text-soft">이웃에게 내 별명과 관심사, 올린 사진이 보여요. 위치를 허용하셨으면 “{NEAR}” 같은 거리도 보여요.</p>
           <Problem text={stop || error} />
           <button className="btn main big" disabled={busy} onClick={() => { if (!agreed.share || !(agreed.card || me.noId)) return setStop(me.noId ? "첫 번째에 동의하셔야 이웃과 이야기하실 수 있어요." : "위의 두 가지에 동의하셔야 이웃과 이야기하실 수 있어요."); setStop(""); act(async () => { await api("POST", "me/agree", agreed); refresh(); }); }}>동의하고 계속하기</button>
         </>

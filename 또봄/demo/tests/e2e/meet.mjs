@@ -30,11 +30,11 @@ async function near() {
   assert.equal(sent.length, 2);
   // 3km 안의 이웃만 나오고, 거리는 구간으로만 보인다
   const picks = async () => (await (await p.request.get("/api/meet")).json()).picks;
-  assert.ok((await picks()).length && (await picks()).every((x) => x.km === 3));
+  assert.ok((await picks()).length && (await picks()).every((x) => x.near === true && !("km" in x)));
   await p.getByRole("link", { name: /새 이웃 만나기/ }).click();
   await p.getByText(/부산진구 · 3km 안/).first().waitFor();
   await shot(p, "meet-near");
-  // 가까이에 이웃이 없으면 넓혀 찾는다
+  // 가까이에 이웃이 없어도 더 넓게 찾는 버튼은 없다
   await p.request.post("/api/me/spot", { data: { lat: 37.57, lng: 126.98 } });
   await p.context().setGeolocation({ latitude: 37.57, longitude: 126.98 });
   const moved = p.waitForResponse("**/api/me/spot");
@@ -42,10 +42,7 @@ async function near() {
   await moved;
   await p.getByText("3km 안에는 소개할 이웃이 없어요").waitFor();
   await shot(p, "meet-none");
-  await btn(p, "5km까지 넓혀 찾기").click();
-  await btn(p, "10km까지 넓혀 찾기").click();
-  await btn(p, "거리 상관없이 찾기").click();
-  await p.getByRole("article").waitFor();
+  assert.equal(await p.getByRole("button", { name: /넓혀|상관없이/ }).count(), 0);
   // 설정에는 위치 메뉴가 없다
   await p.goto("/settings");
   await btn(p, "내 정보 고치기").waitFor();
@@ -65,10 +62,10 @@ async function near() {
   };
   await turn(false);
   await p.getByText("받지 않아요").waitFor();
-  assert.equal(await near(), null);
+  assert.equal(await near(), false);
   await turn(true);
   await p.getByText("받고 있어요").waitFor();
-  assert.equal(await near(), 3);
+  assert.equal(await near(), true);
   // 휴대폰에서 위치 허용을 끄면 다음에 열 때 저장된 위치를 지우고, 다시 묻지 않는다
   await p.context().clearPermissions();
   await p.context().grantPermissions(["microphone"]);
@@ -77,7 +74,7 @@ async function near() {
   await off;
   assert.deepEqual(sent.at(-1), { on: false });
   await p.getByRole("link", { name: /새 이웃 만나기/ }).waitFor();
-  assert.equal(await near(), null);
+  assert.equal(await near(), false);
   assert.equal(await ask(p).count(), 0);
   // 위치를 받지 못해도 이웃 소개는 켜지고, 까닭을 알린다
   await p.goto("/settings");
@@ -85,7 +82,7 @@ async function near() {
   await p.getByText("받지 않아요").waitFor();
   await turn(true);
   await p.getByText("위치를 확인하지 못해").waitFor();
-  assert.equal(await near(), null);
+  assert.equal(await near(), false);
   // 허용하지 않아도 그대로 쓰고, 다시 묻지 않는다
   await no.goto("/");
   await ask(no).waitFor();
