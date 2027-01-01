@@ -154,8 +154,8 @@ export async function daily() {
   const today = d.getByRole("region", { name: "오늘의 이야깃거리" });
   await today.getByRole("heading", { name: topic.text }).waitFor();
   assert.ok((await today.boundingBox()).y < (await d.getByRole("article").first().boundingBox()).y);
-  // 이웃의 글이 밀리지 않게 작게 둔다
-  assert.ok((await today.boundingBox()).height < 170);
+  // 이웃의 글이 밀리지 않게 작게 둔다. 주제는 날마다 바뀌고, 긴 주제는 세 줄이 되어 172px이다
+  assert.ok((await today.boundingBox()).height < 180);
   // 옛 부산 이야기는 누른 뒤에 보이고, 쓰는 칸이 열리면 감춘다
   const old = { id: 101, topic: "영도다리", room: "old", text: "영도다리가 들리는 모습을 보신 적 있으세요?", story: "1934년에 놓인 영도다리는 배가 지나가도록 다리 한쪽을 들어 올렸어요. 1966년에 멈췄다가 2013년, 47년 만에 다시 움직였어요." };
   const p = await d.context().newPage();
